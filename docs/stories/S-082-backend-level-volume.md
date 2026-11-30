@@ -43,7 +43,19 @@ Split into later stories to stay under about 300 changed lines: the strapping-ta
 - The quality mapping was left to the author and is kept as built: a reading the firmware flags `out-of-range` (3.6 to 4.0 or 20 to 21 mA) gives `out_of_range`, because the transmitter works but the level is past its span; `unconfigured` gives `fault`, because S-035's enum has no unconfigured state. Neither carries a figure.
 - No minimum point count beyond the two that interpolation needs (S-035 open question 3): S-035's 0.5% accuracy criterion, checked against the tank's own calibration chart, is what proves a table fine enough.
 - `CALCULATION_VERSION` is a whole number raised by hand whenever the method changes, not a git commit hash.
+- The radar's span runs from 0 mm at 4 mA to the tank's full height at 20 mA, so a table normally has `range_low_mm` 0 and `range_high_mm` equal to `max_height_mm` (S-106). The full height and the strapping table vary from customer to customer. Both range fields stay (S-035: per-tank configuration), so a radar spanned differently still fits.
+
+## Radar settings this calculation relies on (commissioning)
+From the pilot radar's operating instructions, which state NAMUR NE43 compliance (S-106). Its make and model are kept out of this public repository. To be set and checked on each radar `[Confirm]`:
+- **Reaction to a malfunction: 3.6 mA or below, or 21 mA or above; never "last valid measured value".** That option holds the last level when the radar fails, so a failed radar would read as a live, good level (AGENTS.md section 7). The manual's default is 3.6 mA or below.
+- **Current range: 3.8 to 20.5 mA, set explicitly.** The manual gives two different defaults. With 4 to 20 mA, a level past either end may be held at 4 or 20 mA and so read as good, instead of `out_of_range` `[Confirm]`.
+- **Output: percent, rising** (0 % at 4 mA, 100 % at 20 mA), with 0 % adjusted to 0 mm and 100 % to the tank's full height.
+- **Linearisation: linear.** The current must follow the level height, because the backend turns height into volume.
+- **Start-up:** the radar outputs 3.6 mA or below while it starts (up to 15 s), but up to 10 mA for the first 5 ms, which a sample taken in that time would read as a level.
+
+## Follow-up for the firmware (tech lead)
+`firmware/src/measurement/loop_level.c` faults only strictly below 3.6 mA and strictly above 21.0 mA. NE43 and the radar signal a failure at 3.6 mA **or below** and 21 mA **or above**, so a failure output of exactly 3.6 or 21.0 mA reads `out-of-range`, and with a little noise it can flip between that and `fault`. The backend gives no figure either way. Not changed here.
 
 ## Open questions
-1. `[Confirm]` The pilot tank's real strapping table, transducer range and full height, from the tech lead at commissioning. Customer data: entered into the cloud table, never committed here.
-2. `[Confirm]` NAMUR NE43 limits 3.6 and 21 mA, against the radar transmitter's datasheet or settings (S-034's open item, only referenced here).
+1. `[Confirm]` The pilot tank's real strapping table and full height, from the tech lead at commissioning. Customer data: entered into the cloud table, never committed here.
+2. `[Confirm]` NAMUR NE43 limits 3.6 and 21 mA: the pilot radar's manual agrees (S-106); the EE still confirms the transmitters, and the pressure transmitter was not checked (S-034's open item, only referenced here).
