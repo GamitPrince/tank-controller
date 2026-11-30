@@ -39,12 +39,14 @@ Dropped: `d479eb4`'s "In review" status for S-082, which is Done.
 pytest and ruff on the whole backend, locally on Windows (SQLite; the Postgres tests are skipped) and in GitHub CI (`backend` job). No bench test.
 
 ## Out of scope
-Any firmware change (the follow-up is recorded in S-082's spec), any check in S-103's endpoint that a range ends at the full height, real tank data, any AWS resource and any dashboard screen.
+Any firmware change (the follow-up is recorded in S-082's spec), **enforcing the span rule** (see below), real tank data, any AWS resource and any dashboard screen.
+
+## Resolved by the tech lead, 30 Nov 2026
+4 mA is the minimum and 20 mA the maximum on every tank: `range_low_mm` 0 and `range_high_mm` equal to `max_height_mm`, a rule and not merely the usual case. Nothing refuses another range today, so enforcing it in S-103's endpoint and in `StrappingTable` is a follow-up story, together with what to do about a stored configuration that breaks the rule. Not in this story, which changes no behaviour.
 
 ## Open questions
-1. `[Confirm]` The span is the usual one and not a rule: a stored range may differ from 0 and the full height.
-2. `[Confirm]` The radar settings come from one manual (two-wire 4 to 20 mA/HART version) and are for the EE to check on the delivered radar. A different radar needs its own check.
-3. `[Confirm]` The effect of a 4 to 20 mA current range (a level past either end held at 4 or 20 mA and so read as good) is inferred; the manual does not state it.
+1. `[Confirm]` The radar settings come from one manual (two-wire 4 to 20 mA/HART version) and are for the EE to check on the delivered radar. A different radar needs its own check.
+2. `[Confirm]` The effect of a 4 to 20 mA current range (a level past either end held at 4 or 20 mA and so read as good) is inferred; the manual does not state it.
 
 ## PR checklist notes
 No safety path, no `interfaces/` change. One approval from a collaborator other than the author.
