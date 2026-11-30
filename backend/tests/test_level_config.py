@@ -25,7 +25,8 @@ from tankapi.records import Quality, Reading
 CONFIGURED = 1_763_683_200
 CHANGED = CONFIGURED + 86_400
 POINTS = ((0.0, 0.0), (250.0, 180.0), (500.0, 520.0), (750.0, 1000.0), (2000.0, 3500.0))
-# 0 mm at 4 mA and 3200 mm at 20 mA: 5 microamps per millimetre.
+# 0 mm at 4 mA and 3200 mm at 20 mA: 5 microamps per millimetre. A stored span from
+# before the span rule (S-107), which only the edit endpoint holds a request to.
 RANGE = {"range_low_mm": 0.0, "range_high_mm": 3200.0, "max_height_mm": 2000.0}
 
 Previous = tuple[int, float, float] | None
