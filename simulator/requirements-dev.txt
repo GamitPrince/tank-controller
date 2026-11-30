@@ -12,6 +12,6 @@ ruff==0.17.6
 
 # Runtime dependencies, pinned here as well so a CI run is reproducible. The
 # ranges that a consumer of the package gets are in pyproject.toml.
-cbor2==5.9.0
-PyYAML==6.0.3
+cbor2==6.3.0
+PyYAML==6.0.4
 cddlparser==0.6.0
