@@ -5,4 +5,4 @@ gcovr==8.8
 # Read by firmware/scripts/gen_safety_signals.py, which turns the signal list in
 # interfaces/ into a C table at build time. Zephyr's own requirements also pull
 # PyYAML in, but the generator must work without them.
-PyYAML==6.0.3
+PyYAML==6.0.4
