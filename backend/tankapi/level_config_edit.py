@@ -10,8 +10,11 @@ reading from before the change is still computed with the old configuration.
 The body must make a ``StrappingTable`` (S-082): finite numbers, a range rising
 from 0 mm, at least two points rising in height and volume, none above the full
 height; every number is at most S-085's ceiling, and the calculation version is
-the backend's own (S-101 [Confirm] 3). The level display lives in the cloud;
-nothing here reaches a device.
+the backend's own (S-101 [Confirm] 3). The range must also span the whole tank,
+0 mm at 4 mA and the full height at 20 mA (S-107). Only a request is held to
+that rule: a stored configuration is read as it stands (``tankapi.level_config``),
+so a figure already computed never turns into an error. The level display lives
+in the cloud; nothing here reaches a device.
 """
 
 from typing import Annotated
@@ -40,6 +43,9 @@ KIND = "level_configuration"
 CEILING = 1e9
 MAX_POINTS = 200
 Number = Annotated[float, Field(ge=0, le=CEILING, allow_inf_nan=False)]
+# The radar spans the whole tank on every tank (tech lead, 30 Nov 2026, S-106).
+SPAN_LOW_MM = 0.0
+SPAN_RULE = "the range must be 0 mm at 4 mA and the tank's full height at 20 mA"
 
 
 class PointRequest(BaseModel):
@@ -133,6 +139,8 @@ def _check(body: LevelConfigRequest, version: int) -> None:
         StrappingTable(version=version, points=points, **numbers)
     except ValueError as error:
         raise refuse(str(error)) from None
+    if body.range_low_mm != SPAN_LOW_MM or body.range_high_mm != body.max_height_mm:
+        raise refuse(SPAN_RULE)
 
 
 def _chained(config_id: int, points: list[PointRequest]) -> list[StrappingPointRow]:

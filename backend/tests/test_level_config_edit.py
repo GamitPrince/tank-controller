@@ -25,9 +25,11 @@ pytestmark = pytest.mark.postgres
 ROUTE = "/v1/tanks/{tank_id}/level-configuration"
 NOW = T + 50
 NEW_POINTS = [[0.0, 0.0], [1000.0, 1500.0], [2000.0, 3600.0]]
+# The span rule (S-107): 0 mm at 4 mA, the tank's full height at 20 mA.
+SPAN = {"range_low_mm": 0.0, "range_high_mm": 2000.0, "max_height_mm": 2000.0}
 BODY = (
     {"calculation_version": 1}
-    | RANGE
+    | SPAN
     | {"points": [{"height_mm": h, "volume_l": v} for h, v in NEW_POINTS]}
 )
 
@@ -72,13 +74,14 @@ def test_an_admin_replaces_the_configuration_from_the_server_second(site, client
     kept = (change.subject, change.role, change.tank_id, change.kind, change.at_unix_ms)
     assert kept == ("admin-1", "admin", 71, "level_configuration", NOW * 1_000 + 250)
     assert (change.before_row_id, change.after_row_id) == (1, 2)
-    numbers = {"calculation_version": 1} | RANGE
-    assert json.loads(change.before) == numbers | {
+    stored = {"calculation_version": 1} | RANGE
+    assert json.loads(change.before) == stored | {
         "version": 1,
         "points": [list(p) for p in POINTS],
         "valid_from": T - 100,
     }
-    assert json.loads(change.after) == numbers | {
+    entered = {"calculation_version": 1} | SPAN
+    assert json.loads(change.after) == entered | {
         "version": 2,
         "points": NEW_POINTS,
         "valid_from": NOW,
@@ -134,6 +137,9 @@ def points(*pairs) -> list[dict]:
         {"calculation_version": 2},
         {"range_high_mm": 0.0},  # the range must rise
         {"range_low_mm": -1.0},
+        {"range_low_mm": 100.0},  # the span rule: 4 mA is 0 mm
+        {"range_high_mm": 1500.0},  # and 20 mA the full height
+        {"max_height_mm": 2500.0},  # the same rule from the other side
         {"max_height_mm": 1e10},  # above the ceiling
         {"points": points((0.0, 0.0))},  # one point
         {"points": points((0.0, 0.0), (500.0, 400.0), (400.0, 800.0))},  # height falls
