@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- PostgreSQL + TimescaleDB service in the backend CI job so the postgres-marked tests run in CI on every PR that touches `backend/` or `.github/` (S-112, #229).
+
 - Repository scaffolding, CI, pull request policy and review rules.
 - ADR-0003: firmware framework, language, structure and test tooling — Zephyr RTOS 4.5.0 pinned, C11, ztest and Twister on `native_sim` (#11).
 - ADR-0004: communications architecture, data format and simulator — no separate gateway, own framed protocol over UART, CBOR records, MQTT over TLS, Python simulator (#12).

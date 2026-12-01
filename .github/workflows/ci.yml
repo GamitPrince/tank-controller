@@ -107,15 +107,42 @@ jobs:
       - run: bash scripts/ci/run-component.sh esp32
 
   # The FastAPI backend (ADR-0008, S-066).
+  # S-112: a TimescaleDB + Postgres service so the postgres-marked tests run in CI.
   backend:
     name: backend
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    services:
+      postgres:
+        # Matches the local development machine: PostgreSQL 18 + TimescaleDB 2.30.0.
+        # [Confirm] exact tag: use the closest timescale/timescaledb:*-pg18 if this one is absent.
+        image: timescale/timescaledb:2.30.0-pg18
+        env:
+          POSTGRES_USER: tankai_dev
+          POSTGRES_DB: postgres
+          # Trust auth: no password in URLs or the repository; CI only, never production.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v7
+      # S-112: tankapi_backend is NOLOGIN and has no password; it must exist at the cluster
+      # level before any throwaway database is created so the 'granted' fixture finds it in
+      # pg_roles. The local developer creates it by hand; in CI we do it here.
+      - name: Create tankapi_backend role
+        run: psql postgresql://tankai_dev@localhost:5432/postgres -c "CREATE ROLE tankapi_backend NOLOGIN;"
       - run: bash scripts/ci/run-component.sh backend
+        env:
+          # S-112: run the postgres-marked tests in CI. tankai_dev is the POSTGRES_USER
+          # (superuser in Docker), so it has CREATEDB and can make the throwaway database.
+          TANKAPI_TEST_DATABASE_URL: postgresql+psycopg://tankai_dev@localhost:5432/postgres
 
   docs:
     name: docs-links
