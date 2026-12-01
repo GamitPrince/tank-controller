@@ -7,6 +7,8 @@
 *.p12
 id_rsa
 id_ed25519
+# IoT Core device certificates and keys (keep out of this public repo)
+iot-*.json
 
 # Build output (release binaries go on GitHub Releases)
 *.elf
