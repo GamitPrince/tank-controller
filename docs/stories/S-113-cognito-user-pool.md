@@ -62,7 +62,7 @@ the backend can accept real Cognito tokens in a live environment.
 |---|---|
 | `docs/stories/S-113-cognito-user-pool.md` | This spec (new) |
 | `infrastructure/cognito/pre_token_trigger.py` | Lambda handler source (new) |
-| `backend/.env.example` | Env variable template, no real values (new) |
+| `backend/env.example` | Env variable template, no real values (new) |
 | `CHANGELOG.md` | New entry under `[Unreleased]` |
 | `docs/stories/README.md` | New row for S-113 |
 
@@ -165,7 +165,7 @@ None. No change to `interfaces/signals-v1.yaml`, `records.cddl` or any shared sc
 5. `aws lambda get-function --function-name tank-ai-pre-token` shows `State: Active`.
 6. The pool's pre-token-generation config shows the V2 Lambda ARN:
    `aws cognito-idp describe-user-pool --user-pool-id <id> | grep PreTokenGenerationConfig`.
-7. `backend/.env.example` exists and documents `TANKAPI_AUTH_ISSUER`,
+7. `backend/env.example` exists and documents `TANKAPI_AUTH_ISSUER`,
    `TANKAPI_AUTH_CLIENT_ID` and `TANKAPI_AUTH_JWKS_URL` (no real values).
 8. The backend's existing auth tests all pass: `cd backend && python -m pytest tests/test_auth.py -v`
    (they use a mock JWKS and make no network call, so they pass without pool access).
@@ -211,7 +211,7 @@ None; all decisions above are confirmed.
 - [ ] Title: `feat(dashboard): Cognito user pool, groups and pre-token trigger (S-113)`
 - [ ] `Closes #231`
 - [ ] No secrets or private keys committed.
-- [ ] `backend/.env.example` reviewed: no real pool ID or test credentials.
+- [ ] `backend/env.example` reviewed: no real pool ID or test credentials.
 - [ ] `CHANGELOG.md` updated.
 - [ ] `docs/stories/README.md` updated.
 - [ ] `python -m pytest tests/test_auth.py -v` passes (no network needed).

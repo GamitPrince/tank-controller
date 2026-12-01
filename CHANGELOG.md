@@ -6,7 +6,7 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
-- Amazon Cognito user pool `tank-ai-users` in `ap-southeast-2` for Tank-AI login (S-113, ADR-0008 decision 2). Four groups (`operator`, `maintenance`, `admin`, `service`) match the roles that `tankapi.auth.require_caller` (S-075, S-076) expects. A V2 pre-token-generation Lambda trigger (`tank-ai-pre-token`, source in `infrastructure/cognito/`) injects `custom:customer_id` into the access token so non-service callers authenticate. App client `tank-ai-spa` has `USER_SRP_AUTH` and no client secret. `backend/.env.example` documents `TANKAPI_AUTH_ISSUER`, `TANKAPI_AUTH_CLIENT_ID` and `TANKAPI_AUTH_JWKS_URL`; real values go to `C:\Users\ENWS04 H\Tank-Ai\iot-credentials\cognito.env`, not committed (ADR-0005 rule 9).
+- Amazon Cognito user pool `tank-ai-users` in `ap-southeast-2` for Tank-AI login (S-113, ADR-0008 decision 2). Four groups (`operator`, `maintenance`, `admin`, `service`) match the roles that `tankapi.auth.require_caller` (S-075, S-076) expects. A V2 pre-token-generation Lambda trigger (`tank-ai-pre-token`, source in `infrastructure/cognito/`) injects `custom:customer_id` into the access token so non-service callers authenticate. App client `tank-ai-spa` has `USER_SRP_AUTH` and no client secret. `backend/env.example` documents `TANKAPI_AUTH_ISSUER`, `TANKAPI_AUTH_CLIENT_ID` and `TANKAPI_AUTH_JWKS_URL`; real values go to `C:\Users\ENWS04 H\Tank-Ai\iot-credentials\cognito.env`, not committed (ADR-0005 rule 9).
 
 - PostgreSQL + TimescaleDB service in the backend CI job so the postgres-marked tests run in CI on every PR that touches `backend/` or `.github/` (S-112, #229).
 
