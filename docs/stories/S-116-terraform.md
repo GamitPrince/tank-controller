@@ -30,7 +30,7 @@ From **ADR-0009** (CI and deployment): [0009-ci.md](../adr/0009-ci.md)
 - Merge to `develop` → test, tag on `main` → production
 - Approval required for production apply
 
-From **S-114** (IoT Core and SQS): [S-114-iot-core-sqs.md](S-114-iot-core-sqs.md)
+From **S-114** (IoT Core and SQS): [S-114-iot-core-rule-sqs.md](S-114-iot-core-rule-sqs.md)
 - SQS queues: `tank-ai-ingest` (main), `tank-ai-ingest-dlq` (dead-letter)
 - IoT Core rule publishes device records to SQS
 
