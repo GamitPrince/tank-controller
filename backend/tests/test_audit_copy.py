@@ -8,7 +8,7 @@ Mocks are used for S3 and session; no real AWS access.
 from __future__ import annotations
 
 import json
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -122,7 +122,10 @@ def test_copy_audit_to_s3_all_fields_in_jsonl(test_engine, mock_s3_client):
     assert rows_copied == 1
     body = mock_s3_client.put_object.call_args.kwargs["Body"]
     entry = json.loads(body.strip())
-    assert set(entry) == {"id", "at_unix_ms", "subject", "role", "method", "route", "device_id", "query", "status"}
+    expected_keys = {
+        "id", "at_unix_ms", "subject", "role", "method", "route", "device_id", "query", "status"
+    }
+    assert set(entry) == expected_keys
     assert entry["subject"] == "staff-abc"
     assert entry["query"] == '{"signal": 1001}'
     assert entry["status"] == 404
@@ -134,7 +137,9 @@ def test_copy_audit_to_s3_second_run_same_day_overwrites(test_engine, mock_s3_cl
 
     # First copy.
     with Session(test_engine) as session:
-        rows_copied_1, s3_key_1 = copy_audit_to_s3(session, mock_s3_client, "test-bucket", TEST_DATE)
+        rows_copied_1, s3_key_1 = copy_audit_to_s3(
+            session, mock_s3_client, "test-bucket", TEST_DATE
+        )
 
     assert rows_copied_1 == 1
     assert mock_s3_client.put_object.call_count == 1
@@ -145,7 +150,9 @@ def test_copy_audit_to_s3_second_run_same_day_overwrites(test_engine, mock_s3_cl
 
     # Second copy same day.
     with Session(test_engine) as session:
-        rows_copied_2, s3_key_2 = copy_audit_to_s3(session, mock_s3_client, "test-bucket", TEST_DATE)
+        rows_copied_2, s3_key_2 = copy_audit_to_s3(
+            session, mock_s3_client, "test-bucket", TEST_DATE
+        )
 
     assert rows_copied_2 == 2
     assert s3_key_1 == s3_key_2  # Same key; S3 versioning keeps both.

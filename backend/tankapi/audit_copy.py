@@ -23,7 +23,6 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import boto3
 from apscheduler.schedulers.background import BackgroundScheduler
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
@@ -95,7 +94,10 @@ def copy_audit_to_s3(
         s3_key = f"audit-{date.isoformat()}.jsonl"
         s3_client.put_object(Bucket=bucket_name, Key=s3_key, Body=jsonl_text)
 
-        log.info("Copied %d audit entries for %s to s3://%s/%s", len(rows), date, bucket_name, s3_key)
+        log.info(
+            "Copied %d audit entries for %s to s3://%s/%s",
+            len(rows), date, bucket_name, s3_key,
+        )
         return (len(rows), s3_key)
 
     except Exception as e:
@@ -103,7 +105,9 @@ def copy_audit_to_s3(
         return (0, "")
 
 
-def _audit_copy_job(engine: Engine, s3_client: Any, bucket_name: str, date: datetime | None = None) -> None:
+def _audit_copy_job(
+    engine: Engine, s3_client: Any, bucket_name: str, date: datetime | None = None
+) -> None:
     """Job that runs on the schedule."""
     try:
         with Session(engine) as session:
