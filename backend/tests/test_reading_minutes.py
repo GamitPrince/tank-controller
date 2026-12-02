@@ -14,15 +14,9 @@ from sqlalchemy import Engine
 
 from test_alarm_thresholds import add
 from tankapi import auth, session
-from tankapi.reading_minutes import MAX_MINUTES, MAX_RANGE_S
-from tankapi.db import (
-    AssignmentRow,
-    CustomerRow,
-    DeviceRow,
-    PlantRow,
-    TankRow,
-)
+from tankapi.db import AssignmentRow, CustomerRow, DeviceRow, PlantRow, TankRow
 from tankapi.main import app
+from tankapi.reading_minutes import MAX_MINUTES, MAX_RANGE_S
 
 EXAMPLE, SAMPLE = 7, 8
 DEVICE_A, DEVICE_B = "DEV-A", "DEV-B"
