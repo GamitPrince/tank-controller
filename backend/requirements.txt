@@ -1,0 +1,12 @@
+# Pinned runtime dependencies for the production Docker image.
+# Dev-only packages (pytest, ruff, httpx2, psycopg, moto, boto3 test use)
+# are in requirements-dev.txt only. Keep these in step with the pinned
+# versions at the bottom of requirements-dev.txt.
+fastapi==0.165.0
+uvicorn==0.54.0
+cbor2==5.9.0
+sqlalchemy==2.1.9
+alembic==1.20.1
+PyJWT[crypto]==2.15.1
+cryptography==50.0.2
+boto3==1.35.99

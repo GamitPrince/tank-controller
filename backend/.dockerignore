@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+tests/
+.env
+env.example
+requirements-dev.txt
+ci.sh
+coverage.xml
+.coverage
+migrations/
