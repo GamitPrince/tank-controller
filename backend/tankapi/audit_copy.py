@@ -96,7 +96,10 @@ def copy_audit_to_s3(
 
         log.info(
             "Copied %d audit entries for %s to s3://%s/%s",
-            len(rows), date, bucket_name, s3_key,
+            len(rows),
+            date,
+            bucket_name,
+            s3_key,
         )
         return (len(rows), s3_key)
 

@@ -123,7 +123,15 @@ def test_copy_audit_to_s3_all_fields_in_jsonl(test_engine, mock_s3_client):
     body = mock_s3_client.put_object.call_args.kwargs["Body"]
     entry = json.loads(body.strip())
     expected_keys = {
-        "id", "at_unix_ms", "subject", "role", "method", "route", "device_id", "query", "status"
+        "id",
+        "at_unix_ms",
+        "subject",
+        "role",
+        "method",
+        "route",
+        "device_id",
+        "query",
+        "status",
     }
     assert set(entry) == expected_keys
     assert entry["subject"] == "staff-abc"
