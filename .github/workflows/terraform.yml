@@ -1,0 +1,147 @@
+name: Terraform Plan and Apply
+
+on:
+  pull_request:
+    paths:
+      - 'infrastructure/**'
+      - '.github/workflows/terraform.yml'
+    branches:
+      - develop
+      - main
+  push:
+    branches:
+      - develop
+      - main
+    paths:
+      - 'infrastructure/**'
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: ap-southeast-2
+  TF_VERSION: 1.5.0
+  TF_DIR: infrastructure/terraform
+
+jobs:
+  plan:
+    name: Terraform Plan
+    runs-on: ubuntu-latest
+    outputs:
+      environment: ${{ steps.set-env.outputs.environment }}
+      state_bucket: ${{ steps.set-env.outputs.state_bucket }}
+      lock_table: ${{ steps.set-env.outputs.lock_table }}
+      account_id: ${{ steps.set-env.outputs.account_id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set environment variables
+        id: set-env
+        run: |
+          if [[ "${{ github.ref }}" == "refs/heads/main" || "${{ github.ref }}" =~ ^refs/tags/ ]]; then
+            echo "environment=prod" >> $GITHUB_OUTPUT
+            echo "state_bucket=tank-ai-terraform-state-prod-${{ secrets.AWS_PROD_ACCOUNT_ID }}" >> $GITHUB_OUTPUT
+            echo "lock_table=tank-ai-lock-prod" >> $GITHUB_OUTPUT
+            echo "account_id=${{ secrets.AWS_PROD_ACCOUNT_ID }}" >> $GITHUB_OUTPUT
+          else
+            echo "environment=test" >> $GITHUB_OUTPUT
+            echo "state_bucket=tank-ai-terraform-state-test-${{ secrets.AWS_TEST_ACCOUNT_ID }}" >> $GITHUB_OUTPUT
+            echo "lock_table=tank-ai-lock-test" >> $GITHUB_OUTPUT
+            echo "account_id=${{ secrets.AWS_TEST_ACCOUNT_ID }}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ steps.set-env.outputs.account_id }}:role/github-actions-oidc-role
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Terraform init
+        run: |
+          cd ${{ env.TF_DIR }}
+          terraform init \
+            -backend-config="bucket=${{ steps.set-env.outputs.state_bucket }}" \
+            -backend-config="key=terraform-${{ steps.set-env.outputs.environment }}.tfstate" \
+            -backend-config="region=${{ env.AWS_REGION }}" \
+            -backend-config="dynamodb_table=${{ steps.set-env.outputs.lock_table }}"
+
+      - name: Terraform validate
+        run: |
+          cd ${{ env.TF_DIR }}
+          terraform validate
+
+      - name: Terraform format check
+        run: |
+          cd ${{ env.TF_DIR }}
+          terraform fmt -check -recursive
+
+      - name: Terraform plan
+        run: |
+          cd ${{ env.TF_DIR }}
+          terraform plan \
+            -var-file="../terraform-${{ steps.set-env.outputs.environment }}.tfvars" \
+            -out=tfplan
+
+      - name: Upload plan artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: tfplan-${{ steps.set-env.outputs.environment }}
+          path: ${{ env.TF_DIR }}/tfplan
+          retention-days: 1
+
+  apply:
+    name: Terraform Apply
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags/'))
+    needs: plan
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ needs.plan.outputs.environment }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ needs.plan.outputs.account_id }}:role/github-actions-oidc-role
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Download plan artifact
+        uses: actions/download-artifact@v3
+        with:
+          name: tfplan-${{ needs.plan.outputs.environment }}
+          path: ${{ env.TF_DIR }}
+
+      - name: Terraform init
+        run: |
+          cd ${{ env.TF_DIR }}
+          terraform init \
+            -backend-config="bucket=${{ needs.plan.outputs.state_bucket }}" \
+            -backend-config="key=terraform-${{ needs.plan.outputs.environment }}.tfstate" \
+            -backend-config="region=${{ env.AWS_REGION }}" \
+            -backend-config="dynamodb_table=${{ needs.plan.outputs.lock_table }}"
+
+      - name: Terraform apply
+        run: |
+          cd ${{ env.TF_DIR }}
+          terraform apply -auto-approve tfplan
+
+      - name: Post outputs to job summary
+        if: success()
+        run: |
+          cd ${{ env.TF_DIR }}
+          echo "## Terraform Outputs" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          terraform output -json | jq . >> $GITHUB_STEP_SUMMARY

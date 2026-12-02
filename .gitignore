@@ -50,3 +50,10 @@ twister-out/
 *.egg-info/
 .pytest_cache/
 .ruff_cache/
+
+# Terraform: ignore local state and variable files
+.terraform/
+.terraform.tfstate*
+*.tfvars
+!*.tfvars.example
+# Keep .terraform.lock.hcl for reproducible builds
