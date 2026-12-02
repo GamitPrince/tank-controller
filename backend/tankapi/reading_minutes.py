@@ -78,9 +78,7 @@ def get_tank_reading_minutes(
     start_time: Annotated[
         datetime, Query(description="ISO 8601 datetime with timezone, included.")
     ],
-    end_time: Annotated[
-        datetime, Query(description="ISO 8601 datetime with timezone, excluded.")
-    ],
+    end_time: Annotated[datetime, Query(description="ISO 8601 datetime with timezone, excluded.")],
     limit: Annotated[int, Query(ge=1, le=MAX_MINUTES)] = MAX_MINUTES,
 ) -> ReadingMinutesResponse:
     """The tank's per-minute aggregates in [start_time, end_time), newest first, at most limit."""
@@ -97,8 +95,7 @@ def get_tank_reading_minutes(
 
     # Get all device IDs assigned to the tank in the time range
     device_ids = session.scalars(
-        select(AssignmentRow.device_id)
-        .where(
+        select(AssignmentRow.device_id).where(
             AssignmentRow.tank_id == tank_id,
             AssignmentRow.valid_from_unix_s < int(end_time.timestamp()),
             (AssignmentRow.valid_to_unix_s.is_(None))
