@@ -1,0 +1,101 @@
+name: Backend Docker
+
+# Build the FastAPI backend Docker image (S-115, ADR-0007, ADR-0009).
+#
+# PR  → build + smoke-test; no push.
+# develop push → build + push sha-<7-char commit> tag.
+# v*.*.* tag push → build + push <version> and sha-<7-char commit> tags;
+#   idempotent: skipped if that version tag already exists in the registry.
+
+on:
+  push:
+    branches: [develop]
+    tags: ['v*.*.*']
+  pull_request:
+    branches: [develop, main]
+
+# write:packages allows pushing to ghcr.io via GITHUB_TOKEN (ADR-0009).
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      IMAGE: ghcr.io/gamitprince/tank-controller/backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute image tags
+        id: tags
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF#refs/tags/}"
+            echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Login is needed even to check manifest (pull from ghcr.io).
+      # Skip on PRs from forks: they cannot access secrets.
+      - name: Log in to ghcr.io
+        if: github.event_name != 'pull_request'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | \
+            docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      # For a release tag, skip the whole job if the version tag already
+      # exists in the registry (makes the job idempotent on re-runs).
+      - name: Check whether version tag already exists
+        id: check
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VERSION="${{ steps.tags.outputs.version }}"
+          if docker manifest inspect "${IMAGE}:${VERSION}" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Version tag ${VERSION} already exists — skipping push."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build
+        if: "!(startsWith(github.ref, 'refs/tags/v') && steps.check.outputs.exists == 'true')"
+        run: |
+          docker build -t "${IMAGE}:build" backend/
+
+      # Smoke-test on every build: import the app inside a throwaway container.
+      # TANKAPI_DATABASE_URL must be set because session.py creates the engine
+      # at import time (SQLite in /tmp is fine; it is never written to here).
+      - name: Smoke test
+        if: "!(startsWith(github.ref, 'refs/tags/v') && steps.check.outputs.exists == 'true')"
+        run: |
+          docker run --rm \
+            -e TANKAPI_DATABASE_URL=sqlite:////tmp/test.db \
+            "${IMAGE}:build" \
+            python -c "from tankapi.main import app; print('ok')"
+
+      # Push sha-<short> tag on every merge to develop.
+      - name: Push sha tag (develop)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        run: |
+          SHORT="${{ steps.tags.outputs.short_sha }}"
+          docker tag "${IMAGE}:build" "${IMAGE}:sha-${SHORT}"
+          docker push "${IMAGE}:sha-${SHORT}"
+
+      # Push both the version tag and the sha tag on a semver release tag.
+      - name: Push version and sha tags (release)
+        if: "startsWith(github.ref, 'refs/tags/v') && steps.check.outputs.exists == 'false'"
+        run: |
+          VERSION="${{ steps.tags.outputs.version }}"
+          SHORT="${{ steps.tags.outputs.short_sha }}"
+          docker tag "${IMAGE}:build" "${IMAGE}:${VERSION}"
+          docker tag "${IMAGE}:build" "${IMAGE}:sha-${SHORT}"
+          docker push "${IMAGE}:${VERSION}"
+          docker push "${IMAGE}:sha-${SHORT}"
