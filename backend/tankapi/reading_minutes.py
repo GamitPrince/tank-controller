@@ -22,17 +22,17 @@ the tanks of their own customer. Another customer's tank answers exactly as an u
 so IDs cannot be probed. All service requests are recorded in the audit trail (S-080).
 """
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
-from pydantic import BaseModel, Field
-from sqlalchemy import and_, select, text
+from pydantic import BaseModel
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from tankapi.alarm_history import tank_visible
-from tankapi.auth import Caller, Role, require_caller
-from tankapi.db import AssignmentRow, PlantRow, TankRow
+from tankapi.auth import Caller, require_caller
+from tankapi.db import AssignmentRow
 from tankapi.readings import HTTP_NOT_FOUND, HTTP_UNPROCESSABLE, NOT_FOUND
 from tankapi.session import get_session
 

@@ -11,7 +11,6 @@ import access_tokens
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
-from sqlalchemy.orm import Session
 
 from test_alarm_thresholds import add
 
