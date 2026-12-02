@@ -42,7 +42,8 @@ def site(engine: Engine) -> Engine:
 
     # Assign devices to tanks
     t_unix = int(T.timestamp())
-    add(engine,
+    add(
+        engine,
         AssignmentRow(device_id=DEVICE_A, tank_id=71, valid_from_unix_s=t_unix - 3600),
         AssignmentRow(device_id=DEVICE_B, tank_id=81, valid_from_unix_s=t_unix - 3600),
     )

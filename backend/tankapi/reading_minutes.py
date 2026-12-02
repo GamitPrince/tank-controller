@@ -121,7 +121,7 @@ def get_tank_reading_minutes(
             SELECT minute, signal_id, samples, good_samples, worst_quality,
                    min_value, max_value, avg_value, true_samples
             FROM reading_minutes
-            WHERE device_id IN ({','.join(['?' for _ in device_ids])})
+            WHERE device_id IN ({",".join(["?" for _ in device_ids])})
               AND minute >= ?
               AND minute < ?
             ORDER BY minute DESC, signal_id ASC
