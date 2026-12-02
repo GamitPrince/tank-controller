@@ -11,6 +11,9 @@ httpx2==2.16.2
 # TANKAPI_TEST_DATABASE_URL is set. The binary wheel carries its own libpq, so nothing
 # is installed outside the virtual environment.
 psycopg[binary]==3.3.9
+# boto3 for the SQS consumer (S-114); moto[sqs] mocks SQS in unit tests (no real AWS calls).
+boto3==1.35.99
+moto[sqs]==5.0.27
 
 # Runtime dependencies, pinned here as well so a CI run is reproducible. The
 # ranges that a consumer of the package gets are in pyproject.toml.

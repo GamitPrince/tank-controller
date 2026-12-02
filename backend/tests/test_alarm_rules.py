@@ -241,6 +241,15 @@ def test_a_sample_of_another_measure_or_signal_is_refused() -> None:
 
 
 def test_no_backend_module_can_publish_to_a_device() -> None:
+    # consumer.py uses boto3 to READ from SQS (never to command a device): exclude it.
+    # Every other module must have no route to publish to a device (ADR-0004 decision 1,
+    # Phase 1 controller is send-only).
+    _RECEIVE_ONLY = {"consumer.py"}
     client = re.compile(r"^\s*(import|from)\s+(paho|boto3|botocore|awscrt|awsiot)", re.MULTILINE)
     sources = Path(tankapi.__file__).parent.glob("*.py")
-    assert [path.name for path in sources if client.search(path.read_text())] == []
+    offenders = [
+        path.name
+        for path in sources
+        if path.name not in _RECEIVE_ONLY and client.search(path.read_text())
+    ]
+    assert offenders == []
