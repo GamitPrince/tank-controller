@@ -25,6 +25,7 @@ from tankapi.auth import require_caller
 from tankapi.config_change_history import router as config_change_history_router
 from tankapi.latest import router as latest_router
 from tankapi.level_config_edit import router as level_config_edit_router
+from tankapi.reading_minutes import router as reading_minutes_router
 from tankapi.readings import router as readings_router
 from tankapi.threshold_edit import router as threshold_edit_router
 
@@ -52,6 +53,7 @@ v1.include_router(readings_router)
 v1.include_router(latest_router)
 v1.include_router(alarm_history_router)
 v1.include_router(config_change_history_router)
+v1.include_router(reading_minutes_router)
 v1.include_router(alarm_acknowledge_router)
 v1.include_router(threshold_edit_router)
 v1.include_router(level_config_edit_router)
