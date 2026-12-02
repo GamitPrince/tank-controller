@@ -1,10 +1,10 @@
 # S-116: Terraform blueprints for Tank-AI cloud infrastructure
 
-**Story:** S-116  
-**GitHub issue:** #237  
-**Goal:** Define reusable Terraform infrastructure as code for Tank-AI cloud (test and production), following ADR-0007 and ADR-0009 decisions: managed AWS services, two separate state copies, S3 remote state with encryption/versioning/lock file, OIDC roles (no permanent keys), and GitHub-owned actions only.  
-**Phase:** Phase 1 ✓  
-**Component(s):** Infrastructure, CI/CD  
+**Story:** S-116
+**GitHub issue:** #237
+**Goal:** Define reusable Terraform infrastructure as code for Tank-AI cloud (test and production), following ADR-0007 and ADR-0009 decisions: managed AWS services, two separate state copies, S3 remote state with encryption/versioning/lock file, OIDC roles (no permanent keys), and GitHub-owned actions only.
+**Phase:** Phase 1 ✓
+**Component(s):** Infrastructure, CI/CD
 
 ---
 
@@ -17,20 +17,20 @@
 
 ## Decisions already made
 
-From **ADR-0007** (Cloud): [0007-cloud.md](../adr/0007-cloud.md)
+From ADR-0007 (Cloud architecture):
 - Managed AWS services (IoT Core, SQS, TimescaleDB)
 - Terraform or OpenTofu for blueprints
 - Two separate state copies (test, live)
 - S3 remote state with encryption, versioning, lock file (DynamoDB)
 - No paid services until three gates pass
 
-From **ADR-0009** (CI and deployment): [0009-ci.md](../adr/0009-ci.md)
+From ADR-0009 (CI and deployment):
 - GitHub-owned actions only
 - OIDC roles for AWS login (no permanent keys)
 - Merge to `develop` → test, tag on `main` → production
 - Approval required for production apply
 
-From **S-114** (IoT Core and SQS): [S-114-iot-core-rule-sqs.md](S-114-iot-core-rule-sqs.md)
+From S-114 (IoT Core and SQS):
 - SQS queues: `tank-ai-ingest` (main), `tank-ai-ingest-dlq` (dead-letter)
 - IoT Core rule publishes device records to SQS
 
@@ -39,18 +39,18 @@ From **S-114** (IoT Core and SQS): [S-114-iot-core-rule-sqs.md](S-114-iot-core-r
 ## Files to create or change
 
 **New:**
-- `infrastructure/terraform/main.tf` — provider config, remote state backend
-- `infrastructure/terraform/variables.tf` — inputs (environment, region, state bucket, lock table)
-- `infrastructure/terraform/state.tf` — S3 state bucket (versioning, encryption) + DynamoDB lock table
-- `infrastructure/terraform/iam.tf` — IAM roles: IoT → SQS service role, backend ECS role (future)
-- `infrastructure/terraform/sqs.tf` — SQS queues and dead-letter queue
-- `infrastructure/terraform/outputs.tf` — queue URLs, role ARNs
-- `infrastructure/terraform/.terraform.lock.hcl` — dependency lock (commit)
-- `infrastructure/terraform-test.tfvars.example` — test environment template (never commit real .tfvars)
-- `infrastructure/terraform-prod.tfvars.example` — production environment template
-- `infrastructure/bootstrap-state.sh` — manual or scripted setup for S3 state bucket and DynamoDB lock
-- `infrastructure/README.md` — bootstrap and usage documentation
-- `.github/workflows/terraform.yml` — new GitHub Actions workflow (do NOT edit existing workflows)
+- `infrastructure/terraform/main.tf`
+- `infrastructure/terraform/variables.tf`
+- `infrastructure/terraform/state.tf`
+- `infrastructure/terraform/iam.tf`
+- `infrastructure/terraform/sqs.tf`
+- `infrastructure/terraform/outputs.tf`
+- `infrastructure/terraform/.terraform.lock.hcl`
+- `infrastructure/terraform-test.tfvars.example`
+- `infrastructure/terraform-prod.tfvars.example`
+- `infrastructure/bootstrap-state.sh`
+- `infrastructure/README.md`
+- `.github/workflows/terraform.yml`
 
 **Modify:**
 - None (workflow is new, do not edit existing `.github/workflows/` files)
@@ -84,10 +84,10 @@ From **S-114** (IoT Core and SQS): [S-114-iot-core-rule-sqs.md](S-114-iot-core-r
 
 ## Test plan
 
-- [ ] **Local validation:** Run `terraform validate` and `terraform fmt -check` on the new files
-- [ ] **Workflow syntax:** Merge to develop and confirm `.github/workflows/terraform.yml` runs without errors (plan step)
-- [ ] **No hard-coded values:** Verify all variables come from `.tfvars` or environment, not literals
-- [ ] **Lock file:** Confirm `.terraform.lock.hcl` is committed and reproducible
+- [ ] Local validation: Run `terraform validate` and `terraform fmt -check` on the new files
+- [ ] Workflow syntax: Merge to develop and confirm `.github/workflows/terraform.yml` runs without errors (plan step)
+- [ ] No hard-coded values: Verify all variables come from `.tfvars` or environment, not literals
+- [ ] Lock file: Confirm `.terraform.lock.hcl` is committed and reproducible
 
 ---
 
@@ -104,10 +104,10 @@ From **S-114** (IoT Core and SQS): [S-114-iot-core-rule-sqs.md](S-114-iot-core-r
 
 ## Open questions
 
-**[Confirm]**  
-1. Should the backend ECS task role be pre-defined in this story, or deferred to the ECS/deployment story? → *Pre-define but do not use; leave the task definition to a later story.*
-2. AWS region is `ap-southeast-2` (confirmed in background). Confirm: use the same region for both test and production? → *Yes, same region, different AWS account or prefix.*
-3. Lock table name and S3 bucket prefix: use `tank-ai-terraform-{test,prod}`? → *Yes, `tank-ai-terraform-state-{environment}` for bucket, `tank-ai-lock-{environment}` for table.*
+[Confirm]
+1. Should the backend ECS task role be pre-defined in this story, or deferred to the ECS/deployment story? → Pre-define but do not use; leave the task definition to a later story.
+2. AWS region is `ap-southeast-2` (confirmed in background). Confirm: use the same region for both test and production? → Yes, same region, different AWS account or prefix.
+3. Lock table name and S3 bucket prefix: use `tank-ai-terraform-{test,prod}`? → Yes, `tank-ai-terraform-state-{environment}` for bucket, `tank-ai-lock-{environment}` for table.
 
 ---
 

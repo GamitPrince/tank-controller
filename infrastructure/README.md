@@ -182,7 +182,7 @@ Ensure AWS credentials have permissions for S3, DynamoDB, SQS, and IAM.
 
 ## References
 
-- [ADR-0007: Cloud Architecture](../docs/adr/0007-cloud.md)
-- [ADR-0009: CI and Deployment](../docs/adr/0009-ci.md)
-- [S-114: IoT Core rule, SQS queue](../docs/stories/S-114-iot-core-rule-sqs.md)
-- [Terraform AWS Provider](https://registry.terraform.io/providers/hashicorp/aws/latest)
+- ADR-0007: Cloud Architecture (docs/adr/0007-cloud.md)
+- ADR-0009: CI and Deployment (docs/adr/0009-ci.md)
+- S-114: IoT Core rule, SQS queue (docs/stories/S-114-iot-core-rule-sqs.md)
+- Terraform AWS Provider: https://registry.terraform.io/providers/hashicorp/aws/latest
