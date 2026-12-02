@@ -17,20 +17,20 @@
 
 ## Decisions already made
 
-From **ADR-0007** (Cloud):
+From **ADR-0007** (Cloud): [0007-cloud.md](../adr/0007-cloud.md)
 - Managed AWS services (IoT Core, SQS, TimescaleDB)
 - Terraform or OpenTofu for blueprints
 - Two separate state copies (test, live)
 - S3 remote state with encryption, versioning, lock file (DynamoDB)
 - No paid services until three gates pass
 
-From **ADR-0009** (CI and deployment):
+From **ADR-0009** (CI and deployment): [0009-ci.md](../adr/0009-ci.md)
 - GitHub-owned actions only
 - OIDC roles for AWS login (no permanent keys)
 - Merge to `develop` → test, tag on `main` → production
 - Approval required for production apply
 
-From **S-114** (IoT Core and SQS):
+From **S-114** (IoT Core and SQS): [S-114-iot-core-sqs.md](S-114-iot-core-sqs.md)
 - SQS queues: `tank-ai-ingest` (main), `tank-ai-ingest-dlq` (dead-letter)
 - IoT Core rule publishes device records to SQS
 
