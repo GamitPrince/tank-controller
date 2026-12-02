@@ -64,7 +64,7 @@ def minutes_query(
     headers: dict = STAFF,
     start: datetime | None = None,
     end: datetime | None = None,
-    **params
+    **params,
 ):
     if start is None:
         start = T
