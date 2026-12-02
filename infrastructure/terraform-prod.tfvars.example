@@ -1,0 +1,10 @@
+# Production environment Terraform variables
+# NEVER commit the real terraform-prod.tfvars file; this is a template only
+
+environment                = "prod"
+aws_region                 = "ap-southeast-2"
+aws_account_id             = "987654321098" # Replace with your production AWS account ID
+terraform_state_bucket     = "tank-ai-terraform-state-prod-987654321098"
+terraform_lock_table       = "tank-ai-lock-prod"
+cost_center                = "tank-ai-prod"
+device_id_placeholder      = ""
