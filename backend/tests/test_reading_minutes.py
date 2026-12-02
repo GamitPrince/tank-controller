@@ -4,8 +4,8 @@ TEST DATA ONLY. Every customer, tank, device and reading here is made up.
 Example Co (7) has tank 71 and Sample Ltd (8) tank 81.
 """
 
-from datetime import UTC, datetime, timedelta
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 
 import access_tokens
 import pytest
@@ -13,9 +13,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from test_alarm_thresholds import add
-
 from tankapi import auth, session
-from tankapi.reading_minutes import MAX_RANGE_S, MAX_MINUTES
+from tankapi.reading_minutes import MAX_MINUTES, MAX_RANGE_S
 from tankapi.db import (
     AssignmentRow,
     CustomerRow,
@@ -166,13 +165,13 @@ def test_admin_role_can_read(site, client) -> None:
 
 
 def test_post_method_not_allowed(client) -> None:
-    response = client.post(f"/v1/tanks/71/readings/minutes", headers=STAFF)
+    response = client.post("/v1/tanks/71/readings/minutes", headers=STAFF)
     assert response.status_code == 405
 
 
 def test_bad_iso_datetime_returns_422(client) -> None:
     response = client.get(
-        f"/v1/tanks/71/readings/minutes",
+        "/v1/tanks/71/readings/minutes",
         params={"start_time": "not-a-datetime", "end_time": "2026-11-28T11:00:00+00:00"},
         headers=STAFF,
     )
