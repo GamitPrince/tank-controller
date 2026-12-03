@@ -55,6 +55,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    JSON,
     LargeBinary,
     MetaData,
     SmallInteger,
@@ -296,6 +297,7 @@ class PlantRow(Base):
     id: Mapped[int] = mapped_column(ROW_ID, primary_key=True)
     customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"))
     name: Mapped[str] = mapped_column(String(NAME_MAX_CHARS))
+    limits: Mapped[str | None] = mapped_column(Text)
 
 
 class TankRow(Base):
@@ -307,6 +309,7 @@ class TankRow(Base):
     id: Mapped[int] = mapped_column(ROW_ID, primary_key=True)
     plant_id: Mapped[int] = mapped_column(ForeignKey("plants.id"))
     name: Mapped[str] = mapped_column(String(NAME_MAX_CHARS))
+    limits: Mapped[str | None] = mapped_column(Text)
 
 
 class DeviceRow(Base):
