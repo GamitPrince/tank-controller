@@ -44,6 +44,13 @@ target_link_libraries(publisher PUBLIC link_endpoint)
 target_compile_options(publisher PRIVATE ${STRICT_FLAGS} ${COVERAGE_FLAGS})
 target_link_options(publisher PUBLIC --coverage)
 
+# IoT glue: provisioning state and failover logic (S-121, ADR-0006 decision 3).
+# Thin wrappers over ESP-IDF are excluded; this library is standard C only.
+add_library(iot_glue STATIC ${ESP32_DIR}/components/iot-glue/iot_glue.c)
+target_include_directories(iot_glue PUBLIC ${ESP32_DIR}/components/iot-glue/include)
+target_compile_options(iot_glue PRIVATE ${STRICT_FLAGS} ${COVERAGE_FLAGS})
+target_link_options(iot_glue PUBLIC --coverage)
+
 enable_testing()
 foreach(name test_link_endpoint test_link_e2e test_publisher)
   add_executable(${name} ${name}.c)
@@ -51,3 +58,8 @@ foreach(name test_link_endpoint test_link_e2e test_publisher)
   target_compile_options(${name} PRIVATE ${STRICT_FLAGS})
   add_test(NAME ${name} COMMAND ${name})
 endforeach()
+
+add_executable(test_iot_glue test_iot_glue.c)
+target_link_libraries(test_iot_glue PRIVATE iot_glue unity)
+target_compile_options(test_iot_glue PRIVATE ${STRICT_FLAGS})
+add_test(NAME test_iot_glue COMMAND test_iot_glue)
