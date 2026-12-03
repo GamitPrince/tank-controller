@@ -54,6 +54,6 @@ def test_openapi_documents_get_paths_the_writes_and_the_version(client) -> None:
     assert methods.pop("/v1/alarms/{event_id}/acknowledgement") == {"post"}
     assert methods.pop("/v1/tanks/{tank_id}/alarm-thresholds") == {"put"}
     assert methods.pop("/v1/tanks/{tank_id}/level-configuration") == {"put"}
-    assert methods.pop("/v1/plants/{plant_id}/limits") == {"get", "put"}
-    assert methods.pop("/v1/tanks/{tank_id}/limits") == {"get", "put"}
+    assert methods.pop("/v1/plants/{plant_id}/limits") == {"get", "post"}
+    assert methods.pop("/v1/tanks/{tank_id}/limits") == {"get", "post"}
     assert all(found == {"get"} for found in methods.values())
