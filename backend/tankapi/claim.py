@@ -105,13 +105,18 @@ def claim_device(
         )
         .first()
     )
+
+    # Create new assignment with a time strictly after any old assignment.
+    # If closing an old assignment, ensure valid_to_unix_s > valid_from_unix_s.
+    now_unix_s = int(datetime.now(UTC).timestamp())
+    if old and old.valid_from_unix_s >= now_unix_s:
+        # Ensure new assignment starts at least 1 second after old one.
+        now_unix_s = old.valid_from_unix_s + 1
+
     if old:
-        # Close the old assignment.
-        now_unix_s = int(datetime.now(UTC).timestamp())
+        # Close the old assignment strictly before the new one starts.
         old.valid_to_unix_s = now_unix_s
 
-    # Create new assignment.
-    now_unix_s = int(datetime.now(UTC).timestamp())
     new_assignment = AssignmentRow(
         device_id=device_id, tank_id=tank_id, valid_from_unix_s=now_unix_s
     )
