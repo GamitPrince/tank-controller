@@ -73,7 +73,8 @@ def claim_device(
         .first()
     )
     if not tank:
-        raise ValueError(f"Tank {tank_id} not found or not owned by customer {customer_id}")
+        msg = f"Tank {tank_id} not found or not owned by customer {customer_id}"
+        raise ValueError(msg)
 
     # Create device if it doesn't exist.
     device = session.query(DeviceRow).filter(DeviceRow.device_id == device_id).first()
