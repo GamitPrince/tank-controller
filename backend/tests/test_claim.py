@@ -151,7 +151,7 @@ def client(site: Engine) -> Iterator[TestClient]:
 def test_endpoint_claim_succeeds_for_admin(client: TestClient) -> None:
     """POST /v1/devices/{device_id}/claim succeeds for admin."""
     response = client.post(
-        f"/v1/devices/device-6/claim",
+        "/v1/devices/device-6/claim",
         headers=person(role="admin"),
         json={"tank_id": TANK_ID},
     )
@@ -165,7 +165,7 @@ def test_endpoint_claim_succeeds_for_admin(client: TestClient) -> None:
 def test_endpoint_claim_forbidden_for_non_admin(client: TestClient) -> None:
     """Non-admin role gets 403 Forbidden."""
     response = client.post(
-        f"/v1/devices/device-7/claim",
+        "/v1/devices/device-7/claim",
         headers=person(role="operator"),
         json={"tank_id": TANK_ID},
     )
@@ -177,7 +177,7 @@ def test_endpoint_claim_forbidden_for_non_admin(client: TestClient) -> None:
 def test_endpoint_claim_tank_not_found(client: TestClient) -> None:
     """Tank not found returns 404."""
     response = client.post(
-        f"/v1/devices/device-8/claim",
+        "/v1/devices/device-8/claim",
         headers=person(role="admin"),
         json={"tank_id": 9999},
     )
