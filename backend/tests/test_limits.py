@@ -2,11 +2,12 @@
 
 from datetime import UTC, datetime
 
+import cbor2
 import pytest
 from sqlalchemy.orm import Session
 
 from tankapi.db import AssignmentRow, CustomerRow, DeviceRow, PlantRow, TankRow
-from tankapi.ingest import Refused, ingest_message
+from tankapi.ingest import Accepted, Refused, ingest_message
 from tankapi.limits import (
     DEFAULT_MAX_DEVICES,
     DEFAULT_MAX_RECORDS_PER_DAY,
@@ -115,19 +116,17 @@ def test_check_tank_limit_ok(session: Session, tank: TankRow) -> None:
     assert limit == 500
 
 
-def test_ingest_rejects_unassigned_device(session: Session) -> None:
-    """Ingest rejects device with no current assignment."""
+def test_ingest_allows_unassigned_device(session: Session) -> None:
+    """Unassigned device bypasses quota check and ingest is accepted."""
     device_id = "unassigned-device"
     dev = DeviceRow(device_id=device_id)
     session.add(dev)
     session.commit()
     topic = f"tank/{device_id}/records"
-    payload = b"\x81\x00"  # Empty CBOR message (single nil)
+    scan = {"v": 1, "dev": device_id, "sl": 1, "boot": bytes(16), "seq": 0, "up": 0, "tk": False, "r": []}
+    payload = cbor2.dumps([scan])
     result = ingest_message(session, topic, payload)
-    assert isinstance(result, Refused)
-    assert "not assigned to a tank" in result.reason
-
-
+    assert isinstance(result, Accepted)
 def test_ingest_rejects_over_tank_limit(
     session: Session, device_on_tank: str, tank: TankRow
 ) -> None:

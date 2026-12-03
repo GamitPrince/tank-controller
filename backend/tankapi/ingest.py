@@ -92,17 +92,15 @@ def ingest_message(
         reason = f"record {index}: from device {other!r}, not the topic's device"
         return _refuse(device_id, reason, payload)
     owner = owner_now(session, device_id)
-    if isinstance(owner, Unowned):
-        reason = f"device is not assigned to a tank ({owner.value})"
-        return _refuse(device_id, reason, payload)
-    tank_ok, tank_current, tank_limit = check_tank_limit(session, owner.tank_id)
-    if not tank_ok:
-        reason = f"tank quota exceeded: {tank_current}/{tank_limit} records today"
-        return _refuse(device_id, reason, payload)
-    plant_ok, plant_current, plant_limit = check_plant_limit(session, owner.plant_id)
-    if not plant_ok:
-        reason = f"plant quota exceeded: {plant_current}/{plant_limit} records today"
-        return _refuse(device_id, reason, payload)
+    if not isinstance(owner, Unowned):
+        tank_ok, tank_current, tank_limit = check_tank_limit(session, owner.tank_id)
+        if not tank_ok:
+            reason = f"tank quota exceeded: {tank_current}/{tank_limit} records today"
+            return _refuse(device_id, reason, payload)
+        plant_ok, plant_current, plant_limit = check_plant_limit(session, owner.plant_id)
+        if not plant_ok:
+            reason = f"plant quota exceeded: {plant_current}/{plant_limit} records today"
+            return _refuse(device_id, reason, payload)
     judge = partial(record_alarm_events, now_s=clock(), rules=get_stale_rules())
     stored = store_message(session, records, then=judge)
     return Accepted(stored=stored.stored, skipped=stored.skipped)
