@@ -22,6 +22,7 @@ from tankapi.alarm_acknowledge import router as alarm_acknowledge_router
 from tankapi.alarm_history import router as alarm_history_router
 from tankapi.audit import noting_requests, write_entries
 from tankapi.auth import require_caller
+from tankapi.claim import router as claim_router
 from tankapi.config_change_history import router as config_change_history_router
 from tankapi.latest import router as latest_router
 from tankapi.level_config_edit import router as level_config_edit_router
@@ -55,6 +56,7 @@ v1.include_router(config_change_history_router)
 v1.include_router(alarm_acknowledge_router)
 v1.include_router(threshold_edit_router)
 v1.include_router(level_config_edit_router)
+v1.include_router(claim_router)
 
 app = FastAPI(title="Tank-AI backend", version=APP_VERSION)
 app.middleware("http")(write_entries)
