@@ -129,16 +129,14 @@ def test_claim_device_to_different_tank_closes_old_assignment(site: Engine) -> N
 
 def test_claim_device_raises_on_tank_not_found(site: Engine) -> None:
     """Tank not found raises ValueError."""
-    with Session(site) as db:
-        with pytest.raises(ValueError, match="Tank .* not found"):
-            claim_device(db, "device-4", 9999, CUSTOMER_ID)
+    with Session(site) as db, pytest.raises(ValueError, match="Tank .* not found"):
+        claim_device(db, "device-4", 9999, CUSTOMER_ID)
 
 
 def test_claim_device_raises_on_wrong_customer(site: Engine) -> None:
     """Customer that doesn't own tank raises ValueError."""
-    with Session(site) as db:
-        with pytest.raises(ValueError, match="Tank .* not found or not owned"):
-            claim_device(db, "device-5", TANK_ID, 999)
+    with Session(site) as db, pytest.raises(ValueError, match="Tank .* not found or not owned"):
+        claim_device(db, "device-5", TANK_ID, 999)
 
 
 @pytest.fixture
