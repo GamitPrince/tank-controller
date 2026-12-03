@@ -38,6 +38,7 @@ def test_openapi_documents_get_paths_the_writes_and_the_version(client) -> None:
         "/health",
         "/v1/devices/{device_id}/readings",
         "/v1/devices/{device_id}/latest",
+        "/v1/devices/{device_id}/claim",
         "/v1/tanks/{tank_id}/alarms",
         "/v1/tanks/{tank_id}/config-changes",
         "/v1/tanks/{tank_id}/readings/minutes",
@@ -45,8 +46,9 @@ def test_openapi_documents_get_paths_the_writes_and_the_version(client) -> None:
         "/v1/tanks/{tank_id}/alarm-thresholds",
         "/v1/tanks/{tank_id}/level-configuration",
     }
-    # The writes are cloud records only (S-093, S-102, S-103); the rest only read.
+    # The writes are cloud records only (S-093, S-102, S-103, S-119); the rest only read.
     methods = {path: set(found) for path, found in schema["paths"].items()}
+    assert methods.pop("/v1/devices/{device_id}/claim") == {"post"}
     assert methods.pop("/v1/alarms/{event_id}/acknowledgement") == {"post"}
     assert methods.pop("/v1/tanks/{tank_id}/alarm-thresholds") == {"put"}
     assert methods.pop("/v1/tanks/{tank_id}/level-configuration") == {"put"}
