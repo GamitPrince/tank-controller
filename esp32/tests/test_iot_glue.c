@@ -116,8 +116,8 @@ void test_set_device_id_empty_returns_einval(void)
 void test_set_device_id_max_length_accepted(void)
 {
 	struct tank_iot_state s = make_state();
-	const char id[TANK_IOT_DEVICE_ID_MAX] = "12345678901234567890123456789012";
-	TEST_ASSERT_EQUAL_INT(0, tank_iot_set_device_id(&s, id, TANK_IOT_DEVICE_ID_MAX));
+	TEST_ASSERT_EQUAL_INT(0, tank_iot_set_device_id(&s, "12345678901234567890123456789012",
+							TANK_IOT_DEVICE_ID_MAX));
 }
 
 void test_set_device_id_too_long_returns_einval(void)
