@@ -71,10 +71,12 @@ def set_plant_limits(
     """Set limits on a plant."""
     plant = session.get(PlantRow, plant_id)
     if plant:
-        plant.limits = json.dumps({
-            "max_devices": max_devices,
-            "max_records_per_day": max_records_per_day,
-        })
+        plant.limits = json.dumps(
+            {
+                "max_devices": max_devices,
+                "max_records_per_day": max_records_per_day,
+            }
+        )
 
 
 def set_tank_limits(
@@ -83,10 +85,12 @@ def set_tank_limits(
     """Set limits on a tank."""
     tank = session.get(TankRow, tank_id)
     if tank:
-        tank.limits = json.dumps({
-            "max_devices": max_devices,
-            "max_records_per_day": max_records_per_day,
-        })
+        tank.limits = json.dumps(
+            {
+                "max_devices": max_devices,
+                "max_records_per_day": max_records_per_day,
+            }
+        )
 
 
 def _today_start_unix_s() -> int:
