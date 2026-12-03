@@ -18,7 +18,7 @@ from sqlalchemy import Engine, create_engine, select, text
 from sqlalchemy.orm import Session
 
 from tankapi import auth, session
-from tankapi.db import AuditRow, AssignmentRow, CustomerRow, DeviceRow, PlantRow, TankRow
+from tankapi.db import AssignmentRow, AuditRow, CustomerRow, DeviceRow, PlantRow, TankRow
 from tankapi.ingest import Accepted, ingest_message
 from tankapi.main import app
 
