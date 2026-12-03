@@ -11,21 +11,25 @@ static uint32_t boot_id;
 static bool time_known;
 static struct timespec boot_time;
 
-static int load_boot_id_from_nvs(void) {
+static int load_boot_id_from_nvs(void)
+{
 	return -1;
 }
 
-static int generate_and_store_boot_id(void) {
+static int generate_and_store_boot_id(void)
+{
 	boot_id = k_uptime_get_32();
 	return 0;
 }
 
-static int sntp_sync_once(void) {
+static int sntp_sync_once(void)
+{
 	time_known = false;
 	return -1;
 }
 
-int clock_init(void) {
+int clock_init(void)
+{
 	clock_gettime(CLOCK_REALTIME, &boot_time);
 	time_known = false;
 
@@ -43,24 +47,27 @@ int clock_init(void) {
 	return 0;
 }
 
-struct clock_now clock_now(void) {
+struct clock_now clock_now(void)
+{
 	struct timespec now;
 	clock_gettime(CLOCK_REALTIME, &now);
 
-	uint64_t boot_ms = (uint64_t)(now.tv_sec - boot_time.tv_sec) * 1000ULL
-	                   + (now.tv_nsec - boot_time.tv_nsec) / 1000000ULL;
+	uint64_t boot_ms = (uint64_t)(now.tv_sec - boot_time.tv_sec) * 1000ULL +
+			   (now.tv_nsec - boot_time.tv_nsec) / 1000000ULL;
 
 	return (struct clock_now){
-		.boot_relative_ms = boot_ms,
-		.boot_id = boot_id,
-		.time_known = time_known,
+	    .boot_relative_ms = boot_ms,
+	    .boot_id = boot_id,
+	    .time_known = time_known,
 	};
 }
 
-uint32_t clock_get_boot_id(void) {
+uint32_t clock_get_boot_id(void)
+{
 	return boot_id;
 }
 
-bool clock_is_time_known(void) {
+bool clock_is_time_known(void)
+{
 	return time_known;
 }
