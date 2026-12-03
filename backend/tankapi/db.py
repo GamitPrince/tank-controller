@@ -55,7 +55,6 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
-    JSON,
     LargeBinary,
     MetaData,
     SmallInteger,
