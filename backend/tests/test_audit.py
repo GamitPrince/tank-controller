@@ -51,7 +51,7 @@ def store_scan(engine: Engine) -> None:
         db.flush()
         assign = AssignmentRow(device_id="DEV-A", tank_id=tank.id, valid_from_unix_s=0)
         db.add(assign)
-        db.commit()
+        db.flush()
         assert isinstance(ingest_message(db, "tank/DEV-A/records", payload), Accepted)
 
 
