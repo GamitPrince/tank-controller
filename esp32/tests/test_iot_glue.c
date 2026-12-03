@@ -10,8 +10,12 @@
 
 #include "unity.h"
 
-void setUp(void) {}
-void tearDown(void) {}
+void setUp(void)
+{
+}
+void tearDown(void)
+{
+}
 
 /* ---- helpers ---- */
 
@@ -120,8 +124,7 @@ void test_set_device_id_too_long_returns_einval(void)
 	struct tank_iot_state s = make_state();
 	char id[TANK_IOT_DEVICE_ID_MAX + 1U];
 	memset(id, 'a', sizeof(id));
-	TEST_ASSERT_EQUAL_INT(-EINVAL,
-			      tank_iot_set_device_id(&s, id, TANK_IOT_DEVICE_ID_MAX + 1U));
+	TEST_ASSERT_EQUAL_INT(-EINVAL, tank_iot_set_device_id(&s, id, TANK_IOT_DEVICE_ID_MAX + 1U));
 }
 
 void test_set_device_id_slash_returns_einval(void)
@@ -200,8 +203,8 @@ void test_publish_fn_null_state_returns_null(void)
 
 static struct tank_iot_failover make_failover(void)
 {
-	struct tank_iot_failover f = {.current = TANK_IOT_NET_WIFI, .no_ack_ms = 0U,
-				      .wifi_recover_ms = 0U};
+	struct tank_iot_failover f = {
+	    .current = TANK_IOT_NET_WIFI, .no_ack_ms = 0U, .wifi_recover_ms = 0U};
 	return f;
 }
 
@@ -209,8 +212,7 @@ void test_failover_stays_wifi_while_acks_arrive(void)
 {
 	struct tank_iot_failover f = make_failover();
 	for (int i = 0; i < 20; i++) {
-		enum tank_iot_net_state s =
-			tank_iot_failover_tick(&f, true, true, 1000U);
+		enum tank_iot_net_state s = tank_iot_failover_tick(&f, true, true, 1000U);
 		TEST_ASSERT_EQUAL_INT(TANK_IOT_NET_WIFI, s);
 	}
 }
