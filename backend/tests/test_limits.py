@@ -123,10 +123,15 @@ def test_ingest_allows_unassigned_device(session: Session) -> None:
     session.add(dev)
     session.commit()
     topic = f"tank/{device_id}/records"
-    scan = {"v": 1, "dev": device_id, "sl": 1, "boot": bytes(16), "seq": 0, "up": 0, "tk": False, "r": []}
+    scan = {
+        "v": 1, "dev": device_id, "sl": 1, "boot": bytes(16),
+        "seq": 0, "up": 0, "tk": False, "r": [],
+    }
     payload = cbor2.dumps([scan])
     result = ingest_message(session, topic, payload)
     assert isinstance(result, Accepted)
+
+
 def test_ingest_rejects_over_tank_limit(
     session: Session, device_on_tank: str, tank: TankRow
 ) -> None:

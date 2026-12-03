@@ -35,23 +35,22 @@ def store_scan(engine: Engine) -> None:
     reading = {"id": SIGNAL, "q": 0, "age": 1, "val": 5}
     scan = {"v": 1, "dev": "DEV-A", "sl": 1, "boot": bytes(16), "seq": 0, "up": 0}
     payload = cbor2.dumps([scan | {"tk": True, "t": T, "r": [reading]}])
-    with Session(engine) as db:
-        with db.begin():
-            cust = CustomerRow(name="test-cust")
-            db.add(cust)
-            db.flush()
-            plant = PlantRow(customer_id=cust.id, name="test-plant")
-            db.add(plant)
-            db.flush()
-            tank = TankRow(plant_id=plant.id, name="test-tank")
-            db.add(tank)
-            db.flush()
-            dev = DeviceRow(device_id="DEV-A")
-            db.add(dev)
-            db.flush()
-            assign = AssignmentRow(device_id="DEV-A", tank_id=tank.id, valid_from_unix_s=0)
-            db.add(assign)
-            db.flush()
+    with Session(engine) as db, db.begin():
+        cust = CustomerRow(name="test-cust")
+        db.add(cust)
+        db.flush()
+        plant = PlantRow(customer_id=cust.id, name="test-plant")
+        db.add(plant)
+        db.flush()
+        tank = TankRow(plant_id=plant.id, name="test-tank")
+        db.add(tank)
+        db.flush()
+        dev = DeviceRow(device_id="DEV-A")
+        db.add(dev)
+        db.flush()
+        assign = AssignmentRow(device_id="DEV-A", tank_id=tank.id, valid_from_unix_s=0)
+        db.add(assign)
+        db.flush()
     with Session(engine) as db:
         assert isinstance(ingest_message(db, "tank/DEV-A/records", payload), Accepted)
 

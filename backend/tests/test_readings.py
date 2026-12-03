@@ -9,7 +9,6 @@ from sqlalchemy import Engine, make_url
 from sqlalchemy.orm import Session
 
 from tankapi import auth, readings, session
-from tankapi.db import AssignmentRow, CustomerRow, DeviceRow, PlantRow, TankRow
 from tankapi.ingest import Accepted, ingest_message
 from tankapi.main import app
 
@@ -25,25 +24,6 @@ URL = "/v1/devices/SIM-0001/readings"
 
 
 def ingest(engine: Engine, payload: bytes) -> None:
-    # Set up customer -> plant -> tank -> device -> assignment for SIM-0001
-    with Session(engine) as db:
-        if not db.get(DeviceRow, "SIM-0001"):
-            with db.begin():
-                cust = CustomerRow(name="sim-customer")
-                db.add(cust)
-                db.flush()
-                plant = PlantRow(customer_id=cust.id, name="sim-plant")
-                db.add(plant)
-                db.flush()
-                tank = TankRow(plant_id=plant.id, name="sim-tank")
-                db.add(tank)
-                db.flush()
-                dev = DeviceRow(device_id="SIM-0001")
-                db.add(dev)
-                db.flush()
-                assign = AssignmentRow(device_id="SIM-0001", tank_id=tank.id, valid_from_unix_s=0)
-                db.add(assign)
-                db.flush()
     with Session(engine) as db:
         assert isinstance(ingest_message(db, TOPIC, payload), Accepted)
 
