@@ -1,13 +1,11 @@
 """Tests for per-plant and per-tank quota enforcement (S-120)."""
 
-import json
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from tankapi.db import AssignmentRow, CustomerRow, DeviceRow, PlantRow, ScanRow, TankRow
+from tankapi.db import AssignmentRow, CustomerRow, DeviceRow, PlantRow, TankRow
 from tankapi.ingest import Refused, ingest_message
 from tankapi.limits import (
     DEFAULT_MAX_DEVICES,
@@ -130,7 +128,9 @@ def test_ingest_rejects_unassigned_device(session: Session) -> None:
     assert "not assigned to a tank" in result.reason
 
 
-def test_ingest_rejects_over_tank_limit(session: Session, device_on_tank: str, tank: TankRow) -> None:
+def test_ingest_rejects_over_tank_limit(
+    session: Session, device_on_tank: str, tank: TankRow
+) -> None:
     """Ingest rejects when tank's daily record limit exceeded."""
     set_tank_limits(session, tank.id, 100, 2)  # Only 2 records per day
     session.commit()
@@ -155,16 +155,6 @@ def test_ingest_rejects_over_tank_limit(session: Session, device_on_tank: str, t
         unix_time_s=now,
         readings=(),
     )
-    scan3 = ScanRecord(
-        device_id=device_on_tank,
-        signal_list_version=1,
-        boot_id=b"\x00" * 16,
-        sequence=3,
-        uptime_ms=3000,
-        time_known=True,
-        unix_time_s=now,
-        readings=(),
-    )
     store_message(session, (scan1, scan2))
     session.commit()
     topic = f"tank/{device_on_tank}/records"
@@ -174,7 +164,9 @@ def test_ingest_rejects_over_tank_limit(session: Session, device_on_tank: str, t
     assert "tank quota exceeded" in result.reason
 
 
-def test_ingest_rejects_over_plant_limit(session: Session, device_on_tank: str, plant: PlantRow, tank: TankRow) -> None:
+def test_ingest_rejects_over_plant_limit(
+    session: Session, device_on_tank: str, plant: PlantRow, tank: TankRow
+) -> None:
     """Ingest rejects when plant's daily record limit exceeded."""
     set_plant_limits(session, plant.id, 100, 2)  # Only 2 records per day
     session.commit()
@@ -208,7 +200,9 @@ def test_ingest_rejects_over_plant_limit(session: Session, device_on_tank: str, 
     assert "plant quota exceeded" in result.reason
 
 
-def test_count_plant_records_today(session: Session, plant: PlantRow, tank: TankRow, device_on_tank: str) -> None:
+def test_count_plant_records_today(
+    session: Session, plant: PlantRow, tank: TankRow, device_on_tank: str
+) -> None:
     """Count records stored today for all tanks in a plant."""
     now = int(datetime.now(UTC).timestamp())
     scan1 = ScanRecord(

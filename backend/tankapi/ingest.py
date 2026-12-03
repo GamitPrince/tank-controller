@@ -32,9 +32,9 @@ from functools import partial
 from sqlalchemy.orm import Session
 
 from tankapi.alarm_events import record_alarm_events
-from tankapi.liveness import get_stale_rules, server_now
 from tankapi.limits import check_plant_limit, check_tank_limit
-from tankapi.ownership import owner_now, Unowned
+from tankapi.liveness import get_stale_rules, server_now
+from tankapi.ownership import Unowned, owner_now
 from tankapi.records import DEVICE_ID_MAX_BYTES, DecodeError, Message, decode_message
 from tankapi.store import store_message
 

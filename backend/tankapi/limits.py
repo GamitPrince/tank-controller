@@ -11,12 +11,12 @@ from the current UTC day.
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime, date
+from datetime import UTC, date, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from tankapi.db import PlantRow, TankRow, ScanRow
+from tankapi.db import PlantRow, ScanRow, TankRow
 
 # Default limits when none are set.
 DEFAULT_MAX_DEVICES = 10000
@@ -65,7 +65,9 @@ def get_tank_limits(session: Session, tank_id: int) -> dict[str, int]:
         }
 
 
-def set_plant_limits(session: Session, plant_id: int, max_devices: int, max_records_per_day: int) -> None:
+def set_plant_limits(
+    session: Session, plant_id: int, max_devices: int, max_records_per_day: int
+) -> None:
     """Set limits on a plant."""
     plant = session.get(PlantRow, plant_id)
     if plant:
@@ -75,7 +77,9 @@ def set_plant_limits(session: Session, plant_id: int, max_devices: int, max_reco
         })
 
 
-def set_tank_limits(session: Session, tank_id: int, max_devices: int, max_records_per_day: int) -> None:
+def set_tank_limits(
+    session: Session, tank_id: int, max_devices: int, max_records_per_day: int
+) -> None:
     """Set limits on a tank."""
     tank = session.get(TankRow, tank_id)
     if tank:

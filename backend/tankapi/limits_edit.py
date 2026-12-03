@@ -23,7 +23,6 @@ from tankapi.limits import (
     set_plant_limits,
     set_tank_limits,
 )
-from tankapi.ownership import owner_now, Unowned
 from tankapi.session import get_session
 
 
