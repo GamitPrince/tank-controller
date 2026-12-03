@@ -1,10 +1,13 @@
 """Tests for per-plant and per-tank quota enforcement (S-120)."""
 
+from collections.abc import Iterator
 from datetime import UTC, datetime
 
 import cbor2
 import pytest
 from sqlalchemy.orm import Session
+
+from sqlalchemy import Engine
 
 from tankapi.db import AssignmentRow, CustomerRow, DeviceRow, PlantRow, TankRow
 from tankapi.ingest import Accepted, Refused, ingest_message
@@ -22,6 +25,13 @@ from tankapi.limits import (
 )
 from tankapi.records import ScanRecord
 from tankapi.store import store_message
+
+
+@pytest.fixture
+def session(engine: Engine) -> Iterator[Session]:
+    """A session on the test engine, rolled back after the test."""
+    with Session(engine) as db:
+        yield db
 
 
 @pytest.fixture
@@ -116,12 +126,11 @@ def test_check_tank_limit_ok(session: Session, tank: TankRow) -> None:
     assert limit == 500
 
 
-def test_ingest_allows_unassigned_device(session: Session) -> None:
+def test_ingest_allows_unassigned_device(engine: Engine) -> None:
     """Unassigned device bypasses quota check and ingest is accepted."""
     device_id = "unassigned-device"
-    dev = DeviceRow(device_id=device_id)
-    session.add(dev)
-    session.commit()
+    with Session(engine) as db, db.begin():
+        db.add(DeviceRow(device_id=device_id))
     topic = f"tank/{device_id}/records"
     scan = {
         "v": 1,
@@ -133,13 +142,13 @@ def test_ingest_allows_unassigned_device(session: Session) -> None:
         "tk": False,
         "r": [],
     }
-    payload = cbor2.dumps([scan])
-    result = ingest_message(session, topic, payload)
+    with Session(engine) as db:
+        result = ingest_message(db, topic, cbor2.dumps([scan]))
     assert isinstance(result, Accepted)
 
 
 def test_ingest_rejects_over_tank_limit(
-    session: Session, device_on_tank: str, tank: TankRow
+    session: Session, engine: Engine, device_on_tank: str, tank: TankRow
 ) -> None:
     """Ingest rejects when tank's daily record limit exceeded."""
     set_tank_limits(session, tank.id, 100, 2)  # Only 2 records per day
@@ -168,14 +177,24 @@ def test_ingest_rejects_over_tank_limit(
     store_message(session, (scan1, scan2))
     session.commit()
     topic = f"tank/{device_on_tank}/records"
-    cbor_payload = b"\x81\x00"  # Placeholder; would be real CBOR in production
-    result = ingest_message(session, topic, cbor_payload)
+    new_scan = {
+        "v": 1,
+        "dev": device_on_tank,
+        "sl": 1,
+        "boot": bytes(16),
+        "seq": 3,
+        "up": 3000,
+        "tk": False,
+        "r": [],
+    }
+    with Session(engine) as db:
+        result = ingest_message(db, topic, cbor2.dumps([new_scan]))
     assert isinstance(result, Refused)
     assert "tank quota exceeded" in result.reason
 
 
 def test_ingest_rejects_over_plant_limit(
-    session: Session, device_on_tank: str, plant: PlantRow, tank: TankRow
+    session: Session, engine: Engine, device_on_tank: str, plant: PlantRow, tank: TankRow
 ) -> None:
     """Ingest rejects when plant's daily record limit exceeded."""
     set_plant_limits(session, plant.id, 100, 2)  # Only 2 records per day
@@ -204,8 +223,18 @@ def test_ingest_rejects_over_plant_limit(
     store_message(session, (scan1, scan2))
     session.commit()
     topic = f"tank/{device_on_tank}/records"
-    cbor_payload = b"\x81\x00"
-    result = ingest_message(session, topic, cbor_payload)
+    new_scan = {
+        "v": 1,
+        "dev": device_on_tank,
+        "sl": 1,
+        "boot": bytes(16),
+        "seq": 3,
+        "up": 3000,
+        "tk": False,
+        "r": [],
+    }
+    with Session(engine) as db:
+        result = ingest_message(db, topic, cbor2.dumps([new_scan]))
     assert isinstance(result, Refused)
     assert "plant quota exceeded" in result.reason
 

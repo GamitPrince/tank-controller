@@ -96,11 +96,16 @@ def ingest_message(
         tank_ok, tank_current, tank_limit = check_tank_limit(session, owner.tank_id)
         if not tank_ok:
             reason = f"tank quota exceeded: {tank_current}/{tank_limit} records today"
+            session.rollback()
             return _refuse(device_id, reason, payload)
         plant_ok, plant_current, plant_limit = check_plant_limit(session, owner.plant_id)
         if not plant_ok:
             reason = f"plant quota exceeded: {plant_current}/{plant_limit} records today"
+            session.rollback()
             return _refuse(device_id, reason, payload)
+    # The quota checks above may have triggered autobegin (implicit transaction).
+    # Roll back the read-only state so store_message can open its own transaction.
+    session.rollback()
     judge = partial(record_alarm_events, now_s=clock(), rules=get_stale_rules())
     stored = store_message(session, records, then=judge)
     return Accepted(stored=stored.stored, skipped=stored.skipped)

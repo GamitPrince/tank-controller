@@ -56,8 +56,7 @@ def store_message(
     """
     new_scans: list[ScanRow] = []
     stored = 0
-    ctx = session.begin_nested() if session.in_transaction() else session.begin()
-    with ctx:
+    with session.begin():
         for record in records:
             # The session flushes before each lookup, so a duplicate inside the
             # same message is found as well as one stored earlier.
