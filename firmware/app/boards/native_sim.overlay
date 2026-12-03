@@ -1,9 +1,9 @@
 /*
- * On native_sim the flash log uses the simulated flash's storage partition and
- * the ESP32 link an emulated UART that nothing answers, so records stay
- * logged. The FRDM-MCXN947 overlay (with the EE's pin mapping) points
- * tank,log-partition at the external W25Q64 and tank,esp32-uart at the real
- * UART instead.
+ * On native_sim the flash log uses the simulated flash's storage partition,
+ * the ESP32 link an emulated UART that nothing answers (so records stay
+ * logged), and time is simulated. The FRDM-MCXN947 overlay (with the EE's pin
+ * mapping) points tank,log-partition at the external W25Q64, tank,esp32-uart
+ * at the real UART, and health LED at the real GPIO port.
  */
 / {
 	chosen {

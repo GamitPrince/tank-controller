@@ -30,6 +30,8 @@ function(tank_add_app_sources target generated_dir)
     ${src}/safety/level_switch.c
     ${src}/safety/level_switch_config.c
     ${src}/safety/alarm_input_config.c
+    ${src}/measurement/clock.c
+    ${src}/measurement/health.c
     ${src}/measurement/equipment_status_config.c
     ${src}/measurement/loop_level.c
     ${src}/measurement/loop_level_config.c
