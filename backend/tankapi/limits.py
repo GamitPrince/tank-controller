@@ -104,9 +104,7 @@ def count_plant_records_today(session: Session, plant_id: int) -> int:
     from tankapi.db import AssignmentRow
 
     start_unix_s = _today_start_unix_s()
-    tank_ids = session.scalars(
-        select(TankRow.id).where(TankRow.plant_id == plant_id)
-    ).all()
+    tank_ids = session.scalars(select(TankRow.id).where(TankRow.plant_id == plant_id)).all()
     if not tank_ids:
         return 0
     device_ids = session.scalars(
