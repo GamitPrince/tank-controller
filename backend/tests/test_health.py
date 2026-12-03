@@ -45,11 +45,15 @@ def test_openapi_documents_get_paths_the_writes_and_the_version(client) -> None:
         "/v1/alarms/{event_id}/acknowledgement",
         "/v1/tanks/{tank_id}/alarm-thresholds",
         "/v1/tanks/{tank_id}/level-configuration",
+        "/v1/plants/{plant_id}/limits",
+        "/v1/tanks/{tank_id}/limits",
     }
-    # The writes are cloud records only (S-093, S-102, S-103, S-119); the rest only read.
+    # The writes are cloud records only (S-093, S-102, S-103, S-119, S-120); the rest only read.
     methods = {path: set(found) for path, found in schema["paths"].items()}
     assert methods.pop("/v1/devices/{device_id}/claim") == {"post"}
     assert methods.pop("/v1/alarms/{event_id}/acknowledgement") == {"post"}
     assert methods.pop("/v1/tanks/{tank_id}/alarm-thresholds") == {"put"}
     assert methods.pop("/v1/tanks/{tank_id}/level-configuration") == {"put"}
+    assert methods.pop("/v1/plants/{plant_id}/limits") == {"get", "put"}
+    assert methods.pop("/v1/tanks/{tank_id}/limits") == {"get", "put"}
     assert all(found == {"get"} for found in methods.values())
