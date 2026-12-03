@@ -139,7 +139,7 @@ def test_ingest_allows_unassigned_device(engine: Engine) -> None:
         "seq": 0,
         "up": 0,
         "tk": False,
-        "r": [{"id": 1001, "q": 1, "age": 1}],
+        "r": [{"id": 1001, "q": 3, "age": 1}],
     }
     with Session(engine) as db:
         result = ingest_message(db, topic, cbor2.dumps([scan]))
@@ -184,7 +184,7 @@ def test_ingest_rejects_over_tank_limit(
         "seq": 3,
         "up": 3000,
         "tk": False,
-        "r": [{"id": 1001, "q": 1, "age": 1}],
+        "r": [{"id": 1001, "q": 3, "age": 1}],
     }
     with Session(engine) as db:
         result = ingest_message(db, topic, cbor2.dumps([new_scan]))
@@ -230,7 +230,7 @@ def test_ingest_rejects_over_plant_limit(
         "seq": 3,
         "up": 3000,
         "tk": False,
-        "r": [{"id": 1001, "q": 1, "age": 1}],
+        "r": [{"id": 1001, "q": 3, "age": 1}],
     }
     with Session(engine) as db:
         result = ingest_message(db, topic, cbor2.dumps([new_scan]))
