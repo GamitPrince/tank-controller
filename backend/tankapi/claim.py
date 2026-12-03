@@ -46,7 +46,10 @@ CallerDependency = Annotated[Caller, Depends(require_caller)]
 
 
 def claim_device(
-    session: Session, device_id: str, tank_id: int, customer_id: int
+    session: Session,
+    device_id: str,
+    tank_id: int,
+    customer_id: int,
 ) -> dict:
     """Claim a device to a tank for a customer.
 
