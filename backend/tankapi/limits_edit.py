@@ -1,0 +1,117 @@
+"""Setting and getting per-plant and per-tank limits (S-120).
+
+``GET /v1/plants/{plant_id}/limits`` and ``GET /v1/tanks/{tank_id}/limits``
+retrieve the quota limits (max_devices, max_records_per_day) or return defaults
+if none are set.
+
+``POST /v1/plants/{plant_id}/limits`` and ``POST /v1/tanks/{tank_id}/limits``
+set the limits from now on. The backend enforces these on ingest and returns
+429 (Too Many Requests) when exceeded.
+"""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Path
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+
+from tankapi.auth import Caller, require_caller
+from tankapi.db import PlantRow, TankRow
+from tankapi.limits import (
+    get_plant_limits,
+    get_tank_limits,
+    set_plant_limits,
+    set_tank_limits,
+)
+from tankapi.session import get_session
+
+
+class LimitsRequest(BaseModel):
+    """Quota limits: max devices and max records per day."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    max_devices: int = Field(ge=1)
+    max_records_per_day: int = Field(ge=1)
+
+
+class LimitsResponse(LimitsRequest):
+    """The limits now in force."""
+
+    pass
+
+
+router = APIRouter()
+SessionDependency = Annotated[Session, Depends(get_session)]
+CallerDependency = Annotated[Caller, Depends(require_caller)]
+
+
+@router.get("/plants/{plant_id}/limits")
+def get_limits(
+    session: SessionDependency,
+    caller: CallerDependency,
+    plant_id: Annotated[int, Path(ge=1)],
+) -> LimitsResponse:
+    """Retrieve quota limits for a plant."""
+    _require_plant_access(session, caller, plant_id)
+    limits = get_plant_limits(session, plant_id)
+    return LimitsResponse(**limits)
+
+
+@router.post("/plants/{plant_id}/limits")
+def set_limits(
+    session: SessionDependency,
+    caller: CallerDependency,
+    plant_id: Annotated[int, Path(ge=1)],
+    body: LimitsRequest,
+) -> LimitsResponse:
+    """Set quota limits for a plant."""
+    _require_plant_access(session, caller, plant_id)
+    set_plant_limits(session, plant_id, body.max_devices, body.max_records_per_day)
+    session.commit()
+    limits = get_plant_limits(session, plant_id)
+    return LimitsResponse(**limits)
+
+
+@router.get("/tanks/{tank_id}/limits")
+def get_tank_limits_endpoint(
+    session: SessionDependency,
+    caller: CallerDependency,
+    tank_id: Annotated[int, Path(ge=1)],
+) -> LimitsResponse:
+    """Retrieve quota limits for a tank."""
+    _require_tank_access(session, caller, tank_id)
+    limits = get_tank_limits(session, tank_id)
+    return LimitsResponse(**limits)
+
+
+@router.post("/tanks/{tank_id}/limits")
+def set_tank_limits_endpoint(
+    session: SessionDependency,
+    caller: CallerDependency,
+    tank_id: Annotated[int, Path(ge=1)],
+    body: LimitsRequest,
+) -> LimitsResponse:
+    """Set quota limits for a tank."""
+    _require_tank_access(session, caller, tank_id)
+    set_tank_limits(session, tank_id, body.max_devices, body.max_records_per_day)
+    session.commit()
+    limits = get_tank_limits(session, tank_id)
+    return LimitsResponse(**limits)
+
+
+def _require_plant_access(session: Session, caller: Caller, plant_id: int) -> None:
+    """Verify the caller's customer owns the plant."""
+    plant = session.get(PlantRow, plant_id)
+    if not plant or plant.customer_id != caller.customer_id:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+
+def _require_tank_access(session: Session, caller: Caller, tank_id: int) -> None:
+    """Verify the caller's customer owns the tank."""
+    tank = session.get(TankRow, tank_id)
+    if not tank:
+        raise HTTPException(status_code=404, detail="Tank not found")
+    plant = session.get(PlantRow, tank.plant_id)
+    if not plant or plant.customer_id != caller.customer_id:
+        raise HTTPException(status_code=403, detail="Forbidden")
