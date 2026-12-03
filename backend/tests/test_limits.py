@@ -5,9 +5,8 @@ from datetime import UTC, datetime
 
 import cbor2
 import pytest
-from sqlalchemy.orm import Session
-
 from sqlalchemy import Engine
+from sqlalchemy.orm import Session
 
 from tankapi.db import AssignmentRow, CustomerRow, DeviceRow, PlantRow, TankRow
 from tankapi.ingest import Accepted, Refused, ingest_message
