@@ -135,11 +135,11 @@ Implement a Zephyr RTOS watchdog on the FRDM-MCXN947 that resets the device if t
 
 ---
 
-## Open Questions [Confirm]
+## Decisions Confirmed
 
-1. **Timeout value default (30 s):** Should this remain 30 s, or would a shorter or longer default be safer? (Answer: 30 s is a safe margin; override per site in Kconfig if needed. Confirm with tech lead.)
-2. **Feed location in app.c:** Should `watchdog_feed()` be called after `flash_log_write()` (after data is safe) or before (earlier in the cycle)? (Answer: After data is committed to flash log; this ensures that if the write hangs, the watchdog will catch it. Confirm with tech lead.)
-3. **Cold vs. warm reset:** Should watchdog use `SYS_REBOOT_WARM` or `SYS_REBOOT_COLD`? (Answer: `SYS_REBOOT_WARM` per ADR-0003; it clears RAM and allows re-entry to bootloader but not a full power cycle. Confirm with tech lead and EE.)
+1. **Timeout value:** 30 s (safe margin; can be overridden per site in Kconfig). Confirmed by tech lead.
+2. **Feed location:** After critical data handling (flash log writes), not blindly after every write. Ensures watchdog catches hangs during data commit. Confirmed by tech lead.
+3. **Reset type:** `SYS_REBOOT_WARM` per ADR-0003 (clears RAM, allows bootloader re-entry, no full power cycle). Confirmed by tech lead and EE.
 
 ---
 
