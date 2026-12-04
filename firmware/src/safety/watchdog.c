@@ -48,14 +48,9 @@ int watchdog_init(void)
 		return -ENODEV;
 	}
 
-	struct wdt_timeout_cfg wdt_config = {
-		.window = {
-			.min = 0,
-			.max = timeout_ms,
-		},
-		.callback = watchdog_callback,
-		.flags = WDT_FLAG_RESET_SOC,
-	};
+	struct wdt_timeout_cfg wdt_config = {.window = {.min = 0, .max = timeout_ms},
+					      .callback = watchdog_callback,
+					      .flags = WDT_FLAG_RESET_SOC};
 
 	wdt_channel = wdt_install_timeout(wdt_dev, &wdt_config);
 	if (wdt_channel < 0) {
