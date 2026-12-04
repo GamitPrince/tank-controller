@@ -32,12 +32,18 @@
 #include "boot_time.h"
 #include "flash_log.h"
 #include "scan_builder.h"
+#include "watchdog.h"
 
 struct tank_scan_service_config {
 	/* The scan period; 1000 ms in Phase 1 (one record per second). */
 	uint32_t period_ms;
 	/* Signal list version the ids come from (the record's `sl`). */
 	uint32_t sl;
+	/*
+	 * Watchdog feed window in ms (S-123): the loop feeds the supervisor
+	 * every scan so a hung thread stops feeding. 0 leaves it unarmed.
+	 */
+	uint32_t watchdog_timeout_ms;
 };
 
 struct tank_scan_service_inputs {
@@ -80,6 +86,8 @@ struct tank_scan_service {
 	/* The last scan logged, to compare the next one with. */
 	struct tank_scan last_logged;
 	bool have_last;
+	/* Fed once per scan; armed only when the config gives a timeout. */
+	struct tank_watchdog wd;
 	struct tank_scan_service_stats stats;
 };
 

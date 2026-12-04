@@ -115,7 +115,9 @@ static int start_scanning(struct tank_app *app, const struct tank_app_config *cf
 							(cfg->esp32_uart != NULL) ? send_now : NULL,
 						    .change_ctx = &app->forwarding};
 	const struct tank_scan_service_config scan_cfg = {.period_ms = cfg->scan_period_ms,
-							  .sl = TANK_SIGNAL_LIST_VERSION};
+							  .sl = TANK_SIGNAL_LIST_VERSION,
+							  .watchdog_timeout_ms =
+							      TANK_WATCHDOG_DEFAULT_TIMEOUT_MS};
 
 	k_mutex_init(&app->inputs_lock);
 	return tank_scan_service_start(&app->scan, &in, &scan_cfg);
