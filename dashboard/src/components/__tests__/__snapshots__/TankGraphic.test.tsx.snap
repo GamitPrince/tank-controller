@@ -9,7 +9,7 @@ exports[`TankGraphic > matches its snapshot 1`] = `
     aria-label="Level 68.0%, 27,200 L"
     role="img"
     style="width: 100%; max-width: 320px; height: auto;"
-    viewBox="0 0 260 320"
+    viewBox="0 0 310 320"
   >
     <rect
       fill="#ebe7e0"
@@ -18,7 +18,7 @@ exports[`TankGraphic > matches its snapshot 1`] = `
       stroke="#4a453c"
       stroke-width="3"
       width="120"
-      x="70"
+      x="58"
       y="30"
     />
     <rect
@@ -29,7 +29,7 @@ exports[`TankGraphic > matches its snapshot 1`] = `
       opacity="0.85"
       style="transition: y 600ms linear, height 600ms linear;"
       width="114"
-      x="73"
+      x="61"
       y="110"
     />
     <g
@@ -39,22 +39,22 @@ exports[`TankGraphic > matches its snapshot 1`] = `
         stroke="#4a453c"
         stroke-dasharray="4 3"
         stroke-width="1"
-        x1="70"
-        x2="190"
+        x1="58"
+        x2="178"
         y1="75"
         y2="75"
       />
       <text
         style="font-size: 11px; fill: #4a453c;"
         text-anchor="end"
-        x="64"
+        x="52"
         y="79"
       >
         Upper
       </text>
       <text
         style="font-size: 12px; fill: #1b1916; font-variant-numeric: tabular-nums;"
-        x="196"
+        x="184"
         y="79"
       >
         85.5° / 84.9°
@@ -67,22 +67,22 @@ exports[`TankGraphic > matches its snapshot 1`] = `
         stroke="#4a453c"
         stroke-dasharray="4 3"
         stroke-width="1"
-        x1="70"
-        x2="190"
+        x1="58"
+        x2="178"
         y1="155"
         y2="155"
       />
       <text
         style="font-size: 11px; fill: #4a453c;"
         text-anchor="end"
-        x="64"
+        x="52"
         y="159"
       >
         Middle
       </text>
       <text
         style="font-size: 12px; fill: #1b1916; font-variant-numeric: tabular-nums;"
-        x="196"
+        x="184"
         y="159"
       >
         81.2° / 80.8°
@@ -95,22 +95,22 @@ exports[`TankGraphic > matches its snapshot 1`] = `
         stroke="#4a453c"
         stroke-dasharray="4 3"
         stroke-width="1"
-        x1="70"
-        x2="190"
+        x1="58"
+        x2="178"
         y1="235"
         y2="235"
       />
       <text
         style="font-size: 11px; fill: #4a453c;"
         text-anchor="end"
-        x="64"
+        x="52"
         y="239"
       >
         Bottom
       </text>
       <text
         style="font-size: 12px; fill: #1b1916; font-variant-numeric: tabular-nums;"
-        x="196"
+        x="184"
         y="239"
       >
         78.4° / 78.0°

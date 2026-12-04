@@ -71,13 +71,53 @@ export function isCurrent(liveness: Liveness): boolean {
   return liveness === 'live';
 }
 
-/** The colours a tile wears, which say liveness first and quality second. */
-export function tilePalette(quality: Quality, liveness: Liveness): QualityPresentation {
+/**
+ * Whether a contact is reporting its own alarm.
+ *
+ * The safety-chain and alarm channels are normally closed, so `true` is the
+ * trip or the alarm and never the healthy state. A reading can be perfectly
+ * good and still be an alarm: the sensor is working and what it reports is bad.
+ * The quality alone therefore cannot colour these tiles, or a tripped dry-run
+ * contact would sit in the same healthy green as the contacts beside it reading
+ * Normal, which is exactly the mix-up a plant floor cannot afford.
+ */
+export function isRaised(
+  signal: SignalSpec,
+  quality: Quality,
+  value: number | boolean | null,
+): boolean {
+  if (signal.signalClass !== 'alarm' && signal.signalClass !== 'safety_chain') {
+    return false;
+  }
+  if (!hasValue(quality) || value === null) {
+    return false;
+  }
+  return value === true;
+}
+
+/**
+ * The colours a tile wears: liveness first, then the alarm state, then quality.
+ *
+ * Liveness comes first because a value that is not current says nothing about
+ * the plant, whatever it reads, and must not shout in red or reassure in green.
+ */
+export function tilePalette(
+  quality: Quality,
+  liveness: Liveness,
+  raised = false,
+): QualityPresentation {
   if (!isCurrent(liveness)) {
     return {
       ...QUALITY_PRESENTATION[quality],
       foreground: colors.stale,
       surface: colors.staleSurface,
+    };
+  }
+  if (raised) {
+    return {
+      ...QUALITY_PRESENTATION[quality],
+      foreground: colors.fault,
+      surface: colors.faultSurface,
     };
   }
   return QUALITY_PRESENTATION[quality];

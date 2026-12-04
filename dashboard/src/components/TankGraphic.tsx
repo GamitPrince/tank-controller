@@ -22,10 +22,16 @@ import { fillPercent, formatValue, isCurrent, livenessText } from '../signals/pr
 import { signalById } from '../signals/catalog';
 import { colors } from '../theme/colors';
 
-/** The drawing's own coordinates; it scales to its box. */
-const VIEW_WIDTH = 260;
+/**
+ * The drawing's own coordinates; it scales to its box.
+ *
+ * The vessel sits left of centre so that the pair of temperatures printed to
+ * its right has room: two readings at three figures each need about 80 units,
+ * and at the old width the second one was cut off at the edge.
+ */
+const VIEW_WIDTH = 310;
 const VIEW_HEIGHT = 320;
-const VESSEL_X = 70;
+const VESSEL_X = 58;
 const VESSEL_Y = 30;
 const VESSEL_WIDTH = 120;
 const VESSEL_HEIGHT = 250;

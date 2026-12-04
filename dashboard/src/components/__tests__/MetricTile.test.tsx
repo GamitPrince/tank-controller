@@ -158,6 +158,35 @@ describe('MetricTile', () => {
       renderTile('good', 'live', false, CONTACT);
       expect(screen.getByTestId('tile-alarm_dry_run')).toHaveTextContent('Normal');
     });
+
+    it('shows a raised alarm in red, not in the healthy green of its quality', () => {
+      // The sensor is good and what it reports is bad. Colouring this tile by
+      // quality alone would sit it in the same green as the contacts beside it
+      // reading Normal.
+      renderTile('good', 'live', true, CONTACT);
+      const tile = screen.getByTestId('tile-alarm_dry_run');
+      expect(tile.dataset.raised).toBe('true');
+      expect(figureOf('alarm_dry_run')).toHaveStyle({ color: colors.fault });
+      expect(figureOf('alarm_dry_run')).not.toHaveStyle({ color: colors.good });
+    });
+
+    it('leaves an untripped contact green', () => {
+      renderTile('good', 'live', false, CONTACT);
+      expect(screen.getByTestId('tile-alarm_dry_run').dataset.raised).toBe('false');
+      expect(figureOf('alarm_dry_run')).toHaveStyle({ color: colors.good });
+    });
+
+    it('greys a raised alarm that is no longer current', () => {
+      renderTile('good', 'stale', true, CONTACT);
+      expect(figureOf('alarm_dry_run')).toHaveStyle({ color: colors.stale });
+    });
+
+    it('does not redden a running pump, whose true means running', () => {
+      const pump = signalById(3022)!;
+      renderTile('good', 'live', true, pump);
+      expect(screen.getByTestId('tile-status_inlet_pump').dataset.raised).toBe('false');
+      expect(figureOf('status_inlet_pump')).toHaveStyle({ color: colors.good });
+    });
   });
 
   it('is at least 48 px in both directions, for a gloved hand', () => {

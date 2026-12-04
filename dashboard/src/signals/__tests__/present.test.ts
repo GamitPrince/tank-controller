@@ -8,6 +8,7 @@ import {
   formatValue,
   hasValue,
   isCurrent,
+  isRaised,
   livenessText,
   qualityPresentation,
   tilePalette,
@@ -107,10 +108,52 @@ describe('qualityPresentation', () => {
   });
 });
 
+describe('isRaised', () => {
+  it('counts a closed normally-closed alarm contact as raised', () => {
+    expect(isRaised(spec(3016), 'good', true)).toBe(true);
+    expect(isRaised(spec(3013), 'good', true)).toBe(true);
+  });
+
+  it('counts a tripped safety-chain switch as raised', () => {
+    expect(isRaised(spec(3001), 'good', true)).toBe(true);
+  });
+
+  it('does not count an untripped contact', () => {
+    expect(isRaised(spec(3016), 'good', false)).toBe(false);
+  });
+
+  it('does not count equipment status, however it reads', () => {
+    // A running pump is not an alarm, so a true here must not turn the tile
+    // red; the two contact senses are deliberately not harmonised.
+    expect(isRaised(spec(3022), 'good', true)).toBe(false);
+    expect(isRaised(spec(3022), 'good', false)).toBe(false);
+  });
+
+  it('does not count a measurement', () => {
+    expect(isRaised(spec(2001), 'good', 8550)).toBe(false);
+  });
+
+  it('does not count a contact whose quality carries no value', () => {
+    expect(isRaised(spec(3016), 'fault', null)).toBe(false);
+    expect(isRaised(spec(3016), 'unconfigured', null)).toBe(false);
+  });
+});
+
 describe('tilePalette', () => {
   it('keeps the quality colours while the value is current', () => {
     expect(tilePalette('good', 'live').foreground).toBe(colors.good);
     expect(tilePalette('out_of_range', 'live').foreground).toBe(colors.warning);
+  });
+
+  it('turns a raised alarm red even though its quality is good', () => {
+    expect(tilePalette('good', 'live', true).foreground).toBe(colors.fault);
+    expect(tilePalette('good', 'live', true).surface).toBe(colors.faultSurface);
+  });
+
+  it('greys a raised alarm that is no longer current, rather than shouting', () => {
+    // A value that is not current says nothing about the plant, so it must
+    // neither alarm nor reassure.
+    expect(tilePalette('good', 'stale', true).foreground).toBe(colors.stale);
   });
 
   it('greys a good value that is no longer current', () => {

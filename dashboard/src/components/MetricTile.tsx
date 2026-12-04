@@ -20,6 +20,7 @@ import {
   formatAge,
   formatValue,
   isCurrent,
+  isRaised,
   livenessText,
   qualityPresentation,
   tilePalette,
@@ -60,7 +61,8 @@ export function MetricTile({ signal, value, ageMs, liveness }: MetricTileProps) 
   }
 
   const quality = qualityPresentation(value.quality);
-  const palette = tilePalette(value.quality, liveness);
+  const raised = isRaised(signal, value.quality, value.value);
+  const palette = tilePalette(value.quality, liveness, raised);
   const figure = formatValue(signal, value.quality, value.value);
   const current = isCurrent(liveness);
 
@@ -82,6 +84,7 @@ export function MetricTile({ signal, value, ageMs, liveness }: MetricTileProps) 
       data-liveness={liveness}
       data-quality={value.quality}
       data-current={String(current)}
+      data-raised={String(raised)}
       style={{ ...tileStyle, background: palette.surface, borderColor: palette.foreground }}
     >
       <span style={labelStyle}>{signal.label}</span>

@@ -123,6 +123,19 @@ describe('MainTankScreen', () => {
     expect(screen.getByTestId('tile-level_switch_high_high')).toHaveTextContent('Normal');
   });
 
+  it('marks a tripped contact as raised while leaving the rest alone', async () => {
+    stubBackend(withQuality(makeLatest(), 3016, 'good', true));
+    renderScreen();
+
+    await waitFor(() =>
+      expect(screen.getByTestId('tile-alarm_dry_run')).toHaveTextContent('Alarm'),
+    );
+    expect(screen.getByTestId('tile-alarm_dry_run').dataset.raised).toBe('true');
+    expect(screen.getByTestId('tile-alarm_temp_mixture_low').dataset.raised).toBe('false');
+    // A running pump reads true as well, and is not an alarm.
+    expect(screen.getByTestId('tile-status_inlet_pump').dataset.raised).toBe('false');
+  });
+
   it('draws the tank with the level the cloud computed', async () => {
     stubBackend(makeLatest());
     renderScreen();
