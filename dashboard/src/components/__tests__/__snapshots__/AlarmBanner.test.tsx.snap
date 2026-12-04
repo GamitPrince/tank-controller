@@ -1,0 +1,63 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AlarmBanner > matches its snapshot with one standing alarm 1`] = `
+<section
+  aria-label="Alarms"
+  aria-live="polite"
+  data-standing="1"
+  data-testid="alarm-banner"
+  role="region"
+  style="padding: 12px; background: rgb(251, 230, 230); border: 2px solid; border-color: rgb(155, 28, 28); border-radius: 8px;"
+>
+  <p
+    style="margin: 0px; font-size: 20px; font-weight: 700; color: rgb(155, 28, 28);"
+  >
+    <span
+      aria-hidden="true"
+    >
+      ⚠
+       
+    </span>
+    1 standing alarm
+  </p>
+  <p
+    style="margin: 4px 0px 0px; font-size: 13px; color: rgb(74, 69, 60);"
+  >
+    Cloud alarm reports. The plant
+    ’
+    s own trips act on their own; this screen only reads them.
+  </p>
+  <ul
+    style="list-style: none; margin: 10px 0px 0px; padding: 0px; display: flex; flex-direction: column; gap: 8px;"
+  >
+    <li
+      data-testid="alarm-7"
+      style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 48px; padding: 8px 12px; border: 2px solid; border-radius: 6px; font-size: 15px; color: rgb(27, 25, 22); background: rgb(251, 230, 230); border-color: rgb(155, 28, 28);"
+    >
+      <span
+        style="padding: 2px 8px; border: 2px solid; border-radius: 999px; font-size: 12px; font-weight: 700; text-transform: uppercase; color: rgb(155, 28, 28); border-color: rgb(155, 28, 28);"
+      >
+        Critical
+      </span>
+      <span
+        style="font-weight: 700;"
+      >
+        Upper A (0°)
+      </span>
+      <span>
+        Above limit
+         
+        ·
+         
+        9120.00 (limit 9000)
+      </span>
+      <span
+        style="color: rgb(74, 69, 60); font-variant-numeric: tabular-nums;"
+      >
+        2027-01-15 08:00:00
+         UTC
+      </span>
+    </li>
+  </ul>
+</section>
+`;

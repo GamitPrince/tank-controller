@@ -1,0 +1,766 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`MetricTile > snapshots: every quality against every liveness > fault and live 1`] = `
+<div
+  aria-label="Upper A (0°), Fault, Fault, Live, 2 s ago"
+  data-current="true"
+  data-liveness="live"
+  data-quality="fault"
+  data-testid="tile-temp_product_upper_a"
+  role="group"
+  style="min-width: 144px; min-height: 96px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 12px; border: 2px solid; border-radius: 8px; color: rgb(27, 25, 22); background: rgb(251, 230, 230); border-color: rgb(155, 28, 28);"
+>
+  <span
+    style="font-size: 15px; font-weight: 600; color: rgb(74, 69, 60);"
+  >
+    Upper A (0°)
+  </span>
+  <span
+    style="font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: rgb(155, 28, 28);"
+  >
+    Fault
+  </span>
+  <span
+    style="display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px;"
+  >
+    <span
+      style="color: rgb(155, 28, 28);"
+    >
+      <span
+        aria-hidden="true"
+      >
+        ✕
+         
+      </span>
+      Fault
+    </span>
+    <span
+      style="color: rgb(74, 69, 60); font-weight: 400;"
+    >
+      Live
+    </span>
+    <span
+      style="color: rgb(74, 69, 60);"
+    >
+      2 s ago
+    </span>
+  </span>
+</div>
+`;
+
+exports[`MetricTile > snapshots: every quality against every liveness > fault and stale 1`] = `
+<div
+  aria-label="Upper A (0°), Fault, Fault, Not current, 2 s ago"
+  data-current="false"
+  data-liveness="stale"
+  data-quality="fault"
+  data-testid="tile-temp_product_upper_a"
+  role="group"
+  style="min-width: 144px; min-height: 96px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 12px; border: 2px solid; border-radius: 8px; color: rgb(27, 25, 22); background: rgb(226, 222, 215); border-color: rgb(74, 69, 60);"
+>
+  <span
+    style="font-size: 15px; font-weight: 600; color: rgb(74, 69, 60);"
+  >
+    Upper A (0°)
+  </span>
+  <span
+    style="font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: rgb(74, 69, 60);"
+  >
+    Fault
+  </span>
+  <span
+    style="display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px;"
+  >
+    <span
+      style="color: rgb(155, 28, 28);"
+    >
+      <span
+        aria-hidden="true"
+      >
+        ✕
+         
+      </span>
+      Fault
+    </span>
+    <span
+      style="color: rgb(74, 69, 60); font-weight: 700;"
+    >
+      Not current
+    </span>
+    <span
+      style="color: rgb(74, 69, 60);"
+    >
+      2 s ago
+    </span>
+  </span>
+</div>
+`;
+
+exports[`MetricTile > snapshots: every quality against every liveness > fault and time-unknown 1`] = `
+<div
+  aria-label="Upper A (0°), Fault, Fault, Time not known, 2 s ago"
+  data-current="false"
+  data-liveness="time-unknown"
+  data-quality="fault"
+  data-testid="tile-temp_product_upper_a"
+  role="group"
+  style="min-width: 144px; min-height: 96px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 12px; border: 2px solid; border-radius: 8px; color: rgb(27, 25, 22); background: rgb(226, 222, 215); border-color: rgb(74, 69, 60);"
+>
+  <span
+    style="font-size: 15px; font-weight: 600; color: rgb(74, 69, 60);"
+  >
+    Upper A (0°)
+  </span>
+  <span
+    style="font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: rgb(74, 69, 60);"
+  >
+    Fault
+  </span>
+  <span
+    style="display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px;"
+  >
+    <span
+      style="color: rgb(155, 28, 28);"
+    >
+      <span
+        aria-hidden="true"
+      >
+        ✕
+         
+      </span>
+      Fault
+    </span>
+    <span
+      style="color: rgb(74, 69, 60); font-weight: 700;"
+    >
+      Time not known
+    </span>
+    <span
+      style="color: rgb(74, 69, 60);"
+    >
+      2 s ago
+    </span>
+  </span>
+</div>
+`;
+
+exports[`MetricTile > snapshots: every quality against every liveness > good and live 1`] = `
+<div
+  aria-label="Upper A (0°), 85.5 °C, Good, Live, 2 s ago"
+  data-current="true"
+  data-liveness="live"
+  data-quality="good"
+  data-testid="tile-temp_product_upper_a"
+  role="group"
+  style="min-width: 144px; min-height: 96px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 12px; border: 2px solid; border-radius: 8px; color: rgb(27, 25, 22); background: rgb(227, 240, 230); border-color: rgb(29, 107, 54);"
+>
+  <span
+    style="font-size: 15px; font-weight: 600; color: rgb(74, 69, 60);"
+  >
+    Upper A (0°)
+  </span>
+  <span
+    style="font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: rgb(29, 107, 54);"
+  >
+    85.5
+    <span
+      style="font-size: 16px; font-weight: 600; margin-left: 4px;"
+    >
+      °C
+    </span>
+  </span>
+  <span
+    style="display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px;"
+  >
+    <span
+      style="color: rgb(29, 107, 54);"
+    >
+      <span
+        aria-hidden="true"
+      >
+        ✓
+         
+      </span>
+      Good
+    </span>
+    <span
+      style="color: rgb(74, 69, 60); font-weight: 400;"
+    >
+      Live
+    </span>
+    <span
+      style="color: rgb(74, 69, 60);"
+    >
+      2 s ago
+    </span>
+  </span>
+</div>
+`;
+
+exports[`MetricTile > snapshots: every quality against every liveness > good and stale 1`] = `
+<div
+  aria-label="Upper A (0°), 85.5 °C, Good, Not current, 2 s ago"
+  data-current="false"
+  data-liveness="stale"
+  data-quality="good"
+  data-testid="tile-temp_product_upper_a"
+  role="group"
+  style="min-width: 144px; min-height: 96px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 12px; border: 2px solid; border-radius: 8px; color: rgb(27, 25, 22); background: rgb(226, 222, 215); border-color: rgb(74, 69, 60);"
+>
+  <span
+    style="font-size: 15px; font-weight: 600; color: rgb(74, 69, 60);"
+  >
+    Upper A (0°)
+  </span>
+  <span
+    style="font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: rgb(74, 69, 60);"
+  >
+    85.5
+    <span
+      style="font-size: 16px; font-weight: 600; margin-left: 4px;"
+    >
+      °C
+    </span>
+  </span>
+  <span
+    style="display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px;"
+  >
+    <span
+      style="color: rgb(29, 107, 54);"
+    >
+      <span
+        aria-hidden="true"
+      >
+        ✓
+         
+      </span>
+      Good
+    </span>
+    <span
+      style="color: rgb(74, 69, 60); font-weight: 700;"
+    >
+      Not current
+    </span>
+    <span
+      style="color: rgb(74, 69, 60);"
+    >
+      2 s ago
+    </span>
+  </span>
+</div>
+`;
+
+exports[`MetricTile > snapshots: every quality against every liveness > good and time-unknown 1`] = `
+<div
+  aria-label="Upper A (0°), 85.5 °C, Good, Time not known, 2 s ago"
+  data-current="false"
+  data-liveness="time-unknown"
+  data-quality="good"
+  data-testid="tile-temp_product_upper_a"
+  role="group"
+  style="min-width: 144px; min-height: 96px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 12px; border: 2px solid; border-radius: 8px; color: rgb(27, 25, 22); background: rgb(226, 222, 215); border-color: rgb(74, 69, 60);"
+>
+  <span
+    style="font-size: 15px; font-weight: 600; color: rgb(74, 69, 60);"
+  >
+    Upper A (0°)
+  </span>
+  <span
+    style="font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: rgb(74, 69, 60);"
+  >
+    85.5
+    <span
+      style="font-size: 16px; font-weight: 600; margin-left: 4px;"
+    >
+      °C
+    </span>
+  </span>
+  <span
+    style="display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px;"
+  >
+    <span
+      style="color: rgb(29, 107, 54);"
+    >
+      <span
+        aria-hidden="true"
+      >
+        ✓
+         
+      </span>
+      Good
+    </span>
+    <span
+      style="color: rgb(74, 69, 60); font-weight: 700;"
+    >
+      Time not known
+    </span>
+    <span
+      style="color: rgb(74, 69, 60);"
+    >
+      2 s ago
+    </span>
+  </span>
+</div>
+`;
+
+exports[`MetricTile > snapshots: every quality against every liveness > out_of_range and live 1`] = `
+<div
+  aria-label="Upper A (0°), 85.5 °C, Out of range, Live, 2 s ago"
+  data-current="true"
+  data-liveness="live"
+  data-quality="out_of_range"
+  data-testid="tile-temp_product_upper_a"
+  role="group"
+  style="min-width: 144px; min-height: 96px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 12px; border: 2px solid; border-radius: 8px; color: rgb(27, 25, 22); background: rgb(251, 238, 221); border-color: rgb(138, 75, 0);"
+>
+  <span
+    style="font-size: 15px; font-weight: 600; color: rgb(74, 69, 60);"
+  >
+    Upper A (0°)
+  </span>
+  <span
+    style="font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: rgb(138, 75, 0);"
+  >
+    85.5
+    <span
+      style="font-size: 16px; font-weight: 600; margin-left: 4px;"
+    >
+      °C
+    </span>
+  </span>
+  <span
+    style="display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px;"
+  >
+    <span
+      style="color: rgb(138, 75, 0);"
+    >
+      <span
+        aria-hidden="true"
+      >
+        ⚠
+         
+      </span>
+      Out of range
+    </span>
+    <span
+      style="color: rgb(74, 69, 60); font-weight: 400;"
+    >
+      Live
+    </span>
+    <span
+      style="color: rgb(74, 69, 60);"
+    >
+      2 s ago
+    </span>
+  </span>
+</div>
+`;
+
+exports[`MetricTile > snapshots: every quality against every liveness > out_of_range and stale 1`] = `
+<div
+  aria-label="Upper A (0°), 85.5 °C, Out of range, Not current, 2 s ago"
+  data-current="false"
+  data-liveness="stale"
+  data-quality="out_of_range"
+  data-testid="tile-temp_product_upper_a"
+  role="group"
+  style="min-width: 144px; min-height: 96px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 12px; border: 2px solid; border-radius: 8px; color: rgb(27, 25, 22); background: rgb(226, 222, 215); border-color: rgb(74, 69, 60);"
+>
+  <span
+    style="font-size: 15px; font-weight: 600; color: rgb(74, 69, 60);"
+  >
+    Upper A (0°)
+  </span>
+  <span
+    style="font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: rgb(74, 69, 60);"
+  >
+    85.5
+    <span
+      style="font-size: 16px; font-weight: 600; margin-left: 4px;"
+    >
+      °C
+    </span>
+  </span>
+  <span
+    style="display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px;"
+  >
+    <span
+      style="color: rgb(138, 75, 0);"
+    >
+      <span
+        aria-hidden="true"
+      >
+        ⚠
+         
+      </span>
+      Out of range
+    </span>
+    <span
+      style="color: rgb(74, 69, 60); font-weight: 700;"
+    >
+      Not current
+    </span>
+    <span
+      style="color: rgb(74, 69, 60);"
+    >
+      2 s ago
+    </span>
+  </span>
+</div>
+`;
+
+exports[`MetricTile > snapshots: every quality against every liveness > out_of_range and time-unknown 1`] = `
+<div
+  aria-label="Upper A (0°), 85.5 °C, Out of range, Time not known, 2 s ago"
+  data-current="false"
+  data-liveness="time-unknown"
+  data-quality="out_of_range"
+  data-testid="tile-temp_product_upper_a"
+  role="group"
+  style="min-width: 144px; min-height: 96px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 12px; border: 2px solid; border-radius: 8px; color: rgb(27, 25, 22); background: rgb(226, 222, 215); border-color: rgb(74, 69, 60);"
+>
+  <span
+    style="font-size: 15px; font-weight: 600; color: rgb(74, 69, 60);"
+  >
+    Upper A (0°)
+  </span>
+  <span
+    style="font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: rgb(74, 69, 60);"
+  >
+    85.5
+    <span
+      style="font-size: 16px; font-weight: 600; margin-left: 4px;"
+    >
+      °C
+    </span>
+  </span>
+  <span
+    style="display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px;"
+  >
+    <span
+      style="color: rgb(138, 75, 0);"
+    >
+      <span
+        aria-hidden="true"
+      >
+        ⚠
+         
+      </span>
+      Out of range
+    </span>
+    <span
+      style="color: rgb(74, 69, 60); font-weight: 700;"
+    >
+      Time not known
+    </span>
+    <span
+      style="color: rgb(74, 69, 60);"
+    >
+      2 s ago
+    </span>
+  </span>
+</div>
+`;
+
+exports[`MetricTile > snapshots: every quality against every liveness > stale and live 1`] = `
+<div
+  aria-label="Upper A (0°), 85.5 °C, Stale, Live, 2 s ago"
+  data-current="true"
+  data-liveness="live"
+  data-quality="stale"
+  data-testid="tile-temp_product_upper_a"
+  role="group"
+  style="min-width: 144px; min-height: 96px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 12px; border: 2px solid; border-radius: 8px; color: rgb(27, 25, 22); background: rgb(226, 222, 215); border-color: rgb(74, 69, 60);"
+>
+  <span
+    style="font-size: 15px; font-weight: 600; color: rgb(74, 69, 60);"
+  >
+    Upper A (0°)
+  </span>
+  <span
+    style="font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: rgb(74, 69, 60);"
+  >
+    85.5
+    <span
+      style="font-size: 16px; font-weight: 600; margin-left: 4px;"
+    >
+      °C
+    </span>
+  </span>
+  <span
+    style="display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px;"
+  >
+    <span
+      style="color: rgb(74, 69, 60);"
+    >
+      <span
+        aria-hidden="true"
+      >
+        —
+         
+      </span>
+      Stale
+    </span>
+    <span
+      style="color: rgb(74, 69, 60); font-weight: 400;"
+    >
+      Live
+    </span>
+    <span
+      style="color: rgb(74, 69, 60);"
+    >
+      2 s ago
+    </span>
+  </span>
+</div>
+`;
+
+exports[`MetricTile > snapshots: every quality against every liveness > stale and stale 1`] = `
+<div
+  aria-label="Upper A (0°), 85.5 °C, Stale, Not current, 2 s ago"
+  data-current="false"
+  data-liveness="stale"
+  data-quality="stale"
+  data-testid="tile-temp_product_upper_a"
+  role="group"
+  style="min-width: 144px; min-height: 96px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 12px; border: 2px solid; border-radius: 8px; color: rgb(27, 25, 22); background: rgb(226, 222, 215); border-color: rgb(74, 69, 60);"
+>
+  <span
+    style="font-size: 15px; font-weight: 600; color: rgb(74, 69, 60);"
+  >
+    Upper A (0°)
+  </span>
+  <span
+    style="font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: rgb(74, 69, 60);"
+  >
+    85.5
+    <span
+      style="font-size: 16px; font-weight: 600; margin-left: 4px;"
+    >
+      °C
+    </span>
+  </span>
+  <span
+    style="display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px;"
+  >
+    <span
+      style="color: rgb(74, 69, 60);"
+    >
+      <span
+        aria-hidden="true"
+      >
+        —
+         
+      </span>
+      Stale
+    </span>
+    <span
+      style="color: rgb(74, 69, 60); font-weight: 700;"
+    >
+      Not current
+    </span>
+    <span
+      style="color: rgb(74, 69, 60);"
+    >
+      2 s ago
+    </span>
+  </span>
+</div>
+`;
+
+exports[`MetricTile > snapshots: every quality against every liveness > stale and time-unknown 1`] = `
+<div
+  aria-label="Upper A (0°), 85.5 °C, Stale, Time not known, 2 s ago"
+  data-current="false"
+  data-liveness="time-unknown"
+  data-quality="stale"
+  data-testid="tile-temp_product_upper_a"
+  role="group"
+  style="min-width: 144px; min-height: 96px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 12px; border: 2px solid; border-radius: 8px; color: rgb(27, 25, 22); background: rgb(226, 222, 215); border-color: rgb(74, 69, 60);"
+>
+  <span
+    style="font-size: 15px; font-weight: 600; color: rgb(74, 69, 60);"
+  >
+    Upper A (0°)
+  </span>
+  <span
+    style="font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: rgb(74, 69, 60);"
+  >
+    85.5
+    <span
+      style="font-size: 16px; font-weight: 600; margin-left: 4px;"
+    >
+      °C
+    </span>
+  </span>
+  <span
+    style="display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px;"
+  >
+    <span
+      style="color: rgb(74, 69, 60);"
+    >
+      <span
+        aria-hidden="true"
+      >
+        —
+         
+      </span>
+      Stale
+    </span>
+    <span
+      style="color: rgb(74, 69, 60); font-weight: 700;"
+    >
+      Time not known
+    </span>
+    <span
+      style="color: rgb(74, 69, 60);"
+    >
+      2 s ago
+    </span>
+  </span>
+</div>
+`;
+
+exports[`MetricTile > snapshots: every quality against every liveness > unconfigured and live 1`] = `
+<div
+  aria-label="Upper A (0°), Not configured, Not configured, Live, 2 s ago"
+  data-current="true"
+  data-liveness="live"
+  data-quality="unconfigured"
+  data-testid="tile-temp_product_upper_a"
+  role="group"
+  style="min-width: 144px; min-height: 96px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 12px; border: 2px solid; border-radius: 8px; color: rgb(27, 25, 22); background: rgb(226, 222, 215); border-color: rgb(92, 86, 71);"
+>
+  <span
+    style="font-size: 15px; font-weight: 600; color: rgb(74, 69, 60);"
+  >
+    Upper A (0°)
+  </span>
+  <span
+    style="font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: rgb(92, 86, 71);"
+  >
+    Not configured
+  </span>
+  <span
+    style="display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px;"
+  >
+    <span
+      style="color: rgb(92, 86, 71);"
+    >
+      <span
+        aria-hidden="true"
+      >
+        ?
+         
+      </span>
+      Not configured
+    </span>
+    <span
+      style="color: rgb(74, 69, 60); font-weight: 400;"
+    >
+      Live
+    </span>
+    <span
+      style="color: rgb(74, 69, 60);"
+    >
+      2 s ago
+    </span>
+  </span>
+</div>
+`;
+
+exports[`MetricTile > snapshots: every quality against every liveness > unconfigured and stale 1`] = `
+<div
+  aria-label="Upper A (0°), Not configured, Not configured, Not current, 2 s ago"
+  data-current="false"
+  data-liveness="stale"
+  data-quality="unconfigured"
+  data-testid="tile-temp_product_upper_a"
+  role="group"
+  style="min-width: 144px; min-height: 96px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 12px; border: 2px solid; border-radius: 8px; color: rgb(27, 25, 22); background: rgb(226, 222, 215); border-color: rgb(74, 69, 60);"
+>
+  <span
+    style="font-size: 15px; font-weight: 600; color: rgb(74, 69, 60);"
+  >
+    Upper A (0°)
+  </span>
+  <span
+    style="font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: rgb(74, 69, 60);"
+  >
+    Not configured
+  </span>
+  <span
+    style="display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px;"
+  >
+    <span
+      style="color: rgb(92, 86, 71);"
+    >
+      <span
+        aria-hidden="true"
+      >
+        ?
+         
+      </span>
+      Not configured
+    </span>
+    <span
+      style="color: rgb(74, 69, 60); font-weight: 700;"
+    >
+      Not current
+    </span>
+    <span
+      style="color: rgb(74, 69, 60);"
+    >
+      2 s ago
+    </span>
+  </span>
+</div>
+`;
+
+exports[`MetricTile > snapshots: every quality against every liveness > unconfigured and time-unknown 1`] = `
+<div
+  aria-label="Upper A (0°), Not configured, Not configured, Time not known, 2 s ago"
+  data-current="false"
+  data-liveness="time-unknown"
+  data-quality="unconfigured"
+  data-testid="tile-temp_product_upper_a"
+  role="group"
+  style="min-width: 144px; min-height: 96px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 12px; border: 2px solid; border-radius: 8px; color: rgb(27, 25, 22); background: rgb(226, 222, 215); border-color: rgb(74, 69, 60);"
+>
+  <span
+    style="font-size: 15px; font-weight: 600; color: rgb(74, 69, 60);"
+  >
+    Upper A (0°)
+  </span>
+  <span
+    style="font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: rgb(74, 69, 60);"
+  >
+    Not configured
+  </span>
+  <span
+    style="display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px;"
+  >
+    <span
+      style="color: rgb(92, 86, 71);"
+    >
+      <span
+        aria-hidden="true"
+      >
+        ?
+         
+      </span>
+      Not configured
+    </span>
+    <span
+      style="color: rgb(74, 69, 60); font-weight: 700;"
+    >
+      Time not known
+    </span>
+    <span
+      style="color: rgb(74, 69, 60);"
+    >
+      2 s ago
+    </span>
+  </span>
+</div>
+`;

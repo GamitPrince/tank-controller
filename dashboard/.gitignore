@@ -1,0 +1,3 @@
+# The coverage report ci.sh writes before copying it to dashboard/coverage.xml,
+# which the root .gitignore already covers.
+coverage/

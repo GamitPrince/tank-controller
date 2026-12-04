@@ -1,0 +1,135 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`TankGraphic > matches its snapshot 1`] = `
+<figure
+  data-testid="tank-graphic"
+  style="margin: 0px; display: flex; flex-direction: column; align-items: center; gap: 8px;"
+>
+  <svg
+    aria-label="Level 68.0%, 27,200 L"
+    role="img"
+    style="width: 100%; max-width: 320px; height: auto;"
+    viewBox="0 0 260 320"
+  >
+    <rect
+      fill="#ebe7e0"
+      height="250"
+      rx="10"
+      stroke="#4a453c"
+      stroke-width="3"
+      width="120"
+      x="70"
+      y="30"
+    />
+    <rect
+      data-percent="68.0"
+      data-testid="level-fill"
+      fill="#1d6b36"
+      height="170"
+      opacity="0.85"
+      style="transition: y 600ms linear, height 600ms linear;"
+      width="114"
+      x="73"
+      y="110"
+    />
+    <g
+      data-testid="zone-upper"
+    >
+      <line
+        stroke="#4a453c"
+        stroke-dasharray="4 3"
+        stroke-width="1"
+        x1="70"
+        x2="190"
+        y1="75"
+        y2="75"
+      />
+      <text
+        style="font-size: 11px; fill: #4a453c;"
+        text-anchor="end"
+        x="64"
+        y="79"
+      >
+        Upper
+      </text>
+      <text
+        style="font-size: 12px; fill: #1b1916; font-variant-numeric: tabular-nums;"
+        x="196"
+        y="79"
+      >
+        85.5° / 84.9°
+      </text>
+    </g>
+    <g
+      data-testid="zone-middle"
+    >
+      <line
+        stroke="#4a453c"
+        stroke-dasharray="4 3"
+        stroke-width="1"
+        x1="70"
+        x2="190"
+        y1="155"
+        y2="155"
+      />
+      <text
+        style="font-size: 11px; fill: #4a453c;"
+        text-anchor="end"
+        x="64"
+        y="159"
+      >
+        Middle
+      </text>
+      <text
+        style="font-size: 12px; fill: #1b1916; font-variant-numeric: tabular-nums;"
+        x="196"
+        y="159"
+      >
+        81.2° / 80.8°
+      </text>
+    </g>
+    <g
+      data-testid="zone-bottom"
+    >
+      <line
+        stroke="#4a453c"
+        stroke-dasharray="4 3"
+        stroke-width="1"
+        x1="70"
+        x2="190"
+        y1="235"
+        y2="235"
+      />
+      <text
+        style="font-size: 11px; fill: #4a453c;"
+        text-anchor="end"
+        x="64"
+        y="239"
+      >
+        Bottom
+      </text>
+      <text
+        style="font-size: 12px; fill: #1b1916; font-variant-numeric: tabular-nums;"
+        x="196"
+        y="239"
+      >
+        78.4° / 78.0°
+      </text>
+    </g>
+  </svg>
+  <figcaption
+    style="display: flex; gap: 12px; align-items: baseline; font-size: 18px; color: rgb(27, 25, 22);"
+  >
+    <span
+      style="font-weight: 700;"
+    >
+      Level 68.0%
+    </span>
+    <span
+      style="color: rgb(74, 69, 60);"
+    >
+      27,200 L
+    </span>
+  </figcaption>
+</figure>
+`;
