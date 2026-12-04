@@ -6,7 +6,6 @@
 #include "scan_service.h"
 
 #include <errno.h>
-#include "safety/watchdog.h"
 
 /* Room for the builder and the flash log's append; the scan itself lives in
  * the service struct, not on this stack.
@@ -91,7 +90,7 @@ static void service_main(void *p1, void *p2, void *p3)
 			continue;
 		}
 		take_scan(svc, k_uptime_get_32());
-		(void)watchdog_feed();
+		(void)tank_watchdog_feed(&svc->wd, k_uptime_get());
 		deadline = tank_scan_service_next_deadline(deadline, k_uptime_get(),
 							   svc->cfg.period_ms, &skipped);
 		svc->stats.skipped += skipped;
@@ -115,6 +114,9 @@ int tank_scan_service_start(struct tank_scan_service *svc,
 		return -EALREADY;
 	}
 	*svc = (struct tank_scan_service){.in = *in, .cfg = *cfg, .seq = 1U};
+	if (cfg->watchdog_timeout_ms != 0U) {
+		(void)tank_watchdog_init(&svc->wd, cfg->watchdog_timeout_ms, k_uptime_get());
+	}
 	k_sem_init(&svc->wake, 0, 1);
 	svc->tid = k_thread_create(&svc->thread, scan_service_stack,
 				   K_THREAD_STACK_SIZEOF(scan_service_stack), service_main, svc,
