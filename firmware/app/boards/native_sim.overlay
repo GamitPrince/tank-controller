@@ -9,6 +9,7 @@
 	chosen {
 		tank,log-partition = &storage_partition;
 		tank,esp32-uart = &esp32_uart;
+		zephyr,wdt = &wdt0;
 	};
 
 	esp32_uart: esp32-uart {
@@ -17,5 +18,10 @@
 		current-speed = <115200>;
 		rx-fifo-size = <1024>;
 		tx-fifo-size = <2048>;
+	};
+
+	wdt0: watchdog {
+		compatible = "zephyr,wdt-emul";
+		status = "okay";
 	};
 };

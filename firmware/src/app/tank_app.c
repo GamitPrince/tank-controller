@@ -14,6 +14,7 @@
 #include "loop_level.h"
 #include "product_temperature.h"
 #include "tank_level_signals.h" /* TANK_SIGNAL_LIST_VERSION, generated */
+#include "safety/watchdog.h"
 
 typedef size_t (*contact_count_fn)(void);
 typedef const struct tank_level_switch_config *(*contact_at_fn)(size_t index);
@@ -165,6 +166,9 @@ int tank_app_start(struct tank_app *app, const struct tank_app_config *cfg)
 	}
 	if (err == 0) {
 		err = tank_flash_log_mount(&app->log, &cfg->log);
+	}
+	if (err == 0) {
+		err = watchdog_init();
 	}
 	if (err == 0) {
 		err = start_scanning(app, cfg);

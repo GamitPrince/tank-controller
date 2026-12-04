@@ -6,6 +6,7 @@
 #include "scan_service.h"
 
 #include <errno.h>
+#include "safety/watchdog.h"
 
 /* Room for the builder and the flash log's append; the scan itself lives in
  * the service struct, not on this stack.
@@ -90,6 +91,7 @@ static void service_main(void *p1, void *p2, void *p3)
 			continue;
 		}
 		take_scan(svc, k_uptime_get_32());
+		(void)watchdog_feed();
 		deadline = tank_scan_service_next_deadline(deadline, k_uptime_get(),
 							   svc->cfg.period_ms, &skipped);
 		svc->stats.skipped += skipped;
