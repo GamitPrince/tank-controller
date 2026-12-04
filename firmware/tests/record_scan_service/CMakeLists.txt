@@ -20,6 +20,7 @@ target_sources(app PRIVATE
   ${SRC_DIR}/record/flash_log.c
   ${SRC_DIR}/record/boot_time.c
   ${SRC_DIR}/safety/level_switch.c
+  ${SRC_DIR}/safety/watchdog.c
   ${SRC_DIR}/measurement/loop_level.c
   ${SRC_DIR}/measurement/product_temperature.c
   ${SRC_DIR}/measurement/pt100.c
