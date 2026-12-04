@@ -77,6 +77,8 @@ from tankapi.records import (
 
 # SQLite only auto-numbers an INTEGER primary key; Postgres gets BIGINT.
 ROW_ID = BigInteger().with_variant(Integer(), "sqlite")
+# raw/<device, percent-encoded: at most 3 x 64>/YYYY/MM/DD/<64 hex>.cbor fits easily (S-124).
+ARCHIVE_KEY_MAX_CHARS = 512
 
 # Named constraints, so a later migration can drop or change them by name.
 NAMING_CONVENTION = {
@@ -125,6 +127,9 @@ class ScanRow(Base):
     uptime_ms: Mapped[int] = mapped_column(BigInteger)
     time_known: Mapped[bool] = mapped_column(Boolean)
     unix_time_s: Mapped[int | None] = mapped_column(BigInteger)
+    # The raw archive key of the message that first brought this scan (S-124);
+    # NULL when no archive was configured, so its readings are never trimmed.
+    archive_key: Mapped[str | None] = mapped_column(String(ARCHIVE_KEY_MAX_CHARS))
     readings: Mapped[list[ReadingRow]] = relationship(
         order_by="ReadingRow.position", cascade="all, delete-orphan"
     )

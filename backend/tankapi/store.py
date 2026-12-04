@@ -45,14 +45,18 @@ class StoreResult:
 
 
 def store_message(
-    session: Session, records: Sequence[Message], then: NewScans | None = None
+    session: Session,
+    records: Sequence[Message],
+    then: NewScans | None = None,
+    archive_key: str | None = None,
 ) -> StoreResult:
     """Write the records of one message, oldest first, skipping those already stored.
 
     The session must have no transaction open: this function begins one and
     commits it, or rolls it back and re-raises if any write fails. ``then`` is
     called in the same transaction with the scans that were new (S-090), so
-    what it writes is committed with them or not at all.
+    what it writes is committed with them or not at all. ``archive_key`` is the
+    message's raw archive key (S-124), stored on each new scan.
     """
     new_scans: list[ScanRow] = []
     stored = 0
@@ -65,6 +69,7 @@ def store_message(
             row = _row(record)
             session.add(row)
             if isinstance(row, ScanRow):
+                row.archive_key = archive_key
                 new_scans.append(row)
             stored += 1
         if then is not None and new_scans:

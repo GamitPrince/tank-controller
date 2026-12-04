@@ -27,6 +27,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from tankapi.ingest import IngestResult, ingest_message
+from tankapi.raw_archive import RawArchive, archive_from_env
 
 logger = logging.getLogger(__name__)
 
@@ -44,11 +45,13 @@ def consume_once(
     queue_url: str,
     session_factory: Callable[[], Session],
     clock: Callable[[], float] | None = None,
+    archive: RawArchive | None = None,
 ) -> int:
     """Poll SQS once, process every message, delete successful ones.
 
     Returns the number of messages successfully ingested this poll.
     ``clock`` is forwarded to :func:`ingest_message`; defaults to the UTC wall clock.
+    ``archive`` is the raw archive each accepted message is kept in (S-124).
     """
     if clock is None:
         clock = _utc_now
@@ -63,7 +66,7 @@ def consume_once(
     for msg in messages:
         receipt = msg["ReceiptHandle"]
         body = msg.get("Body", "")
-        result = _process_message(session_factory, body, clock)
+        result = _process_message(session_factory, body, clock, archive)
         if result is None:
             # Decode error — do not delete; let the DLQ eventually take it.
             continue
@@ -85,11 +88,12 @@ def run_consumer(queue_url: str, database_url: str) -> None:
     engine = create_engine(database_url)
     factory = sessionmaker(bind=engine)
     sqs = boto3.client("sqs", region_name="ap-southeast-2")
+    archive = archive_from_env(lambda region: boto3.client("s3", region_name=region))
     consecutive_errors = 0
     logger.info("consumer started on %s", queue_url)
     while True:
         try:
-            consume_once(sqs, queue_url, factory)
+            consume_once(sqs, queue_url, factory, archive=archive)
             consecutive_errors = 0
         except Exception:
             consecutive_errors += 1
@@ -104,6 +108,7 @@ def _process_message(
     session_factory: Callable[[], Session],
     body: str,
     clock: Callable[[], float],
+    archive: RawArchive | None = None,
 ) -> IngestResult | None:
     """Decode the IoT Core envelope and ingest.  Returns None on a decode error."""
     try:
@@ -115,7 +120,7 @@ def _process_message(
         return None
 
     with session_factory() as session:
-        return ingest_message(session, topic, payload, clock)
+        return ingest_message(session, topic, payload, clock, archive)
 
 
 def _utc_now() -> float:

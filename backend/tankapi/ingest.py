@@ -20,6 +20,7 @@ The new scans' advisory alarms are recorded in the same transaction (S-090).
 
 Phase 1: the controller is send-only, so ingest publishes nothing and answers
 no device. Refused messages are not kept; a dead-letter store is a later story.
+An accepted message is kept in the raw archive when one is given (S-124).
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from tankapi.alarm_events import record_alarm_events
 from tankapi.limits import check_plant_limit, check_tank_limit
 from tankapi.liveness import get_stale_rules, server_now
 from tankapi.ownership import Unowned, owner_now
+from tankapi.raw_archive import RawArchive, archive_key
 from tankapi.records import DEVICE_ID_MAX_BYTES, DecodeError, Message, decode_message
 from tankapi.store import store_message
 
@@ -72,12 +74,17 @@ IngestResult = Accepted | Refused
 
 
 def ingest_message(
-    session: Session, topic: str, payload: bytes, clock: Callable[[], float] = server_now
+    session: Session,
+    topic: str,
+    payload: bytes,
+    clock: Callable[[], float] = server_now,
+    archive: RawArchive | None = None,
 ) -> IngestResult:
     """Check, decode and store one MQTT message, and record its scans' alarms (S-090).
 
     The session must have no transaction open (see :func:`store_message`).
     ``clock`` is the server clock, which only spots a scan time ahead of it.
+    With an ``archive``, an accepted message's bytes are kept there first (S-124).
     """
     device_id = device_from_topic(topic)
     if device_id is None:
@@ -106,8 +113,15 @@ def ingest_message(
     # The quota checks above may have triggered autobegin (implicit transaction).
     # Roll back the read-only state so store_message can open its own transaction.
     session.rollback()
-    judge = partial(record_alarm_events, now_s=clock(), rules=get_stale_rules())
-    stored = store_message(session, records, then=judge)
+    now_s = clock()
+    key = None
+    if archive is not None:
+        # Archived before anything is stored: a failed write raises, nothing is
+        # stored, and the queue delivers the message again (S-124).
+        key = archive_key(device_id, payload, now_s)
+        archive.put(key, payload)
+    judge = partial(record_alarm_events, now_s=now_s, rules=get_stale_rules())
+    stored = store_message(session, records, then=judge, archive_key=key)
     return Accepted(stored=stored.stored, skipped=stored.skipped)
 
 
