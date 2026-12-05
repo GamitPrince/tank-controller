@@ -4,14 +4,15 @@
  * ADR-0008 asks for colour plus text. The pairing is a component rather than a
  * convention so it cannot be half-applied: there is no way to render the colour
  * without the word, and the mark beside it carries the same meaning again for a
- * reader who cannot separate the hues or who is holding a black-and-white
- * printout. The text is never smaller than `MIN_TEXT_PX`.
+ * reader who cannot separate the hues or who is holding a monochrome printout.
+ * The text is never smaller than `MIN_TEXT_PX`.
  *
- * Two variants, both held to AA by the palette tests:
- *   - `inline`, a tinted chip with the state's own colour as the ink. The usual
- *     one, for a tile footer or a list.
- *   - `solid`, the state's colour as the fill with whichever ink reads on it.
- *     For a legend or a banner that has to be found from across a plant floor.
+ * How loud a badge is follows ISA-101 rather than the caller's taste. A state
+ * that means something is wrong is filled, so it is the thing the eye lands on;
+ * every other state is a quiet outline that leaves the greys alone. A state
+ * whose reading cannot be trusted takes a dashed edge as well, which says so
+ * without using colour at all. Pass `variant` only to override that for a
+ * legend, where every state has to be shown in the same weight.
  */
 
 import type { CSSProperties } from 'react';
@@ -19,8 +20,9 @@ import type { CSSProperties } from 'react';
 import type { ColorState, Palette } from '../theme/colors';
 import { colors, statePalette } from '../theme/colors';
 import { MIN_TEXT_PX, inkOn } from '../theme/colorTokens';
+import { isAbnormal, isDegraded } from '../utils/colorMapping';
 
-export type ColorCodeVariant = 'inline' | 'solid';
+export type ColorCodeVariant = 'outline' | 'solid';
 
 export interface ColorCodeProps {
   state: ColorState;
@@ -28,6 +30,7 @@ export interface ColorCodeProps {
   label: string;
   /** A mark that reads without colour. */
   icon?: string;
+  /** Overrides the weight ISA-101 would pick. For legends. */
   variant?: ColorCodeVariant;
   palette?: Palette;
   /** A longer reading for a screen reader, when the label alone is terse. */
@@ -35,19 +38,22 @@ export interface ColorCodeProps {
   testId?: string;
 }
 
+/** Filled only when something is wrong; quiet otherwise. */
+export function defaultVariant(state: ColorState): ColorCodeVariant {
+  return isAbnormal(state) ? 'solid' : 'outline';
+}
+
 export function ColorCode({
   state,
   label,
   icon,
-  variant = 'inline',
+  variant = defaultVariant(state),
   palette = colors,
   title,
   testId,
 }: ColorCodeProps) {
-  const { foreground, surface } = statePalette(state, palette);
+  const roles = statePalette(state, palette);
   const solid = variant === 'solid';
-  const background = solid ? foreground : surface;
-  const ink = solid ? inkOn(foreground) : foreground;
 
   return (
     <span
@@ -55,7 +61,13 @@ export function ColorCode({
       data-state={state}
       data-variant={variant}
       title={title}
-      style={{ ...chipStyle, background, color: ink, borderColor: foreground }}
+      style={{
+        ...chipStyle,
+        background: solid ? roles.fill : 'transparent',
+        color: solid ? inkOn(roles.fill) : roles.ink,
+        borderColor: solid ? roles.fill : roles.edge,
+        borderStyle: isDegraded(state) ? 'dashed' : 'solid',
+      }}
     >
       {icon !== undefined && (
         <span aria-hidden="true" style={markStyle}>
@@ -72,8 +84,8 @@ const chipStyle: CSSProperties = {
   alignItems: 'center',
   gap: 6,
   padding: '2px 8px',
-  border: '1px solid',
-  borderRadius: 4,
+  borderWidth: 1,
+  borderRadius: 3,
   // AGENTS.md section 7 and S-126 criterion 3: readable at arm's length on a
   // tablet in sunlight, so never below the floor and never tightly set.
   fontSize: MIN_TEXT_PX,

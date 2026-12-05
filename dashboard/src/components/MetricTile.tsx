@@ -25,9 +25,9 @@ import {
   qualityPresentation,
   tilePalette,
 } from '../signals/present';
-import { TOUCH_TARGET_PX, colors } from '../theme/colors';
+import { TOUCH_TARGET_PX, colors, statePalette } from '../theme/colors';
 import { MIN_TEXT_PX } from '../theme/colorTokens';
-import { codeFor } from '../utils/colorMapping';
+import { isDegraded } from '../utils/colorMapping';
 import { ColorCode } from './ColorCode';
 
 export interface MetricTileProps {
@@ -51,7 +51,12 @@ export function MetricTile({ signal, value, ageMs, liveness }: MetricTileProps) 
         data-testid={`tile-${signal.name}`}
         data-liveness="none"
         data-quality="none"
-        style={{ ...tileStyle, background: colors.staleSurface, borderColor: colors.border }}
+        style={{
+          ...tileStyle,
+          background: statePalette('unknown').surface,
+          borderColor: statePalette('unknown').edge,
+          borderStyle: 'dashed',
+        }}
       >
         <span style={labelStyle}>{signal.label}</span>
         <span style={{ ...readingStyle, color: colors.textMuted }}>{NO_READING_TEXT}</span>
@@ -65,10 +70,10 @@ export function MetricTile({ signal, value, ageMs, liveness }: MetricTileProps) 
 
   const quality = qualityPresentation(value.quality);
   const raised = isRaised(signal, value.quality, value.value);
+  // The tile and its badge both wear the resolved state, not the quality's own
+  // colour, so a reading that is no longer current cannot show a live red or a
+  // live green. A tile with nothing wrong keeps the panel's grey.
   const palette = tilePalette(value.quality, liveness, raised);
-  // The chip wears the resolved state, not the quality's own colour, so a
-  // reading that is no longer current cannot show a live red or a live green.
-  const code = codeFor(value.quality, liveness, raised);
   const figure = formatValue(signal, value.quality, value.value);
   const current = isCurrent(liveness);
 
@@ -91,21 +96,26 @@ export function MetricTile({ signal, value, ageMs, liveness }: MetricTileProps) 
       data-quality={value.quality}
       data-current={String(current)}
       data-raised={String(raised)}
-      style={{ ...tileStyle, background: palette.surface, borderColor: palette.foreground }}
+      style={{
+        ...tileStyle,
+        background: palette.surface,
+        borderColor: palette.edge,
+        borderStyle: isDegraded(palette.state) ? 'dashed' : 'solid',
+      }}
     >
       <span style={labelStyle}>{signal.label}</span>
 
       {figure === null ? (
-        <span style={{ ...readingStyle, color: palette.foreground }}>{quality.text}</span>
+        <span style={{ ...readingStyle, color: palette.ink }}>{quality.text}</span>
       ) : (
-        <span style={{ ...readingStyle, color: palette.foreground }}>
+        <span style={{ ...readingStyle, color: palette.value }}>
           {figure}
           {signal.unit !== '' && <span style={unitStyle}>{signal.unit}</span>}
         </span>
       )}
 
       <span style={footerStyle}>
-        <ColorCode state={code.state} icon={code.icon} label={code.label} />
+        <ColorCode state={palette.state} icon={palette.icon} label={palette.text} />
         <span
           style={{
             color: current ? colors.textMuted : colors.stale,
@@ -131,8 +141,9 @@ const tileStyle: CSSProperties = {
   justifyContent: 'space-between',
   gap: 4,
   padding: 12,
-  border: '2px solid',
-  borderRadius: 8,
+  borderWidth: 2,
+  // Square corners and a flat fill: a process display, not a card deck.
+  borderRadius: 2,
   color: colors.text,
 };
 

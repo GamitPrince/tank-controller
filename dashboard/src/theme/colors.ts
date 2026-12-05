@@ -1,32 +1,38 @@
 /**
- * The colour and size tokens the screens use, in a light and a dark palette.
+ * The plant's colour and size tokens, in a day and a night palette.
  *
- * ADR-0008: colour plus text, never colour alone, and the screen must be usable
- * on a tablet with gloves. The site is a hot, dusty, vapour-laden outdoor plant
- * at up to about 50 C ambient, so every colour here is held to WCAG AA against
- * each surface it is printed on, and the palette avoids blue, which washes out
- * in sunlight and is the hue two of the three common colour deficiencies
- * confuse with grey.
+ * This is an industrial HMI, not a consumer app, so it follows the ISA-101 /
+ * High Performance HMI convention rather than the P1-26 mockups (the tech lead
+ * set those aside on 5 Dec 2026). Three rules follow from that, and they are
+ * the reason the palette looks the way it does:
  *
- * Where the values come from (S-126, P1-26). The Figma deliverable is eight
- * screenshots per theme, not a token sheet, so the hues were measured from the
- * pixels: green #4ecf27 (the "Online" mark), amber #d98425 and the brand orange
- * #f37121 (headings, the lit burner), red #d54243 and #ae1b1b (the "Offline"
- * mark and the alarm triangle), the dark ground #202020 and the light ground
- * #f2f3f7 with #716666 muted text. Measured straight, most of those fail AA as
- * text: #4ecf27 reads 2.04:1 on white and #d54243 reads 3.64:1 on #202020. So
- * each hue is kept and only its lightness is walked until the colour clears
- * 4.5:1 against every surface it sits on in that theme. The designs' identity
- * survives; the reading does not depend on the weather. `colorTokens.ts` holds
- * the arithmetic and the palette tests assert every pair.
+ *   1. **The ground is neutral grey, never white and never black.** Pure white
+ *      glares on a tablet carried outdoors, pure black makes every reflection a
+ *      mirror, and both fatigue an operator across a twelve-hour shift. Mid
+ *      grey also gives saturated colour something to stand out against.
  *
- * The tech lead ratified that trade on 5 Dec 2026: these colours are correct as
- * they stand, and are not meant to match the Figma frames pixel for pixel. If a
- * real P1-26 token sheet ever lands it supersedes the measured hues, but the AA
- * floor stands and any sheet colour below 4.5:1 gets the same treatment.
+ *   2. **Colour is reserved for what is wrong.** A tank running normally is
+ *      drawn in greys: the tile keeps the panel's own surface and the figure is
+ *      plain near-black. Only `warning` and `fault` tint a tile or fill a
+ *      badge. This is the point of the whole convention — if a normal plant is
+ *      painted green, an operator stops seeing colour, and the one tile that
+ *      turns red at 3 a.m. does not announce itself. Green here is a small
+ *      confirmation mark, never a field of colour.
+ *
+ *   3. **Colour is never the only carrier.** Every state has a word and a mark
+ *      (ADR-0008), and the two states that mean "do not trust this reading"
+ *      also take a dashed edge, so they separate on a monochrome printout and
+ *      for an operator with a colour deficiency.
+ *
+ * Every value below is held to WCAG AA against every surface it is printed on,
+ * and the palette tests in `__tests__/colorTokens.test.ts` assert each pair, so
+ * a retint that drops below the floor fails the build rather than reaching a
+ * plant floor. The hues were chosen as process-industry convention has them —
+ * amber for a reading outside its range, red for a fault or a raised alarm,
+ * grey for a reading that is no longer current — and then only their lightness
+ * was moved until they cleared the floor. No blue anywhere: it washes out in
+ * sunlight and is the hue the two common colour deficiencies read as grey.
  */
-
-import { INK_DARK, INK_LIGHT } from './colorTokens';
 
 /** The smallest touch target, in CSS pixels: glove-friendly (S-125 criterion 4). */
 export const TOUCH_TARGET_PX = 48;
@@ -34,13 +40,33 @@ export const TOUCH_TARGET_PX = 48;
 /** The width at which the metric grid becomes a tablet layout. */
 export const TABLET_BREAKPOINT_PX = 768;
 
-/** The four states colour carries, plus the one for a signal never configured. */
+/** The states colour carries, plus the one for a signal never configured. */
 export type ColorState = 'good' | 'warning' | 'fault' | 'stale' | 'unknown';
 
-export type ThemeName = 'light' | 'dark';
+export type ThemeName = 'day' | 'night';
+
+/**
+ * The jobs one state's colour does. They are separate because each is measured
+ * against a different thing, and collapsing them is how a palette ends up
+ * readable in one place and not in another.
+ */
+export interface StateRoles {
+  /** The state's colour as text on a ground or on its own surface. */
+  ink: string;
+  /** The headline figure's colour: plain text when nothing is wrong. */
+  value: string;
+  /** A tile's background. The panel's own colour unless something is wrong. */
+  surface: string;
+  /** A tile or badge border. */
+  edge: string;
+  /** A solid badge's background, for the states that earn one. */
+  fill: string;
+}
 
 export interface Palette {
-  /** Page and panel surfaces. */
+  name: ThemeName;
+
+  /** Page and panel grounds. */
   background: string;
   surface: string;
   surfaceSunken: string;
@@ -52,126 +78,179 @@ export interface Palette {
   textMuted: string;
   textInverse: string;
 
-  /**
-   * The P1-26 accent, for headings and icons. The orange is kept as drawn on
-   * dark, where it already clears AA, and darkened on light, where #f37121
-   * reads only 2.92:1 on white.
-   */
+  /** The one accent, for a heading or a logo. Not a status colour. */
   brand: string;
 
-  /** A value that is live and good. */
+  states: Record<ColorState, StateRoles>;
+
+  /* The flat names the S-125 screens already read. Derived from `states` just
+     below, so the two cannot drift apart. */
   good: string;
   goodSurface: string;
-
-  /** A value outside its measuring range, or an advisory alarm. */
   warning: string;
   warningSurface: string;
-
-  /** A failed sensor, a fault, or a raised alarm. */
   fault: string;
   faultSurface: string;
-
-  /** A value that is no longer current, or whose time is not known. */
   stale: string;
   staleSurface: string;
-
-  /** A value the device never sent, or a tank with no configuration. */
   unknown: string;
   unknownSurface: string;
 }
 
-export const lightPalette: Palette = {
-  background: '#f2f3f7',
-  surface: '#ffffff',
-  surfaceSunken: '#e8e9ee',
-  border: '#716666',
-  borderStrong: '#3e3737',
+type Neutrals = Omit<
+  Palette,
+  | 'states'
+  | 'good'
+  | 'goodSurface'
+  | 'warning'
+  | 'warningSurface'
+  | 'fault'
+  | 'faultSurface'
+  | 'stale'
+  | 'staleSurface'
+  | 'unknown'
+  | 'unknownSurface'
+>;
 
-  text: '#1b1916',
-  textMuted: '#4a4342',
-  textInverse: INK_LIGHT,
+function makePalette(neutrals: Neutrals, states: Record<ColorState, StateRoles>): Palette {
+  return {
+    ...neutrals,
+    states,
+    good: states.good.ink,
+    goodSurface: states.good.surface,
+    warning: states.warning.ink,
+    warningSurface: states.warning.surface,
+    fault: states.fault.ink,
+    faultSurface: states.fault.surface,
+    stale: states.stale.ink,
+    staleSurface: states.stale.surface,
+    unknown: states.unknown.ink,
+    unknownSurface: states.unknown.surface,
+  };
+}
 
-  brand: '#b1490a',
+/** Daylight: the pilot site is outdoors, so this is the one that ships. */
+export const dayPalette: Palette = makePalette(
+  {
+    name: 'day',
+    background: '#bcbcbc',
+    surface: '#cdcdcd',
+    surfaceSunken: '#a8a8a8',
+    border: '#575757',
+    borderStrong: '#232323',
+    text: '#111111',
+    textMuted: '#333333',
+    textInverse: '#ffffff',
+    brand: '#692b06',
+  },
+  {
+    good: {
+      ink: '#184718',
+      value: '#111111',
+      surface: '#cdcdcd',
+      edge: '#575757',
+      fill: '#216421',
+    },
+    warning: {
+      ink: '#533909',
+      value: '#533909',
+      surface: '#d4c2a0',
+      edge: '#75510c',
+      fill: '#e8a21f',
+    },
+    fault: {
+      ink: '#791818',
+      value: '#791818',
+      surface: '#cba2a2',
+      edge: '#a92222',
+      fill: '#c62828',
+    },
+    stale: {
+      ink: '#3d3d3d',
+      value: '#3d3d3d',
+      surface: '#c4c4c4',
+      edge: '#575757',
+      fill: '#575757',
+    },
+    unknown: {
+      ink: '#423d37',
+      value: '#423d37',
+      surface: '#c3c2c1',
+      edge: '#575757',
+      fill: '#5d564d',
+    },
+  },
+);
 
-  good: '#2d7817',
-  goodSurface: '#eaf9e5',
-
-  warning: '#965c1a',
-  warningSurface: '#faf0e5',
-
-  fault: '#c72c2d',
-  faultSurface: '#fae8e8',
-
-  stale: '#716666',
-  staleSurface: '#eeeded',
-
-  unknown: '#5c5647',
-  unknownSurface: '#eeedea',
-};
-
-export const darkPalette: Palette = {
-  background: '#202020',
-  surface: '#262626',
-  surfaceSunken: '#1a1a1a',
-  border: '#9f9595',
-  borderStrong: '#cbc2c2',
-
-  text: '#ffffff',
-  textMuted: '#cbc2c2',
-  textInverse: INK_DARK,
-
-  brand: '#f37121',
-
-  good: '#4ecf27',
-  goodSurface: '#2c4126',
-
-  warning: '#dd8e35',
-  warningSurface: '#433526',
-
-  fault: '#e17979',
-  faultSurface: '#422a2b',
-
-  stale: '#9f9595',
-  staleSurface: '#323030',
-
-  unknown: '#b0a99a',
-  unknownSurface: '#302e2b',
-};
+/** Night shift, and a control room with the lights down. */
+export const nightPalette: Palette = makePalette(
+  {
+    name: 'night',
+    background: '#2b2b2b',
+    surface: '#363636',
+    surfaceSunken: '#1f1f1f',
+    border: '#8a8a8a',
+    borderStrong: '#c4c4c4',
+    text: '#ededed',
+    textMuted: '#b4b4b4',
+    textInverse: '#111111',
+    brand: '#f47d33',
+  },
+  {
+    good: {
+      ink: '#3cb53c',
+      value: '#ededed',
+      surface: '#363636',
+      edge: '#8a8a8a',
+      fill: '#3cb53c',
+    },
+    warning: {
+      ink: '#f4d496',
+      value: '#f4d496',
+      surface: '#735b2e',
+      edge: '#e8a21f',
+      fill: '#e8a21f',
+    },
+    fault: {
+      ink: '#ea9696',
+      value: '#ea9696',
+      surface: '#673131',
+      edge: '#db4f4f',
+      fill: '#c62828',
+    },
+    stale: {
+      ink: '#a6a6a6',
+      value: '#a6a6a6',
+      surface: '#3c3c3c',
+      edge: '#8a8a8a',
+      fill: '#9e9e9e',
+    },
+    unknown: {
+      ink: '#aaa499',
+      value: '#aaa499',
+      surface: '#3b3b3a',
+      edge: '#8a8a8a',
+      fill: '#a59d92',
+    },
+  },
+);
 
 export const palettes: Record<ThemeName, Palette> = {
-  light: lightPalette,
-  dark: darkPalette,
+  day: dayPalette,
+  night: nightPalette,
 };
 
 /**
  * The palette the screens use when none is passed.
  *
- * Light is the default: the pilot site is outdoors in daylight, where a light
- * ground is the one that survives sunlight on a tablet. S-126 defines both and
- * the switch itself is Phase 2 (S-126 out of scope).
+ * Day, because the pilot site is an outdoor plant and the tablet is read in
+ * sunlight. A switch is Phase 2 (S-126 out of scope); both palettes ship and
+ * every component takes one, so the switch is wiring and not a redesign.
  */
-export const colors: Palette = lightPalette;
+export const colors: Palette = dayPalette;
 
-/** The foreground and the surface one state wears, in one palette. */
-export interface StatePalette {
-  foreground: string;
-  surface: string;
-}
-
-const STATE_KEYS: Record<ColorState, { foreground: keyof Palette; surface: keyof Palette }> = {
-  good: { foreground: 'good', surface: 'goodSurface' },
-  warning: { foreground: 'warning', surface: 'warningSurface' },
-  fault: { foreground: 'fault', surface: 'faultSurface' },
-  stale: { foreground: 'stale', surface: 'staleSurface' },
-  unknown: { foreground: 'unknown', surface: 'unknownSurface' },
-};
-
-export function statePalette(state: ColorState, palette: Palette = colors): StatePalette {
-  const keys = STATE_KEYS[state];
-  return {
-    foreground: palette[keys.foreground] as string,
-    surface: palette[keys.surface] as string,
-  };
+export function statePalette(state: ColorState, palette: Palette = colors): StateRoles {
+  return palette.states[state];
 }
 
 /** Every state, for a test or a legend to walk without repeating the list. */

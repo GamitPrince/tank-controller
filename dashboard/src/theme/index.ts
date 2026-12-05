@@ -1,13 +1,13 @@
 /** The design system's public surface: one import for tokens and contrast. */
 
-export type { ColorState, Palette, StatePalette, ThemeName } from './colors';
+export type { ColorState, Palette, StateRoles, ThemeName } from './colors';
 export {
   COLOR_STATES,
   TABLET_BREAKPOINT_PX,
   TOUCH_TARGET_PX,
   colors,
-  darkPalette,
-  lightPalette,
+  dayPalette,
+  nightPalette,
   palettes,
   statePalette,
 } from './colors';

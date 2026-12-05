@@ -13,8 +13,9 @@
  */
 
 import type { Liveness, Quality, TankLevel } from '../api/types';
-import type { Palette } from '../theme/colors';
+import type { ColorState, Palette, StateRoles } from '../theme/colors';
 import { colors, statePalette } from '../theme/colors';
+import type { StateCode } from '../utils/colorMapping';
 import { codeFor, isCurrent, livenessLabel, qualityCode } from '../utils/colorMapping';
 import type { SignalSpec } from './catalog';
 
@@ -30,22 +31,33 @@ const QUALITIES_WITHOUT_VALUE: readonly Quality[] = ['fault', 'unconfigured'];
  * `theme/colors.ts` (S-126), so the screens and this module cannot drift into
  * two different answers for the same reading.
  */
-export interface QualityPresentation {
+export interface QualityPresentation extends StateRoles {
+  /** Which of the five states this resolved to. */
+  state: ColorState;
   /** A mark that does not rely on colour, per ADR-0008. */
   icon: string;
   /** The word next to the mark. */
   text: string;
+  /** The state's own colour as text. An alias of `ink`, kept for S-125. */
   foreground: string;
-  surface: string;
+}
+
+function present(code: StateCode, palette: Palette): QualityPresentation {
+  const roles = statePalette(code.state, palette);
+  return {
+    ...roles,
+    state: code.state,
+    icon: code.icon,
+    text: code.label,
+    foreground: roles.ink,
+  };
 }
 
 export function qualityPresentation(
   quality: Quality,
   palette: Palette = colors,
 ): QualityPresentation {
-  const code = qualityCode(quality);
-  const { foreground, surface } = statePalette(code.state, palette);
-  return { icon: code.icon, text: code.label, foreground, surface };
+  return present(qualityCode(quality), palette);
 }
 
 export function livenessText(liveness: Liveness): string {
@@ -88,9 +100,7 @@ export function tilePalette(
   raised = false,
   palette: Palette = colors,
 ): QualityPresentation {
-  const code = codeFor(quality, liveness, raised);
-  const { foreground, surface } = statePalette(code.state, palette);
-  return { icon: code.icon, text: code.label, foreground, surface };
+  return present(codeFor(quality, liveness, raised), palette);
 }
 
 /** Whether this quality carries a value at all. */

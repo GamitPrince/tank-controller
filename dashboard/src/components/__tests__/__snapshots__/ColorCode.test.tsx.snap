@@ -1,11 +1,11 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`ColorCode > matches the snapshot for fault on the dark palette 1`] = `
+exports[`ColorCode > matches the snapshot for fault on the night palette 1`] = `
 <span
   data-state="fault"
   data-testid="colorcode-fault"
-  data-variant="inline"
-  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid; border-radius: 4px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(66, 42, 43); color: rgb(225, 121, 121); border-color: rgb(225, 121, 121);"
+  data-variant="solid"
+  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-width: 1px; border-radius: 3px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(198, 40, 40); color: rgb(255, 255, 255); border-color: rgb(198, 40, 40); border-style: solid;"
 >
   <span
     aria-hidden="true"
@@ -23,8 +23,8 @@ exports[`ColorCode > matches the snapshot for fault, inline 1`] = `
 <span
   data-state="fault"
   data-testid="colorcode-fault"
-  data-variant="inline"
-  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid; border-radius: 4px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(250, 232, 232); color: rgb(199, 44, 45); border-color: rgb(199, 44, 45);"
+  data-variant="solid"
+  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-width: 1px; border-radius: 3px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(198, 40, 40); color: rgb(255, 255, 255); border-color: rgb(198, 40, 40); border-style: solid;"
 >
   <span
     aria-hidden="true"
@@ -43,7 +43,7 @@ exports[`ColorCode > matches the snapshot for fault, solid 1`] = `
   data-state="fault"
   data-testid="colorcode-fault"
   data-variant="solid"
-  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid; border-radius: 4px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(199, 44, 45); color: rgb(255, 255, 255); border-color: rgb(199, 44, 45);"
+  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-width: 1px; border-radius: 3px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(198, 40, 40); color: rgb(255, 255, 255); border-color: rgb(198, 40, 40); border-style: solid;"
 >
   <span
     aria-hidden="true"
@@ -57,12 +57,12 @@ exports[`ColorCode > matches the snapshot for fault, solid 1`] = `
 </span>
 `;
 
-exports[`ColorCode > matches the snapshot for good on the dark palette 1`] = `
+exports[`ColorCode > matches the snapshot for good on the night palette 1`] = `
 <span
   data-state="good"
   data-testid="colorcode-good"
-  data-variant="inline"
-  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid; border-radius: 4px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(44, 65, 38); color: rgb(78, 207, 39); border-color: rgb(78, 207, 39);"
+  data-variant="outline"
+  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-width: 1px; border-radius: 3px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: transparent; color: rgb(60, 181, 60); border-color: rgb(138, 138, 138); border-style: solid;"
 >
   <span
     aria-hidden="true"
@@ -80,8 +80,8 @@ exports[`ColorCode > matches the snapshot for good, inline 1`] = `
 <span
   data-state="good"
   data-testid="colorcode-good"
-  data-variant="inline"
-  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid; border-radius: 4px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(234, 249, 229); color: rgb(45, 120, 23); border-color: rgb(45, 120, 23);"
+  data-variant="outline"
+  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-width: 1px; border-radius: 3px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: transparent; color: rgb(24, 71, 24); border-color: rgb(87, 87, 87); border-style: solid;"
 >
   <span
     aria-hidden="true"
@@ -100,7 +100,7 @@ exports[`ColorCode > matches the snapshot for good, solid 1`] = `
   data-state="good"
   data-testid="colorcode-good"
   data-variant="solid"
-  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid; border-radius: 4px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(45, 120, 23); color: rgb(255, 255, 255); border-color: rgb(45, 120, 23);"
+  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-width: 1px; border-radius: 3px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(33, 100, 33); color: rgb(255, 255, 255); border-color: rgb(33, 100, 33); border-style: solid;"
 >
   <span
     aria-hidden="true"
@@ -114,12 +114,12 @@ exports[`ColorCode > matches the snapshot for good, solid 1`] = `
 </span>
 `;
 
-exports[`ColorCode > matches the snapshot for stale on the dark palette 1`] = `
+exports[`ColorCode > matches the snapshot for stale on the night palette 1`] = `
 <span
   data-state="stale"
   data-testid="colorcode-stale"
-  data-variant="inline"
-  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid; border-radius: 4px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(50, 48, 48); color: rgb(159, 149, 149); border-color: rgb(159, 149, 149);"
+  data-variant="outline"
+  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-width: 1px; border-radius: 3px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: transparent; color: rgb(166, 166, 166); border-color: rgb(138, 138, 138); border-style: dashed;"
 >
   <span
     aria-hidden="true"
@@ -137,8 +137,8 @@ exports[`ColorCode > matches the snapshot for stale, inline 1`] = `
 <span
   data-state="stale"
   data-testid="colorcode-stale"
-  data-variant="inline"
-  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid; border-radius: 4px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(238, 237, 237); color: rgb(113, 102, 102); border-color: rgb(113, 102, 102);"
+  data-variant="outline"
+  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-width: 1px; border-radius: 3px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: transparent; color: rgb(61, 61, 61); border-color: rgb(87, 87, 87); border-style: dashed;"
 >
   <span
     aria-hidden="true"
@@ -157,7 +157,7 @@ exports[`ColorCode > matches the snapshot for stale, solid 1`] = `
   data-state="stale"
   data-testid="colorcode-stale"
   data-variant="solid"
-  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid; border-radius: 4px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(113, 102, 102); color: rgb(255, 255, 255); border-color: rgb(113, 102, 102);"
+  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-width: 1px; border-radius: 3px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(87, 87, 87); color: rgb(255, 255, 255); border-color: rgb(87, 87, 87); border-style: dashed;"
 >
   <span
     aria-hidden="true"
@@ -171,12 +171,12 @@ exports[`ColorCode > matches the snapshot for stale, solid 1`] = `
 </span>
 `;
 
-exports[`ColorCode > matches the snapshot for unknown on the dark palette 1`] = `
+exports[`ColorCode > matches the snapshot for unknown on the night palette 1`] = `
 <span
   data-state="unknown"
   data-testid="colorcode-unknown"
-  data-variant="inline"
-  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid; border-radius: 4px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(48, 46, 43); color: rgb(176, 169, 154); border-color: rgb(176, 169, 154);"
+  data-variant="outline"
+  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-width: 1px; border-radius: 3px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: transparent; color: rgb(170, 164, 153); border-color: rgb(138, 138, 138); border-style: dashed;"
 >
   <span
     aria-hidden="true"
@@ -194,8 +194,8 @@ exports[`ColorCode > matches the snapshot for unknown, inline 1`] = `
 <span
   data-state="unknown"
   data-testid="colorcode-unknown"
-  data-variant="inline"
-  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid; border-radius: 4px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(238, 237, 234); color: rgb(92, 86, 71); border-color: rgb(92, 86, 71);"
+  data-variant="outline"
+  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-width: 1px; border-radius: 3px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: transparent; color: rgb(66, 61, 55); border-color: rgb(87, 87, 87); border-style: dashed;"
 >
   <span
     aria-hidden="true"
@@ -214,7 +214,7 @@ exports[`ColorCode > matches the snapshot for unknown, solid 1`] = `
   data-state="unknown"
   data-testid="colorcode-unknown"
   data-variant="solid"
-  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid; border-radius: 4px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(92, 86, 71); color: rgb(255, 255, 255); border-color: rgb(92, 86, 71);"
+  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-width: 1px; border-radius: 3px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(93, 86, 77); color: rgb(255, 255, 255); border-color: rgb(93, 86, 77); border-style: dashed;"
 >
   <span
     aria-hidden="true"
@@ -228,12 +228,12 @@ exports[`ColorCode > matches the snapshot for unknown, solid 1`] = `
 </span>
 `;
 
-exports[`ColorCode > matches the snapshot for warning on the dark palette 1`] = `
+exports[`ColorCode > matches the snapshot for warning on the night palette 1`] = `
 <span
   data-state="warning"
   data-testid="colorcode-warning"
-  data-variant="inline"
-  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid; border-radius: 4px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(67, 53, 38); color: rgb(221, 142, 53); border-color: rgb(221, 142, 53);"
+  data-variant="solid"
+  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-width: 1px; border-radius: 3px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(232, 162, 31); color: rgb(27, 25, 22); border-color: rgb(232, 162, 31); border-style: solid;"
 >
   <span
     aria-hidden="true"
@@ -251,8 +251,8 @@ exports[`ColorCode > matches the snapshot for warning, inline 1`] = `
 <span
   data-state="warning"
   data-testid="colorcode-warning"
-  data-variant="inline"
-  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid; border-radius: 4px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(250, 240, 229); color: rgb(150, 92, 26); border-color: rgb(150, 92, 26);"
+  data-variant="solid"
+  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-width: 1px; border-radius: 3px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(232, 162, 31); color: rgb(27, 25, 22); border-color: rgb(232, 162, 31); border-style: solid;"
 >
   <span
     aria-hidden="true"
@@ -271,7 +271,7 @@ exports[`ColorCode > matches the snapshot for warning, solid 1`] = `
   data-state="warning"
   data-testid="colorcode-warning"
   data-variant="solid"
-  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid; border-radius: 4px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(150, 92, 26); color: rgb(255, 255, 255); border-color: rgb(150, 92, 26);"
+  style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-width: 1px; border-radius: 3px; font-size: 14px; line-height: 1.4; font-weight: 600; white-space: nowrap; background: rgb(232, 162, 31); color: rgb(27, 25, 22); border-color: rgb(232, 162, 31); border-style: solid;"
 >
   <span
     aria-hidden="true"

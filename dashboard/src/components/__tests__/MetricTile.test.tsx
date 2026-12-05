@@ -104,9 +104,12 @@ describe('MetricTile', () => {
       expect(figureOf('temp_product_upper_a')).not.toHaveStyle({ color: colors.good });
     });
 
-    it('keeps the good green on a figure that is current', () => {
+    it('leaves a current good figure in plain text, not in the stale grey', () => {
+      // S-126: a normal reading is not coloured at all — ISA-101 keeps colour
+      // for what is wrong. What matters here is that it is not greyed out.
       renderTile('good', 'live');
-      expect(figureOf('temp_product_upper_a')).toHaveStyle({ color: colors.good });
+      expect(figureOf('temp_product_upper_a')).toHaveStyle({ color: colors.text });
+      expect(figureOf('temp_product_upper_a')).not.toHaveStyle({ color: colors.stale });
     });
 
     it('says it in the accessible name too, so a screen reader cannot be misled', () => {
@@ -170,10 +173,12 @@ describe('MetricTile', () => {
       expect(figureOf('alarm_dry_run')).not.toHaveStyle({ color: colors.good });
     });
 
-    it('leaves an untripped contact green', () => {
+    it('leaves an untripped contact alone, with no alarm colour on it', () => {
       renderTile('good', 'live', false, CONTACT);
-      expect(screen.getByTestId('tile-alarm_dry_run').dataset.raised).toBe('false');
-      expect(figureOf('alarm_dry_run')).toHaveStyle({ color: colors.good });
+      const tile = screen.getByTestId('tile-alarm_dry_run');
+      expect(tile.dataset.raised).toBe('false');
+      expect(tile).toHaveStyle({ background: colors.surface });
+      expect(figureOf('alarm_dry_run')).toHaveStyle({ color: colors.text });
     });
 
     it('greys a raised alarm that is no longer current', () => {
@@ -184,8 +189,10 @@ describe('MetricTile', () => {
     it('does not redden a running pump, whose true means running', () => {
       const pump = signalById(3022)!;
       renderTile('good', 'live', true, pump);
-      expect(screen.getByTestId('tile-status_inlet_pump').dataset.raised).toBe('false');
-      expect(figureOf('status_inlet_pump')).toHaveStyle({ color: colors.good });
+      const tile = screen.getByTestId('tile-status_inlet_pump');
+      expect(tile.dataset.raised).toBe('false');
+      expect(tile).toHaveStyle({ background: colors.surface });
+      expect(figureOf('status_inlet_pump')).not.toHaveStyle({ color: colors.fault });
     });
   });
 

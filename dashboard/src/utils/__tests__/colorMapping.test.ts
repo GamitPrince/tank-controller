@@ -98,7 +98,13 @@ describe('quality against liveness', () => {
 describe('a raised alarm', () => {
   it('turns a good live reading red, because the contact is the alarm', () => {
     expect(codeFor('good', 'live', true).state).toBe('fault');
-    expect(codeFor('good', 'live', true).label).toBe('Good');
+  });
+
+  it('says "Alarm", never "Good", once it has gone red', () => {
+    // A red badge reading "Good" is a contradiction on a plant floor.
+    const code = codeFor('good', 'live', true);
+    expect(code.label).toBe('Alarm');
+    expect(code.icon).toBe('✕');
   });
 
   it('is outranked by liveness', () => {

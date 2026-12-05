@@ -135,64 +135,69 @@ liveness: "time-unknown" → grey (override quality colour)
 
 ## Open questions
 
-**Decided 5 Dec 2026 (tech lead): the palette is ratified as built — question 1 below is
-settled.** P1-26's hues are kept and their lightness is shifted to meet WCAG AA, so the
-shipped colours are deliberately not pixel-identical to the Figma frames. Questions 4, 5 and
-6 are still open.
+**Decided 5 Dec 2026 (tech lead): ignore the P1-26 designs and build this as an industrial
+application.** The palette now follows the ISA-101 / High Performance HMI convention instead of
+the Figma frames. Questions 1 and 2 below are settled by that; 3 and 4 stand as built; 5 and 6
+remain open.
 
-`[Confirm]` ~~**1**~~ **— Settled 5 Dec 2026, ratified as built. Where the hex values came
-from.** The P1-26
-folders hold eight PNG screenshots per theme and no token sheet, so the values were measured
-from the pixels: green `#4ecf27` (the "Online" mark), amber `#d98425` and brand orange
-`#f37121` (headings, the lit burner), red `#d54243` and `#ae1b1b` (the "Offline" mark and the
-alarm triangle), grounds `#202020` dark and `#f2f3f7` light, muted text `#716666`. Measured
-straight, most fail AA as text — `#4ecf27` is 2.04:1 on white, `#d54243` is 3.64:1 on
-`#202020` — so each hue is kept and only its lightness is walked until it clears 4.5:1 against
-every surface it sits on in that theme. This keeps the designs' identity and makes the
-palette readable, at the cost of the shipped greens, ambers and reds not being
-pixel-identical to the Figma frames. The tech lead ratified that trade on 5 Dec 2026. If
-P1-26 later produces a real token sheet, it supersedes the measured values — but the AA
-floor stands, so any sheet colour that fails 4.5:1 gets the same lightness treatment.
+`[Confirm]` ~~**1**~~ **— Settled. Where the colours come from: the convention, not the mockups.**
+The P1-26 folders hold eight PNG screenshots per theme and no token sheet, and measured straight
+most of their colours fail AA as text (`#4ecf27` is 2.04:1 on white, `#d54243` is 3.64:1 on
+`#202020`). The first cut kept their hues and shifted lightness to clear AA. The tech lead then
+set the designs aside entirely, so the palette is now built from process-industry convention —
+neutral grey grounds, amber for a reading outside its range, red for a fault or a raised alarm,
+grey for a reading that is no longer current — with lightness walked until every role clears AA.
+The mockups are no longer the reference for colour.
 
-`[Confirm]` **2 — How the palette is exported. Answered: a typed module, matching S-125.**
-S-125 styles with inline `CSSProperties` and no Tailwind or CSS-in-JS, so the tokens are a
-typed module (`src/theme/`) re-exported from `src/theme/index.ts`. No Tailwind config and no
-CSS variables were added; introducing either would be a change to S-125's styling approach,
-which this story did not have a mandate for.
+`[Confirm]` ~~**2**~~ **— Settled: a typed module, matching S-125.** S-125 styles with inline
+`CSSProperties` and no Tailwind or CSS-in-JS, so the tokens are a typed module (`src/theme/`)
+re-exported from `src/theme/index.ts`. No Tailwind config, no CSS variables: introducing either
+would change S-125's styling approach, which this story had no mandate for.
 
-`[Confirm]` **3 — Grey for both stale and time-unknown. Answered: yes, and deliberately not
-blue.** Both mean the same thing to an operator — the value is not a reading of now — so they
-share the grey and are told apart by their words ("Not current", "Time not known"). The
+`[Confirm]` **3 — Grey for both stale and time-unknown: yes, and deliberately not blue.** Both
+mean the same thing to an operator — the value is not a reading of now — so they share the grey
+and are told apart by their words ("Not current", "Time not known") and by a dashed edge. The
 suggested light blue or purple is rejected: criterion 1 forbids blue, blue washes out in
 sunlight, and protanopia and deuteranopia both tend to read blue as grey, so it would be a
-distinction that disappears for exactly the readers the text labels are there to serve.
+distinction that disappears for exactly the readers the text labels serve.
 
 `[Confirm]` **4 — Wording kept from S-125, against criterion 4's table.** Criterion 4 reads
 `good` + `stale` as "grey + Stale". The tile instead keeps the quality's own word ("Good") and
-prints the liveness beside it ("Not current"), which is what S-125 shipped and reviewed. The
-colour is the same grey either way; the operator gets both facts rather than one word that
-conflates them. Say so if the table was meant literally.
+prints the liveness beside it ("Not current"). The colour is the same grey either way; the
+operator gets both facts rather than one word that conflates them. Say so if the table was meant
+literally. One exception was added deliberately: a **raised contact now reads "Alarm", not
+"Good"** — a red badge saying "Good" is the sensor's view rather than the plant's, and on a tile
+the two read as a contradiction. The sensor's own health is still in the accessible name.
 
-`[Confirm]` **5 — The cyan level fill is left alone.** P1-26 draws the level gauge in cyan
-`#11e4f3`, which sits against criterion 1's "no blue element". It is not a status colour, so
-it is out of this story's four states and `TankGraphic` was not retinted. Worth a decision
-before the level screen (P1-22) is built.
+`[Confirm]` **5 — The cyan level fill is still unresolved.** P1-26 draws the level gauge in cyan
+`#11e4f3`, against criterion 1's "no blue element". It is not a status colour, so it is outside
+this story's states and `TankGraphic` was not retinted. Now that the designs are set aside this
+is easier to settle, but it still needs a decision before the level screen (P1-22).
 
-`[Confirm]` **6 — Theme switching is not wired.** Both palettes ship and every component takes
-a `palette` prop, but the app always renders light (the pilot site is outdoors in daylight).
-A switch is listed out of scope for Phase 1.
+`[Confirm]` **6 — Theme switching is not wired.** Both palettes ship and every component takes a
+`palette`, but the app always renders `day` (the pilot site is outdoors in daylight). A switch is
+listed out of scope for Phase 1, and is now wiring rather than a redesign.
+
+## Note on the acceptance criteria
+
+Criterion 1 says "four base colours: green (good/live), amber, red, grey". All four exist and are
+tested, but the ISA-101 rule above changes where they are *used*: green is a small outlined mark
+on an otherwise grey tile rather than a tile-filling colour, because painting a healthy plant
+green is what stops an operator noticing the tile that goes red. Criterion 4's twelve
+quality/liveness combinations are actually fifteen — the API has five qualities (`good`, `stale`,
+`out_of_range`, `fault`, `unconfigured`), not four — and all fifteen are tested.
 
 ## PR checklist notes
 
-- [ ] Spec requirements met: four colours extracted, text labels on every tile
-- [ ] Contrast ratios: WCAG AA (4.5:1) verified for all colour + text pairs
-- [ ] Colour + text: not colour-only encoding; text is readable ≥14px
-- [ ] Quality/liveness mapping: 12 cases tested (good/stale/failed/out-of-range × live/stale/unknown)
-- [ ] Dark/Light theme support: colours defined for both; text colour adapts
-- [ ] ColorCode component: reusable, snapshot tests for each state
+- [ ] Spec requirements met: four states, text labels on every tile
+- [ ] Contrast ratios: WCAG AA verified for every role of every state, in both themes
+- [ ] Colour + text: not colour-only encoding; text readable at 14 px and above
+- [ ] Quality/liveness mapping: all 15 cases tested (5 qualities × 3 livenesses)
+- [ ] Day/night palettes defined; every component takes one
+- [ ] ColorCode: reusable, snapshot tests for each state and variant
+- [ ] ISA-101: a normal tile stays grey, and only an abnormal state tints or fills
 - [ ] Unit tests pass at ≥80% coverage (Vitest + RTL)
-- [ ] Axe-core audit: all colours pass WCAG AA
-- [ ] No blue element
+- [ ] No blue element (asserted by test over every token)
 - [ ] No hardcoded colours in components (all from theme tokens)
 - [ ] CHANGELOG.md updated
 - [ ] AI-written code is readable and reviewed by a human (prinz-assists)

@@ -12,8 +12,8 @@ import {
   COLOR_STATES,
   type ColorState,
   type Palette,
-  darkPalette,
-  lightPalette,
+  nightPalette,
+  dayPalette,
   palettes,
   statePalette,
 } from '../colors';
@@ -31,15 +31,26 @@ import {
   relativeLuminance,
   rgbString,
 } from '../colorTokens';
+import { defaultVariant } from '../../components/ColorCode';
+import { isAbnormal } from '../../utils/colorMapping';
 
 const THEMES: [string, Palette][] = [
-  ['light', lightPalette],
-  ['dark', darkPalette],
+  ['day', dayPalette],
+  ['night', nightPalette],
 ];
 
 /** The grounds any foreground may find itself on in a given theme. */
 function grounds(palette: Palette): string[] {
   return [palette.background, palette.surface, palette.surfaceSunken];
+}
+
+/** Every colour in a palette, the per-state roles included. */
+function everyHex(palette: Palette): string[] {
+  const isHex = (v: unknown): v is string => typeof v === 'string' && v.startsWith('#');
+  return [
+    ...Object.values(palette).filter(isHex),
+    ...COLOR_STATES.flatMap((state) => Object.values(palette.states[state]).filter(isHex)),
+  ];
 }
 
 describe('contrast arithmetic', () => {
@@ -92,11 +103,11 @@ describe('contrast arithmetic', () => {
   });
 
   it('describes a token with its reading attached', () => {
-    const token = describeToken('good-light', lightPalette.good);
+    const token = describeToken('good-day', dayPalette.good);
     expect(token).toEqual({
-      name: 'good-light',
-      hex: '#2d7817',
-      rgb: 'rgb(45, 120, 23)',
+      name: 'good-day',
+      hex: '#184718',
+      rgb: 'rgb(24, 71, 24)',
       textColor: INK_LIGHT,
       wcagAA: true,
     });
@@ -105,16 +116,31 @@ describe('contrast arithmetic', () => {
 
 describe.each(THEMES)('%s palette', (_name, palette) => {
   it.each(COLOR_STATES)('state %s reads on every ground it sits on', (state: ColorState) => {
-    const { foreground, surface } = statePalette(state, palette);
+    const { ink, surface } = statePalette(state, palette);
     for (const ground of [...grounds(palette), surface]) {
-      expect(contrastRatio(foreground, ground)).toBeGreaterThanOrEqual(WCAG_AA_NORMAL);
+      expect(contrastRatio(ink, ground)).toBeGreaterThanOrEqual(WCAG_AA_NORMAL);
     }
   });
 
-  it.each(COLOR_STATES)('state %s reads as a solid swatch', (state: ColorState) => {
-    const { foreground } = statePalette(state, palette);
-    expect(meetsAA(inkOn(foreground), foreground)).toBe(true);
+  it.each(COLOR_STATES)('state %s prints its figure at AA on its tile', (state: ColorState) => {
+    const { value, surface } = statePalette(state, palette);
+    expect(contrastRatio(value, surface)).toBeGreaterThanOrEqual(WCAG_AA_NORMAL);
   });
+
+  it.each(COLOR_STATES)('state %s reads as a filled badge', (state: ColorState) => {
+    const { fill } = statePalette(state, palette);
+    expect(meetsAA(inkOn(fill), fill)).toBe(true);
+  });
+
+  it.each(COLOR_STATES)(
+    'state %s draws its edge at 3:1 on every ground',
+    (state: ColorState) => {
+      const { edge } = statePalette(state, palette);
+      for (const ground of grounds(palette)) {
+        expect(contrastRatio(edge, ground)).toBeGreaterThanOrEqual(WCAG_AA_LARGE);
+      }
+    },
+  );
 
   it('prints body and muted text at AA on every ground', () => {
     for (const ground of grounds(palette)) {
@@ -123,7 +149,7 @@ describe.each(THEMES)('%s palette', (_name, palette) => {
     }
   });
 
-  it('prints the P1-26 accent at AA on every ground', () => {
+  it('prints the accent at AA on every ground', () => {
     for (const ground of grounds(palette)) {
       expect(contrastRatio(palette.brand, ground)).toBeGreaterThanOrEqual(WCAG_AA_NORMAL);
     }
@@ -144,8 +170,7 @@ describe.each(THEMES)('%s palette', (_name, palette) => {
     // S-126 criterion 1. Blue washes out in sunlight and is the hue that
     // protanopia and deuteranopia most often read as grey. Greys are exempt:
     // their channels are near enough equal that none dominates.
-    const every = Object.values(palette).filter((v): v is string => typeof v === 'string');
-    for (const hex of every) {
+    for (const hex of everyHex(palette)) {
       const { r, g, b } = hexToRgb(hex);
       const spread = Math.max(r, g, b) - Math.min(r, g, b);
       const blueDominates = b > r && b > g;
@@ -153,35 +178,59 @@ describe.each(THEMES)('%s palette', (_name, palette) => {
     }
   });
 
-  it('separates the four states from one another by hue, not lightness alone', () => {
-    const states: ColorState[] = ['good', 'warning', 'fault'];
-    const hexes = states.map((s) => statePalette(s, palette).foreground);
-    const unique = new Set(hexes);
-    expect(unique.size).toBe(states.length);
-    // Each pair differs somewhere other than overall lightness, so a
-    // monochrome printout still separates them by the mark and the word.
-    for (const hex of hexes) {
-      expect(hexToRgb(hex)).toBeDefined();
+  it('gives the three live states colours a reader can tell apart', () => {
+    const hexes = (['good', 'warning', 'fault'] as ColorState[]).map(
+      (s) => statePalette(s, palette).ink,
+    );
+    expect(new Set(hexes).size).toBe(3);
+  });
+
+  // The ISA-101 rule this palette exists to keep: a plant running normally is
+  // drawn in greys, so the one tile that goes wrong is the only colour on the
+  // screen. These three tests are what stop that eroding one commit at a time.
+
+  it('leaves a tile with nothing wrong in the panel’s own grey', () => {
+    expect(statePalette('good', palette).surface).toBe(palette.surface);
+  });
+
+  it('prints a normal reading in plain text, never in green', () => {
+    const good = statePalette('good', palette);
+    expect(good.value).toBe(palette.text);
+    expect(good.value).not.toBe(good.ink);
+  });
+
+  it.each(COLOR_STATES)('tints %s’s tile only if something is wrong', (state: ColorState) => {
+    const { surface } = statePalette(state, palette);
+    const { r, g, b } = hexToRgb(surface);
+    const saturation = Math.max(r, g, b) - Math.min(r, g, b);
+    if (isAbnormal(state)) {
+      expect(saturation, `${state} should carry colour`).toBeGreaterThan(24);
+    } else {
+      expect(saturation, `${state} should stay neutral`).toBeLessThanOrEqual(8);
     }
+  });
+
+  it.each(COLOR_STATES)('fills %s’s badge only if something is wrong', (state: ColorState) => {
+    expect(defaultVariant(state)).toBe(isAbnormal(state) ? 'solid' : 'outline');
   });
 });
 
 describe('palette registry', () => {
   it('offers both themes under their names', () => {
-    expect(palettes.light).toBe(lightPalette);
-    expect(palettes.dark).toBe(darkPalette);
+    expect(palettes.day).toBe(dayPalette);
+    expect(palettes.night).toBe(nightPalette);
   });
 
   it('gives the two themes different values for every state', () => {
     for (const state of COLOR_STATES) {
-      expect(statePalette(state, lightPalette).foreground).not.toBe(
-        statePalette(state, darkPalette).foreground,
+      expect(statePalette(state, dayPalette).ink).not.toBe(
+        statePalette(state, nightPalette).ink,
       );
     }
   });
 
   it('defaults to the light palette when none is passed', () => {
-    expect(statePalette('good')).toEqual(statePalette('good', lightPalette));
+    expect(statePalette('good')).toEqual(statePalette('good', dayPalette));
   });
 
   it('keeps the readable text floor at 14 px', () => {
@@ -192,10 +241,12 @@ describe('palette registry', () => {
 describe('the theme barrel', () => {
   it('re-exports the palettes and the contrast helpers it promises', async () => {
     const theme = await import('../index');
-    expect(theme.lightPalette).toBe(lightPalette);
-    expect(theme.darkPalette).toBe(darkPalette);
-    expect(theme.colors).toBe(lightPalette);
-    expect(theme.statePalette('good', darkPalette)).toEqual(statePalette('good', darkPalette));
+    expect(theme.dayPalette).toBe(dayPalette);
+    expect(theme.nightPalette).toBe(nightPalette);
+    expect(theme.colors).toBe(dayPalette);
+    expect(theme.statePalette('good', nightPalette)).toEqual(
+      statePalette('good', nightPalette),
+    );
     expect(theme.contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 5);
     expect(theme.COLOR_STATES).toEqual(COLOR_STATES);
     expect(theme.WCAG_AA_NORMAL).toBe(WCAG_AA_NORMAL);

@@ -74,9 +74,39 @@ export function codeFor(quality: Quality, liveness: Liveness, raised = false): S
     return { ...QUALITY_CODE[quality], state: 'stale' };
   }
   if (raised) {
-    return { ...QUALITY_CODE[quality], state: 'fault' };
+    // The word changes with the colour. A red badge reading "Good" is the
+    // sensor's view, not the plant's, and on a tile the two read as a
+    // contradiction: the contact is in alarm and that is what it must say.
+    // The sensor's own health is still in the tile's accessible name.
+    return { state: 'fault', icon: '✕', label: 'Alarm' };
   }
   return QUALITY_CODE[quality];
+}
+
+/**
+ * The states that mean something is wrong, and so may paint a tile.
+ *
+ * ISA-101: colour is reserved for the abnormal. Everything else stays in the
+ * greys, which is what makes these two visible from across a plant floor.
+ */
+const ABNORMAL_STATES: readonly ColorState[] = ['warning', 'fault'];
+
+/** The states that mean the reading cannot be trusted as a reading of now. */
+const DEGRADED_STATES: readonly ColorState[] = ['stale', 'unknown'];
+
+export function isAbnormal(state: ColorState): boolean {
+  return ABNORMAL_STATES.includes(state);
+}
+
+/**
+ * Whether to draw this state's edge dashed.
+ *
+ * A broken line says "do not trust this" without colour, so it survives both a
+ * monochrome printout and a colour deficiency — the two readers the words are
+ * there for in the first place.
+ */
+export function isDegraded(state: ColorState): boolean {
+  return DEGRADED_STATES.includes(state);
 }
 
 /** Every quality and liveness, so a test or a legend need not repeat the lists. */
