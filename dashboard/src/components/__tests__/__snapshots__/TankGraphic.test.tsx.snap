@@ -12,10 +12,10 @@ exports[`TankGraphic > matches its snapshot 1`] = `
     viewBox="0 0 310 320"
   >
     <rect
-      fill="#ebe7e0"
+      fill="#e8e9ee"
       height="250"
       rx="10"
-      stroke="#4a453c"
+      stroke="#3e3737"
       stroke-width="3"
       width="120"
       x="58"
@@ -24,7 +24,7 @@ exports[`TankGraphic > matches its snapshot 1`] = `
     <rect
       data-percent="68.0"
       data-testid="level-fill"
-      fill="#1d6b36"
+      fill="#2d7817"
       height="170"
       opacity="0.85"
       style="transition: y 600ms linear, height 600ms linear;"
@@ -36,7 +36,7 @@ exports[`TankGraphic > matches its snapshot 1`] = `
       data-testid="zone-upper"
     >
       <line
-        stroke="#4a453c"
+        stroke="#3e3737"
         stroke-dasharray="4 3"
         stroke-width="1"
         x1="58"
@@ -45,7 +45,7 @@ exports[`TankGraphic > matches its snapshot 1`] = `
         y2="75"
       />
       <text
-        style="font-size: 11px; fill: #4a453c;"
+        style="font-size: 11px; fill: #4a4342;"
         text-anchor="end"
         x="52"
         y="79"
@@ -64,7 +64,7 @@ exports[`TankGraphic > matches its snapshot 1`] = `
       data-testid="zone-middle"
     >
       <line
-        stroke="#4a453c"
+        stroke="#3e3737"
         stroke-dasharray="4 3"
         stroke-width="1"
         x1="58"
@@ -73,7 +73,7 @@ exports[`TankGraphic > matches its snapshot 1`] = `
         y2="155"
       />
       <text
-        style="font-size: 11px; fill: #4a453c;"
+        style="font-size: 11px; fill: #4a4342;"
         text-anchor="end"
         x="52"
         y="159"
@@ -92,7 +92,7 @@ exports[`TankGraphic > matches its snapshot 1`] = `
       data-testid="zone-bottom"
     >
       <line
-        stroke="#4a453c"
+        stroke="#3e3737"
         stroke-dasharray="4 3"
         stroke-width="1"
         x1="58"
@@ -101,7 +101,7 @@ exports[`TankGraphic > matches its snapshot 1`] = `
         y2="235"
       />
       <text
-        style="font-size: 11px; fill: #4a453c;"
+        style="font-size: 11px; fill: #4a4342;"
         text-anchor="end"
         x="52"
         y="239"
@@ -126,7 +126,7 @@ exports[`TankGraphic > matches its snapshot 1`] = `
       Level 68.0%
     </span>
     <span
-      style="color: rgb(74, 69, 60);"
+      style="color: rgb(74, 67, 66);"
     >
       27,200 L
     </span>

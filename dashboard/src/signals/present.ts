@@ -13,13 +13,23 @@
  */
 
 import type { Liveness, Quality, TankLevel } from '../api/types';
-import { colors } from '../theme/colors';
+import type { Palette } from '../theme/colors';
+import { colors, statePalette } from '../theme/colors';
+import { codeFor, isCurrent, livenessLabel, qualityCode } from '../utils/colorMapping';
 import type { SignalSpec } from './catalog';
+
+export { isCurrent };
 
 /** The qualities the backend sends no value for (`records.QUALITIES_WITHOUT_VALUE`). */
 const QUALITIES_WITHOUT_VALUE: readonly Quality[] = ['fault', 'unconfigured'];
 
-/** What a value's state is called, for the eye and for a screen reader. */
+/**
+ * What a value's state is called, for the eye and for a screen reader.
+ *
+ * The mark, the word and the colour all come from `utils/colorMapping.ts` and
+ * `theme/colors.ts` (S-126), so the screens and this module cannot drift into
+ * two different answers for the same reading.
+ */
 export interface QualityPresentation {
   /** A mark that does not rely on colour, per ADR-0008. */
   icon: string;
@@ -29,46 +39,17 @@ export interface QualityPresentation {
   surface: string;
 }
 
-const QUALITY_PRESENTATION: Record<Quality, QualityPresentation> = {
-  good: { icon: '✓', text: 'Good', foreground: colors.good, surface: colors.goodSurface },
-  stale: { icon: '—', text: 'Stale', foreground: colors.stale, surface: colors.staleSurface },
-  out_of_range: {
-    icon: '⚠',
-    text: 'Out of range',
-    foreground: colors.warning,
-    surface: colors.warningSurface,
-  },
-  fault: { icon: '✕', text: 'Fault', foreground: colors.fault, surface: colors.faultSurface },
-  unconfigured: {
-    icon: '?',
-    text: 'Not configured',
-    foreground: colors.unknown,
-    surface: colors.staleSurface,
-  },
-};
-
-const LIVENESS_TEXT: Record<Liveness, string> = {
-  live: 'Live',
-  stale: 'Not current',
-  'time-unknown': 'Time not known',
-};
-
-export function qualityPresentation(quality: Quality): QualityPresentation {
-  return QUALITY_PRESENTATION[quality];
+export function qualityPresentation(
+  quality: Quality,
+  palette: Palette = colors,
+): QualityPresentation {
+  const code = qualityCode(quality);
+  const { foreground, surface } = statePalette(code.state, palette);
+  return { icon: code.icon, text: code.label, foreground, surface };
 }
 
 export function livenessText(liveness: Liveness): string {
-  return LIVENESS_TEXT[liveness];
-}
-
-/**
- * Whether the value may be shown as a reading of now.
- *
- * Only `live` qualifies. Anything else is shown with its figure dimmed and
- * labelled, which is what "never show stale data as live" means in practice.
- */
-export function isCurrent(liveness: Liveness): boolean {
-  return liveness === 'live';
+  return livenessLabel(liveness);
 }
 
 /**
@@ -105,22 +86,11 @@ export function tilePalette(
   quality: Quality,
   liveness: Liveness,
   raised = false,
+  palette: Palette = colors,
 ): QualityPresentation {
-  if (!isCurrent(liveness)) {
-    return {
-      ...QUALITY_PRESENTATION[quality],
-      foreground: colors.stale,
-      surface: colors.staleSurface,
-    };
-  }
-  if (raised) {
-    return {
-      ...QUALITY_PRESENTATION[quality],
-      foreground: colors.fault,
-      surface: colors.faultSurface,
-    };
-  }
-  return QUALITY_PRESENTATION[quality];
+  const code = codeFor(quality, liveness, raised);
+  const { foreground, surface } = statePalette(code.state, palette);
+  return { icon: code.icon, text: code.label, foreground, surface };
 }
 
 /** Whether this quality carries a value at all. */

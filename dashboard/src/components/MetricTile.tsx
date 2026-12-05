@@ -26,6 +26,9 @@ import {
   tilePalette,
 } from '../signals/present';
 import { TOUCH_TARGET_PX, colors } from '../theme/colors';
+import { MIN_TEXT_PX } from '../theme/colorTokens';
+import { codeFor } from '../utils/colorMapping';
+import { ColorCode } from './ColorCode';
 
 export interface MetricTileProps {
   signal: SignalSpec;
@@ -53,8 +56,8 @@ export function MetricTile({ signal, value, ageMs, liveness }: MetricTileProps) 
         <span style={labelStyle}>{signal.label}</span>
         <span style={{ ...readingStyle, color: colors.textMuted }}>{NO_READING_TEXT}</span>
         <span style={footerStyle}>
-          <span>{'—'} Not sent</span>
-          <span>age unknown</span>
+          <ColorCode state="unknown" icon="—" label="Not sent" />
+          <span style={{ color: colors.textMuted }}>age unknown</span>
         </span>
       </div>
     );
@@ -63,6 +66,9 @@ export function MetricTile({ signal, value, ageMs, liveness }: MetricTileProps) 
   const quality = qualityPresentation(value.quality);
   const raised = isRaised(signal, value.quality, value.value);
   const palette = tilePalette(value.quality, liveness, raised);
+  // The chip wears the resolved state, not the quality's own colour, so a
+  // reading that is no longer current cannot show a live red or a live green.
+  const code = codeFor(value.quality, liveness, raised);
   const figure = formatValue(signal, value.quality, value.value);
   const current = isCurrent(liveness);
 
@@ -99,10 +105,7 @@ export function MetricTile({ signal, value, ageMs, liveness }: MetricTileProps) 
       )}
 
       <span style={footerStyle}>
-        <span style={{ color: quality.foreground }}>
-          <span aria-hidden="true">{quality.icon} </span>
-          {quality.text}
-        </span>
+        <ColorCode state={code.state} icon={code.icon} label={code.label} />
         <span
           style={{
             color: current ? colors.textMuted : colors.stale,
@@ -155,6 +158,9 @@ const unitStyle: CSSProperties = {
 const footerStyle: CSSProperties = {
   display: 'flex',
   flexWrap: 'wrap',
-  gap: '2px 10px',
-  fontSize: 13,
+  alignItems: 'center',
+  gap: '4px 10px',
+  // S-126 criterion 3: nothing on a tile is set below the readable floor.
+  fontSize: MIN_TEXT_PX,
+  lineHeight: 1.4,
 };
