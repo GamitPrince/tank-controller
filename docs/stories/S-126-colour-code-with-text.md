@@ -135,16 +135,24 @@ liveness: "time-unknown" → grey (override quality colour)
 
 ## Open questions
 
-`[Confirm]` **1 — Where the hex values came from. Answered by the deliverable.** The P1-26
+**Decided 5 Dec 2026 (tech lead): the palette is ratified as built — question 1 below is
+settled.** P1-26's hues are kept and their lightness is shifted to meet WCAG AA, so the
+shipped colours are deliberately not pixel-identical to the Figma frames. Questions 4, 5 and
+6 are still open.
+
+`[Confirm]` ~~**1**~~ **— Settled 5 Dec 2026, ratified as built. Where the hex values came
+from.** The P1-26
 folders hold eight PNG screenshots per theme and no token sheet, so the values were measured
 from the pixels: green `#4ecf27` (the "Online" mark), amber `#d98425` and brand orange
 `#f37121` (headings, the lit burner), red `#d54243` and `#ae1b1b` (the "Offline" mark and the
 alarm triangle), grounds `#202020` dark and `#f2f3f7` light, muted text `#716666`. Measured
 straight, most fail AA as text — `#4ecf27` is 2.04:1 on white, `#d54243` is 3.64:1 on
 `#202020` — so each hue is kept and only its lightness is walked until it clears 4.5:1 against
-every surface it sits on in that theme. **For the tech lead:** this keeps the designs'
-identity and makes the palette readable, but the shipped greens, ambers and reds are not
-pixel-identical to the Figma frames. If P1-26 has a real token sheet, it supersedes this.
+every surface it sits on in that theme. This keeps the designs' identity and makes the
+palette readable, at the cost of the shipped greens, ambers and reds not being
+pixel-identical to the Figma frames. The tech lead ratified that trade on 5 Dec 2026. If
+P1-26 later produces a real token sheet, it supersedes the measured values — but the AA
+floor stands, so any sheet colour that fails 4.5:1 gets the same lightness treatment.
 
 `[Confirm]` **2 — How the palette is exported. Answered: a typed module, matching S-125.**
 S-125 styles with inline `CSSProperties` and no Tailwind or CSS-in-JS, so the tokens are a

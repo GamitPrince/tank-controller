@@ -19,6 +19,11 @@
  * 4.5:1 against every surface it sits on in that theme. The designs' identity
  * survives; the reading does not depend on the weather. `colorTokens.ts` holds
  * the arithmetic and the palette tests assert every pair.
+ *
+ * The tech lead ratified that trade on 5 Dec 2026: these colours are correct as
+ * they stand, and are not meant to match the Figma frames pixel for pixel. If a
+ * real P1-26 token sheet ever lands it supersedes the measured hues, but the AA
+ * floor stands and any sheet colour below 4.5:1 gets the same treatment.
  */
 
 import { INK_DARK, INK_LIGHT } from './colorTokens';
