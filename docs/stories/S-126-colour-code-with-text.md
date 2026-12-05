@@ -169,10 +169,14 @@ literally. One exception was added deliberately: a **raised contact now reads "A
 "Good"** — a red badge saying "Good" is the sensor's view rather than the plant's, and on a tile
 the two read as a contradiction. The sensor's own health is still in the accessible name.
 
-`[Confirm]` **5 — The cyan level fill is still unresolved.** P1-26 draws the level gauge in cyan
-`#11e4f3`, against criterion 1's "no blue element". It is not a status colour, so it is outside
-this story's states and `TankGraphic` was not retinted. Now that the designs are set aside this
-is easier to settle, but it still needs a decision before the level screen (P1-22).
+`[Confirm]` ~~**5**~~ **— Settled 5 Dec 2026: the tank mimic is retinted, no cyan.** P1-26 drew
+the level gauge in cyan `#11e4f3`, against criterion 1's "no blue". In fact S-125 never shipped
+that cyan — it drew the fill in `colors.good`, so the product standing in the tank was green,
+which rule 2 forbids just as plainly: product in a vessel is not a status. `TankGraphic` now uses
+three neutral `vessel` tokens — `empty`, `material` and `mark` — the way a P&ID or a mimic panel
+has always drawn material. All three read against one another at 3:1 or better, *including where
+a graduation crosses the fill*, which is the contrast that actually matters: the level line is
+what an operator reads from across the floor. Tested.
 
 `[Confirm]` **6 — Theme switching is not wired.** Both palettes ship and every component takes a
 `palette`, but the app always renders `day` (the pilot site is outdoors in daylight). A switch is

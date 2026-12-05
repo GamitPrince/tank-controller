@@ -12,10 +12,10 @@ exports[`TankGraphic > matches its snapshot 1`] = `
     viewBox="0 0 310 320"
   >
     <rect
-      fill="#a8a8a8"
+      fill="#eeeeee"
       height="250"
       rx="10"
-      stroke="#232323"
+      stroke="#101010"
       stroke-width="3"
       width="120"
       x="58"
@@ -24,9 +24,8 @@ exports[`TankGraphic > matches its snapshot 1`] = `
     <rect
       data-percent="68.0"
       data-testid="level-fill"
-      fill="#184718"
+      fill="#747474"
       height="170"
-      opacity="0.85"
       style="transition: y 600ms linear, height 600ms linear;"
       width="114"
       x="61"
@@ -36,7 +35,7 @@ exports[`TankGraphic > matches its snapshot 1`] = `
       data-testid="zone-upper"
     >
       <line
-        stroke="#232323"
+        stroke="#101010"
         stroke-dasharray="4 3"
         stroke-width="1"
         x1="58"
@@ -64,7 +63,7 @@ exports[`TankGraphic > matches its snapshot 1`] = `
       data-testid="zone-middle"
     >
       <line
-        stroke="#232323"
+        stroke="#101010"
         stroke-dasharray="4 3"
         stroke-width="1"
         x1="58"
@@ -92,7 +91,7 @@ exports[`TankGraphic > matches its snapshot 1`] = `
       data-testid="zone-bottom"
     >
       <line
-        stroke="#232323"
+        stroke="#101010"
         stroke-dasharray="4 3"
         stroke-width="1"
         x1="58"

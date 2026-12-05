@@ -81,6 +81,22 @@ export interface Palette {
   /** The one accent, for a heading or a logo. Not a status colour. */
   brand: string;
 
+  /**
+   * The tank mimic. Product in a vessel is not a status, so it is not coloured
+   * (rule 2): it is a neutral solid against a near-empty ground, which is how a
+   * P&ID or a mimic panel has always drawn material. The three read against one
+   * another at 3:1 or better, including where a graduation crosses the fill,
+   * so the level line is findable at a glance and from an angle.
+   */
+  vessel: {
+    /** The unfilled part of the vessel. */
+    empty: string;
+    /** The product standing in it. */
+    material: string;
+    /** The outline and the zone graduations. */
+    mark: string;
+  };
+
   states: Record<ColorState, StateRoles>;
 
   /* The flat names the S-125 screens already read. Derived from `states` just
@@ -142,6 +158,7 @@ export const dayPalette: Palette = makePalette(
     textMuted: '#333333',
     textInverse: '#ffffff',
     brand: '#692b06',
+    vessel: { empty: '#eeeeee', material: '#747474', mark: '#101010' },
   },
   {
     good: {
@@ -195,6 +212,7 @@ export const nightPalette: Palette = makePalette(
     textMuted: '#b4b4b4',
     textInverse: '#111111',
     brand: '#f47d33',
+    vessel: { empty: '#101010', material: '#747474', mark: '#ececec' },
   },
   {
     good: {

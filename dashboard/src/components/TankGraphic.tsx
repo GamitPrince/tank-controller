@@ -104,8 +104,8 @@ export function TankGraphic({
           width={VESSEL_WIDTH}
           height={VESSEL_HEIGHT}
           rx={10}
-          fill={colors.surfaceSunken}
-          stroke={colors.borderStrong}
+          fill={colors.vessel.empty}
+          stroke={colors.vessel.mark}
           strokeWidth={3}
         />
 
@@ -117,8 +117,7 @@ export function TankGraphic({
             y={fillY}
             width={VESSEL_WIDTH - 6}
             height={fillHeight}
-            fill={colors.good}
-            opacity={0.85}
+            fill={colors.vessel.material}
             // The level moves with the reading rather than jumping, which makes
             // a change easy to see from across a plant floor.
             style={{ transition: 'y 600ms linear, height 600ms linear' }}
@@ -134,7 +133,7 @@ export function TankGraphic({
                 y1={y}
                 x2={VESSEL_X + VESSEL_WIDTH}
                 y2={y}
-                stroke={colors.borderStrong}
+                stroke={colors.vessel.mark}
                 strokeWidth={1}
                 strokeDasharray="4 3"
               />

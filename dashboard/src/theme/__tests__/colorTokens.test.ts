@@ -49,6 +49,7 @@ function everyHex(palette: Palette): string[] {
   const isHex = (v: unknown): v is string => typeof v === 'string' && v.startsWith('#');
   return [
     ...Object.values(palette).filter(isHex),
+    ...Object.values(palette.vessel).filter(isHex),
     ...COLOR_STATES.flatMap((state) => Object.values(palette.states[state]).filter(isHex)),
   ];
 }
@@ -212,6 +213,29 @@ describe.each(THEMES)('%s palette', (_name, palette) => {
 
   it.each(COLOR_STATES)('fills %s’s badge only if something is wrong', (state: ColorState) => {
     expect(defaultVariant(state)).toBe(isAbnormal(state) ? 'solid' : 'outline');
+  });
+
+  describe('the tank mimic', () => {
+    const { empty, material, mark } = palette.vessel;
+
+    it('separates the product from the empty vessel at 3:1', () => {
+      expect(contrastRatio(material, empty)).toBeGreaterThanOrEqual(WCAG_AA_LARGE);
+    });
+
+    it('keeps a graduation visible where it crosses the product', () => {
+      // The level line is the thing an operator reads from across the floor,
+      // so it has to hold up over the fill as well as over the empty vessel.
+      expect(contrastRatio(mark, material)).toBeGreaterThanOrEqual(WCAG_AA_LARGE);
+      expect(contrastRatio(mark, empty)).toBeGreaterThanOrEqual(WCAG_AA_LARGE);
+    });
+
+    it('draws the product as a neutral, not as a status colour', () => {
+      const { r, g, b } = hexToRgb(material);
+      expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThanOrEqual(8);
+      for (const state of COLOR_STATES) {
+        expect(material).not.toBe(statePalette(state, palette).ink);
+      }
+    });
   });
 });
 
