@@ -30,7 +30,7 @@ testpaths = ["tests"]
 addopts = "-q"
 filterwarnings = [
   "error",
-  "ignore::DeprecationWarning:opentelemetry._logs",  # dependency warning, not our code
+  "ignore:.*opentelemetry._logs.*:DeprecationWarning",  # dependency warning, not our code
 ]
 
 [tool.coverage.run]
