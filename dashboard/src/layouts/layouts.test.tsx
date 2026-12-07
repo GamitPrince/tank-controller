@@ -145,7 +145,9 @@ describe('DashboardLayout', () => {
         </Route>
       </Routes>,
     );
-    await screen.findByText(/Last updated: \d/);
+    // Waiting on the badge, not on the clock: the clock is formatted for the
+    // runner's locale, so its first character differs between machines.
+    await screen.findByText('Live (Connected)');
     return result;
   }
 
