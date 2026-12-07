@@ -80,7 +80,9 @@ export default function OverviewPage(): JSX.Element {
         </p>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Four across only once there is room for four: below that the label,
+          the figure and the trend mark start fighting for the same width. */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
         <KPICard
           icon={Waves}
           label="Tank Level"
@@ -116,14 +118,20 @@ export default function OverviewPage(): JSX.Element {
         />
       </div>
 
+      {/* The mimic runs the full height of the row, with the trend and the
+          two status panels stacked beside it. */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[55fr_45fr]">
         <TankSchematic latest={latest} tankName={tank.name} />
-        <TrendChart points={trend} range={range} onRangeChange={setRange} />
-      </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <SensorHealthPanel health={health} />
-        <DigitalInputsGrid latest={latest} />
+        <div className="flex flex-col gap-4">
+          <TrendChart points={trend} range={range} onRangeChange={setRange} />
+          {/* Side by side only on a wide screen. In half of the right-hand
+              column these two are too narrow to print a row whole. */}
+          <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
+            <SensorHealthPanel health={health} />
+            <DigitalInputsGrid latest={latest} />
+          </div>
+        </div>
       </div>
 
       <RecentEventsPanel events={events} />

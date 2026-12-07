@@ -103,8 +103,9 @@ export default function TankSchematic({ latest, tankName }: TankSchematicProps):
     <Card
       title={`${tankName} – Sensor Visualization`}
       action={<Badge state={headerState}>{anyNotGood ? 'Check sensors' : 'Normal'}</Badge>}
+      className="flex flex-col"
     >
-      <div className="relative mx-auto h-[420px] w-full max-w-[760px]">
+      <div className="relative mx-auto h-full min-h-[420px] w-full max-w-[760px] flex-1">
         {/* Connectors sit behind the cards and stretch with the frame. */}
         <svg
           className="absolute inset-0 h-full w-full"

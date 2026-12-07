@@ -59,7 +59,10 @@ export default function DigitalInputsGrid({ latest }: DigitalInputsGridProps): J
 
   return (
     <Card title={`Digital Input Status (${DIGITAL_CHANNEL_COUNT})`}>
-      <ul className="grid grid-cols-4 gap-2 sm:grid-cols-8 lg:grid-cols-4 xl:grid-cols-8">
+      {/* Four columns at every width. The panel sits in a quarter of the
+          page, so a Tailwind breakpoint would widen the grid on a viewport
+          that has not widened this column. */}
+      <ul className="grid grid-cols-4 gap-2">
         {channels.map((entry) => (
           <li
             key={entry.channel}
