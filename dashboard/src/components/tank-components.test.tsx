@@ -65,18 +65,18 @@ describe('TankPanel', () => {
     deviceId: 'device-1',
   };
 
-  const mockLatestData = {
+  const mockLatestData: any = {
     device_id: 'device-1',
     timestamp_unix_ms: Date.now(),
     signals: {
-      1: { value: 50, quality: 'good', age_ms: 100, liveness: 'live', unit: '%' },
-      2: { value: 25, quality: 'good', age_ms: 100, liveness: 'live', unit: '°C' },
-      3: { value: 30, quality: 'good', age_ms: 100, liveness: 'live', unit: '°C' },
-      4: { value: 35, quality: 'good', age_ms: 100, liveness: 'live', unit: '°C' },
-      5: { value: 40, quality: 'good', age_ms: 100, liveness: 'live', unit: '°C' },
-      6: { value: 45, quality: 'good', age_ms: 100, liveness: 'live', unit: '°C' },
-      7: { value: 50, quality: 'good', age_ms: 100, liveness: 'live', unit: '°C' },
-      8: { value: 55, quality: 'good', age_ms: 100, liveness: 'live', unit: '°C' },
+      1: { value: 50, quality: 'good' as const, age_ms: 100, liveness: 'live' as const, unit: '%' },
+      2: { value: 25, quality: 'good' as const, age_ms: 100, liveness: 'live' as const, unit: '°C' },
+      3: { value: 30, quality: 'good' as const, age_ms: 100, liveness: 'live' as const, unit: '°C' },
+      4: { value: 35, quality: 'good' as const, age_ms: 100, liveness: 'live' as const, unit: '°C' },
+      5: { value: 40, quality: 'good' as const, age_ms: 100, liveness: 'live' as const, unit: '°C' },
+      6: { value: 45, quality: 'good' as const, age_ms: 100, liveness: 'live' as const, unit: '°C' },
+      7: { value: 50, quality: 'good' as const, age_ms: 100, liveness: 'live' as const, unit: '°C' },
+      8: { value: 55, quality: 'good' as const, age_ms: 100, liveness: 'live' as const, unit: '°C' },
     },
     level: { level_pct: 50, volume_litres: 5000 },
   };
@@ -212,11 +212,11 @@ describe('TankPanel', () => {
     const { useSensorData } = await import('@/hooks/useSensorData');
     const { useAlarms } = await import('@/hooks/useAlarms');
 
-    const staleData = {
+    const staleData: any = {
       ...mockLatestData,
       signals: {
         ...mockLatestData.signals,
-        1: { ...mockLatestData.signals[1], liveness: 'stale' },
+        1: { ...mockLatestData.signals[1], liveness: 'stale' as const },
       },
     };
 
