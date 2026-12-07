@@ -32,17 +32,21 @@ function Row({ label, icon: Icon, healthy, total, isTotal = false }: HealthRow):
 
   return (
     <li
-      className={`flex items-center gap-3 py-2 ${
-        isTotal ? 'surface-page border-edge mt-1 rounded-lg border px-2.5' : ''
+      className={`flex items-center gap-2 py-1.5 ${
+        isTotal ? 'surface-page border-edge mt-1 rounded-lg border px-2' : ''
       }`}
     >
       <Icon size={15} strokeWidth={1.75} aria-hidden className="text-muted shrink-0" />
+      {/* The label is the only part allowed to give up width: the count and
+          the word both have to stay whole. */}
       <span
-        className={`flex-1 truncate text-sm ${isTotal ? 'text-value font-medium' : 'text-ink'}`}
+        className={`min-w-0 flex-1 truncate text-[13px] ${
+          isTotal ? 'text-value font-medium' : 'text-ink'
+        }`}
       >
         {isTotal ? label : `${label} (${total})`}
       </span>
-      <span className="text-value shrink-0 text-sm font-semibold tabular-nums">
+      <span className="text-value shrink-0 text-[13px] font-semibold tabular-nums">
         {healthy} / {total}
       </span>
       <Badge state={state}>{wordFor(healthy, total)}</Badge>

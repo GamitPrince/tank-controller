@@ -31,7 +31,7 @@ export default function Badge({ state, children }: BadgeProps): JSX.Element {
     <span
       data-state={state}
       data-filled={filled}
-      className="inline-block rounded-full px-3 py-1 text-sm font-medium"
+      className="inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium"
       style={
         filled
           ? { backgroundColor: color, color: onColor }

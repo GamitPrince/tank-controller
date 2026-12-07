@@ -37,7 +37,7 @@ export default function KPICard({
   const tinted = state === 'warning' || state === 'fault';
 
   return (
-    <section className="surface-panel flex items-center gap-3 rounded-xl p-4">
+    <section className="surface-panel flex items-center gap-3 rounded-xl p-3">
       <span
         aria-hidden
         className="grid h-9 w-9 shrink-0 place-items-center rounded-lg"
@@ -50,7 +50,7 @@ export default function KPICard({
         <p className="text-muted truncate text-xs">{label}</p>
         <p
           data-testid="kpi-value"
-          className="mt-0.5 text-2xl font-semibold tabular-nums leading-tight"
+          className="mt-0.5 text-xl font-semibold tabular-nums leading-tight"
           style={{ color: tinted ? color : 'var(--color-value)' }}
         >
           {value}
