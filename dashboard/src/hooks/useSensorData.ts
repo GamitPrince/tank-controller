@@ -30,7 +30,7 @@ export function useSensorData(deviceId: string): SensorDataState {
 
     const fetchData = async () => {
       try {
-        const data = await mockClient.getLatestData(deviceId);
+        const data = await mockClient.getLatest(deviceId);
         setState({
           loading: false,
           error: null,
