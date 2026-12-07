@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   CartesianGrid,
   Legend,
@@ -10,126 +10,149 @@ import {
   YAxis,
 } from 'recharts';
 import Card from './Card';
-import Button from './Button';
-import { SignalId, signalById, temperatureIds } from '@/signals/catalog';
+import Select from './Select';
+import { signalById, temperatureIds } from '@/signals/catalog';
 import type { TimeRange, TrendPoint } from '@/types/index';
 import { formatDay, formatHourAndMinute } from '@/format';
 
 interface TrendChartProps {
-  /** Called when the range changes, so the caller can fetch that range. */
   points: TrendPoint[];
   range: TimeRange;
+  /** Called when the range changes, so the caller can fetch that range. */
   onRangeChange: (range: TimeRange) => void;
 }
 
-const RANGES: readonly TimeRange[] = ['1H', '6H', '24H', '7D'];
+const RANGE_OPTIONS: readonly { value: TimeRange; label: string }[] = [
+  { value: '1H', label: 'Last 1 Hour' },
+  { value: '6H', label: 'Last 8 Hours' },
+  { value: '24H', label: 'Last 24 Hours' },
+  { value: '7D', label: 'Last 7 Days' },
+];
 
 /**
- * Line colours. These are not state colours: a series has to be told apart
- * from the others, which is a different job from saying something is wrong.
- * Each pair shares a hue and differs in lightness, so the two sensors at one
- * level stay readable together without implying a comparison.
+ * Line styles, one per PT100.
+ *
+ * These are not state colours: telling six series apart is a different job
+ * from saying something is wrong. The A sensors are solid green and the B
+ * sensors dashed amber, so a pair is distinguishable in print and with a
+ * colour deficiency, where hue alone would not separate them.
+ *
+ * Side A and side B are drawn as six independent series, never as a
+ * comparison: comparing a pair is a Phase 2 check.
  */
-const SERIES_STROKE: Record<number, string> = {
-  [SignalId.TempUpperA]: '#7fb3d5',
-  [SignalId.TempUpperB]: '#2e6f9e',
-  [SignalId.TempMiddleA]: '#c5a3d0',
-  [SignalId.TempMiddleB]: '#7d4e94',
-  [SignalId.TempBottomA]: '#bdbdbd',
-  [SignalId.TempBottomB]: '#6f6f6f',
+const SERIES_STYLE: Record<string, { color: string; dashed: boolean }> = {
+  'Upper A': { color: '#4e8f6d', dashed: false },
+  'Middle A': { color: '#2f6b4f', dashed: false },
+  'Bottom A': { color: '#1d4a35', dashed: false },
+  'Upper B': { color: '#d3a24a', dashed: true },
+  'Middle B': { color: '#b9802c', dashed: true },
+  'Bottom B': { color: '#8a5a18', dashed: true },
 };
 
-function formatTick(timestampUnixMs: number, range: TimeRange): string {
-  // A week of points cannot be told apart by clock time alone.
-  return range === '7D' ? formatDay(timestampUnixMs) : formatHourAndMinute(timestampUnixMs);
-}
+const AXIS_TICK = { fill: 'var(--color-muted)', fontSize: 11 };
 
-/**
- * Product temperature over time, one line per PT100.
- *
- * The six sensors are plotted independently. Comparing the two sensors of a
- * pair is a Phase 2 check, so this screen does not present them as a pair or
- * draw a difference.
- */
-export default function TrendChart({ points, range, onRangeChange }: TrendChartProps): JSX.Element {
-  const [hiddenSeries, setHiddenSeries] = useState<Set<string>>(new Set());
-
-  const rows = useMemo(
-    () =>
-      points.map((point) => ({
-        tick: formatTick(point.timestampUnixMs, range),
-        ...point.values,
-      })),
-    [points, range],
+export default function TrendChart({
+  points,
+  range,
+  onRangeChange,
+}: TrendChartProps): JSX.Element {
+  const labels = useMemo(
+    () => temperatureIds.map((id) => signalById(id)?.label ?? String(id)),
+    [],
   );
 
-  const series = temperatureIds.map((id) => ({
-    id,
-    label: signalById(id)?.label ?? String(id),
-    stroke: SERIES_STROKE[id],
-  }));
+  const rows = useMemo(
+    () => points.map((point) => ({ t: point.timestampUnixMs, ...point.values })),
+    [points],
+  );
 
-  const toggleSeries = (label: string): void => {
-    setHiddenSeries((current) => {
-      const next = new Set(current);
-      if (next.has(label)) next.delete(label);
-      else next.add(label);
-      return next;
-    });
-  };
+  const formatTick = (value: number): string =>
+    range === '7D' ? formatDay(value) : formatHourAndMinute(value);
 
   return (
     <Card
-      title="Product temperature trend"
+      title="Temperature Trend"
       action={
-        <div role="group" aria-label="Time range" className="flex gap-sm">
-          {RANGES.map((option) => (
-            <Button
-              key={option}
-              variant={option === range ? 'selected' : 'default'}
-              onClick={() => onRangeChange(option)}
-            >
-              {option}
-            </Button>
-          ))}
-        </div>
+        <Select
+          label=""
+          value={range}
+          options={RANGE_OPTIONS}
+          onChange={(next): void => onRangeChange(next as TimeRange)}
+          className="w-40"
+        />
       }
+      className="flex min-h-0 flex-1 flex-col overflow-hidden"
     >
-      <div style={{ width: '100%', height: 300 }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={rows} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
-            <CartesianGrid stroke="var(--color-edge)" strokeDasharray="3 3" />
-            <XAxis dataKey="tick" stroke="var(--color-ink)" tick={{ fontSize: 12 }} minTickGap={24} />
+      {/* The card is a flex column and the plot takes the height the row
+          has left, so the stack it sits in ends level with the mimic
+          beside it instead of running past it. */}
+      <div className="relative min-h-[120px] w-full flex-1">
+        {/* Laid over the box rather than inside it: measuring a flex child
+            that is still being sized gives the plot the wrong height and
+            pushes its legend past the card. */}
+        <ResponsiveContainer width="100%" height="100%" className="!absolute inset-0">
+          <LineChart data={rows} margin={{ top: 4, right: 8, bottom: 4, left: 0 }}>
+            <CartesianGrid stroke="var(--color-edge)" vertical={false} />
+            <XAxis
+              dataKey="t"
+              type="number"
+              domain={['dataMin', 'dataMax']}
+              tickFormatter={formatTick}
+              tick={AXIS_TICK}
+              stroke="var(--color-edge)"
+              tickLine={false}
+            />
             <YAxis
-              stroke="var(--color-ink)"
-              tick={{ fontSize: 12 }}
-              unit=" °C"
-              domain={['auto', 'auto']}
+              tick={AXIS_TICK}
+              stroke="var(--color-edge)"
+              tickLine={false}
+              axisLine={false}
+              width={52}
+              label={{
+                value: 'Temperature (°C)',
+                angle: -90,
+                position: 'insideLeft',
+                style: { fill: 'var(--color-muted)', fontSize: 11 },
+              }}
             />
             <Tooltip
+              labelFormatter={(value): string => formatTick(Number(value))}
+              formatter={(value): string => `${Number(value).toFixed(1)} °C`}
               contentStyle={{
-                backgroundColor: 'var(--color-panel)',
+                background: 'var(--color-panel)',
                 border: '1px solid var(--color-edge)',
-                color: 'var(--color-ink)',
+                borderRadius: 8,
+                fontSize: 12,
               }}
-              formatter={(value: number) => [`${value} °C`]}
             />
-            <Legend onClick={(entry) => toggleSeries(String(entry.value))} />
-            {series.map((item) => (
-              <Line
-                key={item.id}
-                type="monotone"
-                dataKey={item.label}
-                name={item.label}
-                stroke={item.stroke}
-                strokeWidth={2}
-                dot={false}
-                hide={hiddenSeries.has(item.label)}
-                // A gap in the data stays a gap: joining across it would
-                // invent readings the device never sent.
-                connectNulls={false}
-              />
-            ))}
+            {/* Along the bottom, not down the side: six names in a column
+                need more height than the plot has on a one-screen page. */}
+            <Legend
+              layout="horizontal"
+              align="center"
+              verticalAlign="bottom"
+              iconType="plainline"
+              wrapperStyle={{ fontSize: 11, paddingTop: 2 }}
+            />
+            {labels.map((label) => {
+              const style = SERIES_STYLE[label];
+              return (
+                <Line
+                  key={label}
+                  type="monotone"
+                  dataKey={label}
+                  name={label}
+                  stroke={style.color}
+                  strokeWidth={1.75}
+                  strokeDasharray={style.dashed ? '5 4' : undefined}
+                  dot={false}
+                  isAnimationActive={false}
+                  // A gap is a gap: joining across it would draw a reading
+                  // the device never sent.
+                  connectNulls={false}
+                />
+              );
+            })}
           </LineChart>
         </ResponsiveContainer>
       </div>

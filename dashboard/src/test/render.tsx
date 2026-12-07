@@ -14,7 +14,7 @@ interface RenderOptions {
 /** Renders inside the providers every screen needs: a router and a theme. */
 export function renderWithProviders(
   ui: React.ReactNode,
-  { route = '/', theme = 'night' }: RenderOptions = {},
+  { route = '/', theme = 'day' }: RenderOptions = {},
 ): RenderResult {
   return render(
     <ThemeProvider initialTheme={theme}>

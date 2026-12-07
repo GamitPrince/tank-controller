@@ -1,54 +1,86 @@
+import { Link } from 'react-router-dom';
 import Card from './Card';
 import Badge from './Badge';
 import type { RecentEvent, RecentEventKind } from '@/types/index';
 import type { SignalState } from '@/theme/colors';
-import { formatTimeOfDay } from '@/format';
+import { formatDateAndTime } from '@/format';
 
 interface RecentEventsPanelProps {
   events: RecentEvent[];
 }
 
-const KIND_STATE: Record<RecentEventKind, SignalState> = {
-  reading: 'good',
-  alarm_raised: 'fault',
-  alarm_cleared: 'good',
+/** How serious the entry is. A reading is informational, not a condition. */
+const KIND_SEVERITY: Record<RecentEventKind, { state: SignalState; word: string }> = {
+  reading: { state: 'unknown', word: 'Info' },
+  alarm_raised: { state: 'fault', word: 'Alarm' },
+  alarm_cleared: { state: 'good', word: 'Cleared' },
 };
 
-const KIND_WORD: Record<RecentEventKind, string> = {
-  reading: 'Reading',
-  alarm_raised: 'Raised',
-  alarm_cleared: 'Cleared',
+/** Where the entry stands now, which is not the same as how serious it is. */
+const KIND_STATUS: Record<RecentEventKind, { state: SignalState; word: string }> = {
+  reading: { state: 'good', word: 'Resolved' },
+  alarm_raised: { state: 'fault', word: 'Standing' },
+  alarm_cleared: { state: 'good', word: 'Resolved' },
 };
 
-/** What has happened lately, newest first. */
+const COLUMNS = ['Time', 'Severity', 'Source', 'Event', 'Status'] as const;
+
 export default function RecentEventsPanel({ events }: RecentEventsPanelProps): JSX.Element {
-  const newestFirst = [...events].sort((a, b) => b.timestampUnixMs - a.timestampUnixMs);
-
   return (
-    <Card title="Recent events">
-      {newestFirst.length === 0 ? (
-        <p className="text-ink text-sm opacity-70">No events recorded.</p>
+    <Card
+      title="Recent Events"
+      action={
+        <Link to="/alarms" className="text-accent touch-target flex items-center text-sm">
+          View All Events
+        </Link>
+      }
+    >
+      {events.length === 0 ? (
+        <p className="text-muted text-sm">Nothing recorded yet.</p>
       ) : (
-        <ul className="max-h-64 space-y-sm overflow-y-auto">
-          {newestFirst.map((event) => (
-            <li
-              key={event.id}
-              className="border-edge flex items-center gap-md border-b pb-sm last:border-b-0"
-            >
-              <time
-                dateTime={new Date(event.timestampUnixMs).toISOString()}
-                className="text-ink w-20 flex-shrink-0 text-xs tabular-nums opacity-70"
-              >
-                {formatTimeOfDay(event.timestampUnixMs)}
-              </time>
-              <Badge state={KIND_STATE[event.kind]}>{KIND_WORD[event.kind]}</Badge>
-              <span className="text-ink flex-1 text-sm">
-                <span className="font-medium">{event.signalLabel}</span>
-                <span className="opacity-80"> — {event.message}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
+        /* The list scrolls inside its own panel, so a long one does not
+           push the rest of the screen off the window. */
+        <div className="max-h-[112px] overflow-auto">
+          <table className="w-full min-w-[640px] border-collapse text-[13px]">
+            <thead>
+              <tr className="border-edge border-b">
+                {COLUMNS.map((column) => (
+                  <th
+                    key={column}
+                    scope="col"
+                    className="text-muted whitespace-nowrap px-2 py-1.5 text-left text-[11px] font-normal"
+                  >
+                    {column}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {events.map((event) => {
+                const severity = KIND_SEVERITY[event.kind];
+                const status = KIND_STATUS[event.kind];
+
+                return (
+                  <tr key={event.id} className="border-edge border-b last:border-b-0">
+                    <td className="text-ink whitespace-nowrap px-2 py-1.5 tabular-nums">
+                      {formatDateAndTime(event.timestampUnixMs)}
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <Badge state={severity.state}>{severity.word}</Badge>
+                    </td>
+                    <td className="text-value whitespace-nowrap px-2 py-1.5">
+                      {event.signalLabel}
+                    </td>
+                    <td className="text-ink px-2 py-1.5">{event.message}</td>
+                    <td className="px-2 py-1.5">
+                      <Badge state={status.state}>{status.word}</Badge>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </Card>
   );

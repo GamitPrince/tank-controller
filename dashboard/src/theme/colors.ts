@@ -1,17 +1,20 @@
 // Colour tokens for the dashboard.
 //
-// Direction: the tech lead set P1-26's Figma palette aside on 5 Dec 2026 in
-// favour of an industrial high-performance-HMI look (ISA-101). Three rules:
+// Direction: the tech lead replaced the ISA-101 grey scheme on 7 Dec 2026
+// with a light industrial-SaaS look, supplied as a reference screenshot.
+// Day is now the theme the app opens in. Two rules survive the change:
 //
-//   1. Neutral grey grounds, never white or black.
-//   2. Colour is reserved for what is wrong. A normal reading keeps the
-//      panel's grey; only warning and fault carry a tint.
-//   3. Colour is never the only carrier: every state also has a word, so a
+//   1. Colour is never the only carrier: every state also has a word, so a
 //      screen still reads in monochrome or with a colour deficiency.
+//   2. Every pair is measured, not eyeballed. tokens.test.ts fails the build
+//      on a retint that drops below the WCAG AA thresholds.
 //
-// tailwind.config.js repeats these values because a Tailwind config cannot
-// import TypeScript. colors.test.ts asserts the two agree, so they cannot
-// drift apart silently.
+// The ISA-101 rules this replaces were "neutral grey grounds, never white"
+// and "colour reserved for what is wrong". The new direction grounds the
+// page in near-white and marks a healthy reading in green.
+//
+// tailwind.config.js repeats the spacing and type scales because a Tailwind
+// config cannot import TypeScript. tokens.test.ts asserts the two agree.
 
 export type ThemeName = 'day' | 'night';
 
@@ -29,6 +32,14 @@ export interface Palette {
   value: string;
   /** Panel and control borders. */
   edge: string;
+  /** Sidebar ground, a shade off the page so the two separate. */
+  rail: string;
+  /** Secondary label text: units, ids, column headings. */
+  muted: string;
+  /** The brand green, for the active nav item and healthy marks. */
+  accent: string;
+  /** A wash of the accent, behind the active nav item. */
+  accentWash: string;
 }
 
 export interface StateColors {
@@ -43,11 +54,15 @@ export interface StateColors {
 }
 
 export const dayPalette: Palette = {
-  page: '#bcbcbc',
-  panel: '#cdcdcd',
-  ink: '#1a1a1a',
-  value: '#101010',
-  edge: '#9a9a9a',
+  page: '#f4f6f5',
+  panel: '#ffffff',
+  ink: '#5b665f',
+  value: '#1c2621',
+  edge: '#e3e7e4',
+  rail: '#f8faf9',
+  muted: '#6b766f',
+  accent: '#2f6b4f',
+  accentWash: '#e8f0ea',
 };
 
 export const nightPalette: Palette = {
@@ -56,6 +71,10 @@ export const nightPalette: Palette = {
   ink: '#e8e8e8',
   value: '#ececec',
   edge: '#4a4a4a',
+  rail: '#303030',
+  muted: '#a8a8a8',
+  accent: '#6fd94f',
+  accentWash: '#2f4328',
 };
 
 export const palettes: Record<ThemeName, Palette> = {
@@ -64,13 +83,15 @@ export const palettes: Record<ThemeName, Palette> = {
 };
 
 /**
- * Vessel fill tokens for the tank mimic. `mark` must stay legible over both
- * `material` and `empty`, and those two must stay distinguishable from each
- * other, so all three are neutral rather than a product colour.
+ * Vessel fill tokens for the tank mimic. `mark` carries the graduations and
+ * has to stay legible over both `material` and `empty`, and those two have to
+ * stay apart from each other. The 7 Dec 2026 direction fills the product in
+ * the brand green rather than a neutral; tokens.test.ts holds the three
+ * contrast pairs so the retint cannot cost legibility.
  */
 export const vessel: Record<ThemeName, { empty: string; material: string; mark: string }> = {
-  day: { empty: '#eeeeee', material: '#747474', mark: '#101010' },
-  night: { empty: '#101010', material: '#747474', mark: '#ececec' },
+  day: { empty: '#eef1ef', material: '#4e8f6d', mark: '#1c2621' },
+  night: { empty: '#1e241f', material: '#4e8f6d', mark: '#eef1ef' },
 };
 
 // A state's colour is printed on that theme's panel, so it is dark on the day
@@ -83,11 +104,11 @@ export const vessel: Record<ThemeName, { empty: string; material: string; mark: 
 // against the colour. A retint that drops below those fails the build.
 const stateColors: Record<ThemeName, Record<SignalState, StateColors>> = {
   day: {
-    good: { color: '#245f0d', onColor: '#ffffff' },
-    warning: { color: '#7d4b12', onColor: '#ffffff' },
+    good: { color: '#2f6b4f', onColor: '#ffffff' },
+    warning: { color: '#9a5b1c', onColor: '#ffffff' },
     fault: { color: '#9c2526', onColor: '#ffffff' },
-    stale: { color: '#4f4f4f', onColor: '#ffffff' },
-    unknown: { color: '#4f4f4f', onColor: '#ffffff' },
+    stale: { color: '#5a635e', onColor: '#ffffff' },
+    unknown: { color: '#5a635e', onColor: '#ffffff' },
   },
   night: {
     good: { color: '#6fd94f', onColor: '#101010' },
@@ -107,7 +128,7 @@ const stateWords: Record<SignalState, string> = {
   unknown: 'Unknown',
 };
 
-export function stateColor(state: SignalState, theme: ThemeName = 'night'): StateColors {
+export function stateColor(state: SignalState, theme: ThemeName = 'day'): StateColors {
   return stateColors[theme][state];
 }
 

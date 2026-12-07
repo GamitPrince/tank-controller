@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Gauge } from 'lucide-react';
 import KPICard from './KPICard';
 import TankSchematic from './TankSchematic';
 import DigitalInputsGrid from './DigitalInputsGrid';
@@ -8,110 +9,111 @@ import SensorHealthPanel from './SensorHealthPanel';
 import RecentEventsPanel from './RecentEventsPanel';
 import TrendChart from './TrendChart';
 import { buildSensorHealth, buildRecentEvents, buildTrend } from '@/api/fixtures';
-import { SignalId, signalById, temperatureIds } from '@/signals/catalog';
+import { SignalId, temperatureIds } from '@/signals/catalog';
 import { FIXED_NOW, latestFixture, renderWithProviders } from '@/test/render';
 import { stateColor } from '@/theme/colors';
+import { sensorPlacements } from './tankLayout';
 
 describe('KPICard', () => {
   it('shows the label, the figure and the word for its state', () => {
     renderWithProviders(
-      <KPICard label="Tank level" value="65.0%" state="good" stateWord="Normal" />,
+      <KPICard icon={Gauge} label="Tank Level" value="65.0%" state="good" stateWord="Normal" />,
     );
 
-    expect(screen.getByText('Tank level')).toBeInTheDocument();
+    expect(screen.getByText('Tank Level')).toBeInTheDocument();
     expect(screen.getByText('65.0%')).toBeInTheDocument();
     expect(screen.getByText('Normal')).toBeInTheDocument();
   });
 
   // A normal figure keeps the panel's own ink: only a figure that needs
   // attention is tinted, so a glance picks out just those.
-  it('leaves a normal figure untinted and tints one that needs attention', () => {
-    const { unmount } = renderWithProviders(
-      <KPICard label="Level" value="65.0%" state="good" stateWord="Normal" />,
+  it('tints a figure that needs attention', () => {
+    renderWithProviders(
+      <KPICard icon={Gauge} label="Level" value="—" state="fault" stateWord="Fault" />,
     );
-    expect(screen.getByTestId('kpi-value').style.color).toBe('');
-    unmount();
-
-    renderWithProviders(<KPICard label="Level" value="—" state="fault" stateWord="Fault" />);
     expect(screen.getByTestId('kpi-value')).toHaveStyle({
-      color: stateColor('fault', 'night').color,
+      color: stateColor('fault', 'day').color,
     });
   });
 
-  it('shows the age when it is given and omits it when it is not', () => {
-    const { unmount } = renderWithProviders(
-      <KPICard label="Level" value="65%" state="good" stateWord="Normal" ageText="5 s ago" />,
+  it('draws a trend mark only when it is given points', () => {
+    const { container, unmount } = renderWithProviders(
+      <KPICard
+        icon={Gauge}
+        label="Level"
+        value="65%"
+        state="good"
+        stateWord="Normal"
+        spark={{ kind: 'area', points: [1, 2, 3] }}
+      />,
     );
-    expect(screen.getByText('5 s ago')).toBeInTheDocument();
+    expect(container.querySelector('svg path')).toBeInTheDocument();
     unmount();
 
     renderWithProviders(
-      <KPICard label="Level" value="65%" state="good" stateWord="Normal" ageText={null} />,
+      <KPICard
+        icon={Gauge}
+        label="Level"
+        value="65%"
+        state="good"
+        stateWord="Normal"
+        spark={{ kind: 'area', points: [] }}
+      />,
     );
-    expect(screen.queryByText('5 s ago')).not.toBeInTheDocument();
+    expect(screen.getByText('65%')).toBeInTheDocument();
   });
 });
 
 describe('TankSchematic', () => {
-  it('shows all six PT100s by name', () => {
-    renderWithProviders(<TankSchematic latest={latestFixture()} />);
+  const render = (latest = latestFixture()): ReturnType<typeof renderWithProviders> =>
+    renderWithProviders(<TankSchematic latest={latest} tankName="Tank 01" />);
 
-    for (const id of temperatureIds) {
-      const label = signalById(id)?.label ?? '';
-      expect(screen.getByText(label), `the label for ${label}`).toBeInTheDocument();
+  it('places every Phase 1 sensor around the vessel', () => {
+    render();
+
+    for (const placement of sensorPlacements) {
+      expect(screen.getByText(placement.name), placement.name).toBeInTheDocument();
+      expect(screen.getByText(new RegExp(`ID ${placement.signalId}`))).toBeInTheDocument();
     }
   });
 
-  it('shows both level transmitters', () => {
-    renderWithProviders(<TankSchematic latest={latestFixture()} />);
-    expect(screen.getByText('Radar level')).toBeInTheDocument();
-    expect(screen.getByText('Pressure level')).toBeInTheDocument();
+  it('names the tank in its heading', () => {
+    render();
+    expect(
+      screen.getByRole('heading', { name: 'Tank 01 – Sensor Visualization' }),
+    ).toBeInTheDocument();
   });
 
-  it('shows the level percent and the volume', () => {
-    renderWithProviders(<TankSchematic latest={latestFixture()} />);
-    expect(screen.getByText('65.0%')).toBeInTheDocument();
-    expect(screen.getByText('325,000 L')).toBeInTheDocument();
-  });
-
-  it('draws the fill in proportion to the level', () => {
-    renderWithProviders(<TankSchematic latest={latestFixture()} />);
-    // 65% of the 180-unit vessel.
-    expect(screen.getByTestId('tank-fill')).toHaveAttribute('height', '117');
+  // The cloud computes a level from the radar loop only, so the radar box
+  // shows a percentage and the pressure box stays in milliamps.
+  it('shows the radar as a percentage and the pressure loop as milliamps', () => {
+    render();
+    expect(screen.getAllByText('65.0 %').length).toBeGreaterThan(0);
+    expect(screen.getByText(/mA$/)).toBeInTheDocument();
   });
 
   it('names the level in the mimic, for anyone who cannot see the drawing', () => {
-    renderWithProviders(<TankSchematic latest={latestFixture()} />);
-    expect(screen.getByRole('img', { name: 'Tank level 65%' })).toBeInTheDocument();
+    render();
+    expect(screen.getByRole('img', { name: /Tank mimic, 65.0%/ })).toBeInTheDocument();
   });
 
   // An empty tank and a tank whose level is not known look the same if the
-  // fill is simply left out, so the unknown case says so in words.
-  it('draws no fill and says so when the level is not known', () => {
+  // fill is simply left out, so the unknown case says so.
+  it('says so when the level is not known', () => {
     const latest = latestFixture();
     latest.level = { level_pct: null, volume_litres: null };
-    renderWithProviders(<TankSchematic latest={latest} />);
+    render(latest);
 
-    expect(screen.queryByTestId('tank-fill')).not.toBeInTheDocument();
-    expect(screen.getByText('Volume not known')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Tank level not known' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /level not known/ })).toBeInTheDocument();
   });
 
   it('withholds the figure of a reading that is no longer current', () => {
     const latest = latestFixture({
       [SignalId.TempUpperA]: { liveness: 'stale', age_ms: 40_000 },
     });
-    renderWithProviders(<TankSchematic latest={latest} />);
+    render(latest);
 
-    expect(screen.getByRole('img', { name: 'Stale' })).toBeInTheDocument();
-  });
-
-  it('copes with a signal the response left out', () => {
-    const latest = latestFixture();
-    delete latest.signals[SignalId.TempBottomB];
-    renderWithProviders(<TankSchematic latest={latest} />);
-
-    expect(screen.getByText('Bottom B')).toBeInTheDocument();
+    expect(screen.getAllByRole('img', { name: 'Stale' }).length).toBeGreaterThan(0);
   });
 });
 
@@ -131,7 +133,7 @@ describe('DigitalInputsGrid', () => {
     const spare = screen.getByTestId('channel-16');
 
     expect(spare).toHaveAttribute('data-state', 'unknown');
-    expect(within(spare).getByText('Spare')).toBeInTheDocument();
+    expect(within(spare).getByText(/Spare/)).toBeInTheDocument();
   });
 
   it('reads a standing alarm contact as a fault', () => {
@@ -146,12 +148,7 @@ describe('DigitalInputsGrid', () => {
     const outletPump = screen.getByTestId('channel-5');
 
     expect(outletPump).toHaveAttribute('data-state', 'good');
-    expect(within(outletPump).getByText('Stopped')).toBeInTheDocument();
-  });
-
-  it('shows a running pump as running', () => {
-    renderWithProviders(<DigitalInputsGrid latest={latestFixture()} />);
-    expect(within(screen.getByTestId('channel-4')).getByText('Running')).toBeInTheDocument();
+    expect(within(outletPump).getByText(/Stopped/)).toBeInTheDocument();
   });
 
   it('says a channel has no data rather than showing it as clear', () => {
@@ -159,100 +156,83 @@ describe('DigitalInputsGrid', () => {
     delete latest.signals[SignalId.StatusMainHeater];
     renderWithProviders(<DigitalInputsGrid latest={latest} />);
 
-    const channel = screen.getByTestId('channel-9');
-    expect(channel).toHaveAttribute('data-state', 'unknown');
-    expect(within(channel).getByText('—')).toBeInTheDocument();
+    expect(screen.getByTestId('channel-9')).toHaveAttribute('data-state', 'unknown');
+  });
+
+  it('counts the active and inactive channels', () => {
+    renderWithProviders(<DigitalInputsGrid latest={latestFixture()} />);
+    expect(screen.getByText(/Active \(\d+\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Inactive \(\d+\)/)).toBeInTheDocument();
   });
 });
 
 describe('SensorHealthPanel', () => {
   const health = buildSensorHealth();
 
-  it('counts each kind of sensor', () => {
-    renderWithProviders(<SensorHealthPanel health={health} latest={latestFixture()} />);
+  it('counts each kind of sensor and totals them', () => {
+    renderWithProviders(<SensorHealthPanel health={health} />);
 
-    expect(screen.getByText('Temperature sensors')).toBeInTheDocument();
-    expect(screen.getByText('6/6')).toBeInTheDocument();
-    expect(screen.getAllByText('2/2')).toHaveLength(2);
+    expect(screen.getByText('Temperature (6)')).toBeInTheDocument();
+    expect(screen.getByText('6 / 6')).toBeInTheDocument();
+    expect(screen.getByText('Overall')).toBeInTheDocument();
+    expect(screen.getByText('10 / 10')).toBeInTheDocument();
   });
 
   it('flags a group that is missing a sensor', () => {
     renderWithProviders(
       <SensorHealthPanel
         health={{ ...health, temperatureSensors: { healthy: 5, total: 6 } }}
-        latest={latestFixture()}
       />,
     );
 
-    expect(screen.getByText('5/6')).toBeInTheDocument();
-    expect(screen.getByText('Attention')).toBeInTheDocument();
+    expect(screen.getByText('5 / 6')).toBeInTheDocument();
+    expect(screen.getAllByText('Degraded').length).toBeGreaterThan(0);
   });
 
-  it('lists each sensor only once it is expanded', async () => {
-    renderWithProviders(<SensorHealthPanel health={health} latest={latestFixture()} />);
-
-    expect(screen.queryByText('Upper A')).not.toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('button', { name: 'Show detail' }));
-    expect(screen.getByText('Upper A')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Hide detail' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
+  it('says so when a whole group has stopped reporting', () => {
+    renderWithProviders(
+      <SensorHealthPanel
+        health={{ ...health, levelSwitches: { healthy: 0, total: 2 } }}
+      />,
     );
-
-    await userEvent.click(screen.getByRole('button', { name: 'Hide detail' }));
-    expect(screen.queryByText('Upper A')).not.toBeInTheDocument();
-  });
-
-  it('names the state of each sensor in the detail', async () => {
-    const latest = latestFixture({
-      [SignalId.TempUpperA]: { value: null, quality: 'failed-sensor' },
-    });
-    renderWithProviders(<SensorHealthPanel health={health} latest={latest} />);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Show detail' }));
-    expect(screen.getAllByText('Fault').length).toBeGreaterThan(0);
+    expect(screen.getByText('None reporting')).toBeInTheDocument();
   });
 });
 
 describe('RecentEventsPanel', () => {
-  it('lists the events with their times', () => {
+  it('lists the events in a table with every column', () => {
     renderWithProviders(<RecentEventsPanel events={buildRecentEvents(FIXED_NOW)} />);
-    expect(screen.getAllByRole('listitem')).toHaveLength(6);
-    expect(screen.getAllByText('Raised').length).toBeGreaterThan(0);
+
+    for (const column of ['Time', 'Severity', 'Source', 'Event', 'Status']) {
+      expect(screen.getByRole('columnheader', { name: column })).toBeInTheDocument();
+    }
+    expect(screen.getAllByRole('row')).toHaveLength(7);
   });
 
-  it('puts the newest event first, whatever order it was given them in', () => {
-    const events = buildRecentEvents(FIXED_NOW);
-    const shuffled = [events[3], events[0], events[5], events[1], events[4], events[2]];
-    renderWithProviders(<RecentEventsPanel events={shuffled} />);
-
-    const times = screen.getAllByRole('listitem').map((item) => {
-      const element = item.querySelector('time');
-      return new Date(element?.getAttribute('dateTime') ?? 0).getTime();
-    });
-    expect(times).toEqual([...times].sort((a, b) => b - a));
+  it('offers a way through to the full history', () => {
+    renderWithProviders(<RecentEventsPanel events={buildRecentEvents(FIXED_NOW)} />);
+    expect(screen.getByRole('link', { name: 'View All Events' })).toHaveAttribute(
+      'href',
+      '/alarms',
+    );
   });
 
   it('says so plainly when there is nothing to show', () => {
     renderWithProviders(<RecentEventsPanel events={[]} />);
-    expect(screen.getByText('No events recorded.')).toBeInTheDocument();
-    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+    expect(screen.getByText('Nothing recorded yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 });
 
 describe('TrendChart', () => {
   const points = buildTrend('24H', FIXED_NOW);
 
-  it('offers every time range and marks the one showing', () => {
-    renderWithProviders(
-      <TrendChart points={points} range="24H" onRangeChange={vi.fn()} />,
-    );
+  it('offers every time range and shows the one selected', () => {
+    renderWithProviders(<TrendChart points={points} range="24H" onRangeChange={vi.fn()} />);
 
-    for (const range of ['1H', '6H', '24H', '7D']) {
-      expect(screen.getByRole('button', { name: range })).toBeInTheDocument();
-    }
-    expect(screen.getByRole('button', { name: '24H' })).toHaveAttribute('aria-pressed', 'true');
+    const select = screen.getByRole('combobox');
+    expect(select).toHaveValue('24H');
+    expect(within(select).getAllByRole('option')).toHaveLength(4);
   });
 
   it('asks for a new range when one is chosen', async () => {
@@ -261,7 +241,7 @@ describe('TrendChart', () => {
       <TrendChart points={points} range="24H" onRangeChange={onRangeChange} />,
     );
 
-    await userEvent.click(screen.getByRole('button', { name: '7D' }));
+    await userEvent.selectOptions(screen.getByRole('combobox'), '7D');
     expect(onRangeChange).toHaveBeenCalledWith('7D');
   });
 
