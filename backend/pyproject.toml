@@ -28,7 +28,10 @@ packages = ["tankapi"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
-filterwarnings = ["error"]
+filterwarnings = [
+  "error",
+  "ignore:.*opentelemetry._logs.*:DeprecationWarning",
+]
 
 [tool.coverage.run]
 branch = true
