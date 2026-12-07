@@ -5,6 +5,7 @@ import Badge from './Badge';
 import Button from './Button';
 import Card from './Card';
 import StatusIndicator from './StatusIndicator';
+import TankIllustration from './TankIllustration';
 import { stateColor } from '@/theme/colors';
 import { renderWithProviders } from '@/test/render';
 
@@ -134,5 +135,36 @@ describe('StatusIndicator', () => {
     );
     expect(screen.getByRole('img', { name: 'small' })).toHaveStyle({ width: '8px' });
     expect(screen.getByRole('img', { name: 'large' })).toHaveStyle({ width: '16px' });
+  });
+});
+
+/** The body the product is drawn in, in the drawing's own coordinates. */
+const BODY_HEIGHT = 252;
+
+function productRect(): SVGRectElement | null {
+  return document.querySelector('[clip-path="url(#tank-body)"] rect');
+}
+
+describe('TankIllustration', () => {
+  it('draws the product to the level it is given', () => {
+    renderWithProviders(<TankIllustration levelPct={50} levelText="50.0%" />);
+    expect(productRect()).toHaveAttribute('height', String(BODY_HEIGHT / 2));
+  });
+
+  it('draws no product at all in an empty vessel', () => {
+    renderWithProviders(<TankIllustration levelPct={0} levelText="0.0%" />);
+    expect(productRect()).toBeNull();
+  });
+
+  // An unknown level is drawn empty rather than guessed at, and says so.
+  it('says the level is not known rather than drawing one', () => {
+    renderWithProviders(<TankIllustration levelPct={null} levelText="—" />);
+    expect(screen.getByRole('img', { name: /level not known/ })).toBeInTheDocument();
+    expect(productRect()).toBeNull();
+  });
+
+  it('keeps the figure off a fill too shallow to print it on', () => {
+    renderWithProviders(<TankIllustration levelPct={5} levelText="5.0%" />);
+    expect(screen.queryByText('5.0%')).not.toBeInTheDocument();
   });
 });
