@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import StatusBadge from './StatusBadge';
 import { useSensorData } from '@/hooks/useSensorData';
 import { useAlarms } from '@/hooks/useAlarms';
-import { temperatureSummary } from '@/signals/summary';
+import { averageTemperature } from '@/signals/summary';
 import { getTimeAgo } from '@/format';
 import type { Tank } from '@/types/index';
 
@@ -17,7 +17,7 @@ export default function TankPanel({ tank }: TankPanelProps): JSX.Element {
   const isStale = useMemo(() => {
     if (!latest) return false;
     // Check if any signal has liveness != 'live'
-    return Object.values(latest.signals).some((signal) => signal.liveness !== 'live');
+    return Object.values(latest.signals).some((signal: any) => signal.liveness !== 'live');
   }, [latest]);
 
   const raisedCount = useMemo(
@@ -26,7 +26,7 @@ export default function TankPanel({ tank }: TankPanelProps): JSX.Element {
   );
 
   const temperature = useMemo(
-    () => (latest ? temperatureSummary(latest).average : null),
+    () => (latest ? averageTemperature(latest).mean : null),
     [latest],
   );
 

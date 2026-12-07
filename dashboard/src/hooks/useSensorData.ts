@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { mockClient } from '@/api/mock';
-import type { LatestData } from '@/types/index';
+import type { LatestResponse } from '@/api/types';
 
 interface SensorDataState {
   loading: boolean;
   error: string | null;
-  data: LatestData | null;
+  data: LatestResponse | null;
   lastUpdate: number; // unix ms
 }
 
