@@ -35,7 +35,7 @@ jobs:
       account_id: ${{ steps.set-env.outputs.account_id }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set environment variables
         id: set-env
@@ -53,12 +53,12 @@ jobs:
           fi
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v2
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ${{ env.TF_VERSION }}
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::${{ steps.set-env.outputs.account_id }}:role/github-actions-oidc-role
           aws-region: ${{ env.AWS_REGION }}
@@ -90,7 +90,7 @@ jobs:
             -out=tfplan
 
       - name: Upload plan artifact
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v7
         with:
           name: tfplan-${{ steps.set-env.outputs.environment }}
           path: ${{ env.TF_DIR }}/tfplan
@@ -105,21 +105,21 @@ jobs:
       name: ${{ needs.plan.outputs.environment }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v2
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ${{ env.TF_VERSION }}
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::${{ needs.plan.outputs.account_id }}:role/github-actions-oidc-role
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Download plan artifact
-        uses: actions/download-artifact@v3
+        uses: actions/download-artifact@v8
         with:
           name: tfplan-${{ needs.plan.outputs.environment }}
           path: ${{ env.TF_DIR }}
