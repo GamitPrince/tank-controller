@@ -1,10 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import OperationsView from './OperationsView';
 import SettingsView from './SettingsView';
 import { ThemeProvider } from '@/theme/ThemeContext';
-import * as mockApi from '@/api/mock';
 
 // Mock the hooks and components
 vi.mock('@/layouts/DashboardLayout', () => ({
@@ -60,7 +59,7 @@ vi.mock('@/hooks/useAlarms', () => ({
   })),
 }));
 
-const renderWithProviders = (component: React.ReactNode) => {
+const renderWithProviders = (component: React.ReactNode): ReturnType<typeof render> => {
   return render(
     <ThemeProvider>
       <MemoryRouter initialEntries={['/operations']}>

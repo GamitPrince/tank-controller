@@ -17,7 +17,9 @@ export default function TankPanel({ tank }: TankPanelProps): JSX.Element {
   const isStale = useMemo(() => {
     if (!latest) return false;
     // Check if any signal has liveness != 'live'
-    return Object.values(latest.signals).some((signal: any) => signal.liveness !== 'live');
+    return Object.values(latest.signals).some(
+      (signal) => (signal as any).liveness !== 'live',
+    );
   }, [latest]);
 
   const raisedCount = useMemo(
