@@ -81,9 +81,16 @@ export default function TrendChart({
           className="w-40"
         />
       }
+      className="flex min-h-0 flex-1 flex-col overflow-hidden"
     >
-      <div className="h-[300px] w-full">
-        <ResponsiveContainer width="100%" height="100%">
+      {/* The card is a flex column and the plot takes the height the row
+          has left, so the stack it sits in ends level with the mimic
+          beside it instead of running past it. */}
+      <div className="relative min-h-[120px] w-full flex-1">
+        {/* Laid over the box rather than inside it: measuring a flex child
+            that is still being sized gives the plot the wrong height and
+            pushes its legend past the card. */}
+        <ResponsiveContainer width="100%" height="100%" className="!absolute inset-0">
           <LineChart data={rows} margin={{ top: 4, right: 8, bottom: 4, left: 0 }}>
             <CartesianGrid stroke="var(--color-edge)" vertical={false} />
             <XAxis
@@ -118,12 +125,14 @@ export default function TrendChart({
                 fontSize: 12,
               }}
             />
+            {/* Along the bottom, not down the side: six names in a column
+                need more height than the plot has on a one-screen page. */}
             <Legend
-              layout="vertical"
-              align="right"
-              verticalAlign="middle"
+              layout="horizontal"
+              align="center"
+              verticalAlign="bottom"
               iconType="plainline"
-              wrapperStyle={{ fontSize: 12, paddingLeft: 12 }}
+              wrapperStyle={{ fontSize: 11, paddingTop: 2 }}
             />
             {labels.map((label) => {
               const style = SERIES_STYLE[label];

@@ -38,15 +38,17 @@ export default function RecentEventsPanel({ events }: RecentEventsPanelProps): J
       {events.length === 0 ? (
         <p className="text-muted text-sm">Nothing recorded yet.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] border-collapse text-sm">
+        /* The list scrolls inside its own panel, so a long one does not
+           push the rest of the screen off the window. */
+        <div className="max-h-[112px] overflow-auto">
+          <table className="w-full min-w-[640px] border-collapse text-[13px]">
             <thead>
               <tr className="border-edge border-b">
                 {COLUMNS.map((column) => (
                   <th
                     key={column}
                     scope="col"
-                    className="text-muted whitespace-nowrap px-2 py-2 text-left text-xs font-normal"
+                    className="text-muted whitespace-nowrap px-2 py-1.5 text-left text-[11px] font-normal"
                   >
                     {column}
                   </th>
@@ -60,17 +62,17 @@ export default function RecentEventsPanel({ events }: RecentEventsPanelProps): J
 
                 return (
                   <tr key={event.id} className="border-edge border-b last:border-b-0">
-                    <td className="text-ink whitespace-nowrap px-2 py-2.5 tabular-nums">
+                    <td className="text-ink whitespace-nowrap px-2 py-1.5 tabular-nums">
                       {formatDateAndTime(event.timestampUnixMs)}
                     </td>
-                    <td className="px-2 py-2.5">
+                    <td className="px-2 py-1.5">
                       <Badge state={severity.state}>{severity.word}</Badge>
                     </td>
-                    <td className="text-value whitespace-nowrap px-2 py-2.5">
+                    <td className="text-value whitespace-nowrap px-2 py-1.5">
                       {event.signalLabel}
                     </td>
-                    <td className="text-ink px-2 py-2.5">{event.message}</td>
-                    <td className="px-2 py-2.5">
+                    <td className="text-ink px-2 py-1.5">{event.message}</td>
+                    <td className="px-2 py-1.5">
                       <Badge state={status.state}>{status.word}</Badge>
                     </td>
                   </tr>

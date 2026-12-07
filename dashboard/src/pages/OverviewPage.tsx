@@ -73,14 +73,19 @@ export default function OverviewPage(): JSX.Element {
   ];
 
   return (
-    <div className="space-y-4">
+    /* A column the height of the page: the figures and the event list keep
+       their own height and the row between them takes the rest, so the
+       screen fits the window without scrolling. */
+    <div className="flex h-full flex-col gap-4">
       {error && (
         <p role="alert" className="surface-panel text-ink rounded-lg px-3 py-2 text-sm">
           Showing the last readings received: {error}
         </p>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Four across only once there is room for four: below that the label,
+          the figure and the trend mark start fighting for the same width. */}
+      <div className="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
         <KPICard
           icon={Waves}
           label="Tank Level"
@@ -116,17 +121,28 @@ export default function OverviewPage(): JSX.Element {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[55fr_45fr]">
+      {/* The mimic on the left, with the trend above the two status panels
+          on the right. Both columns stretch to the row, the mimic frame
+          and the trend plot taking the slack, so the two end level with
+          no dead space in either. */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 xl:grid-cols-[55fr_45fr] xl:grid-rows-1">
         <TankSchematic latest={latest} tankName={tank.name} />
-        <TrendChart points={trend} range={range} onRangeChange={setRange} />
+
+        <div className="flex min-h-0 flex-col gap-4">
+          <TrendChart points={trend} range={range} onRangeChange={setRange} />
+          {/* Side by side from the width at which the row splits in two.
+              Below it the row is a single column, so these two have the
+              whole page and are wide enough to print a row whole. */}
+          <div className="grid shrink-0 grid-cols-1 gap-4 xl:grid-cols-2">
+            <SensorHealthPanel health={health} />
+            <DigitalInputsGrid latest={latest} />
+          </div>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <SensorHealthPanel health={health} />
-        <DigitalInputsGrid latest={latest} />
+      <div className="shrink-0">
+        <RecentEventsPanel events={events} />
       </div>
-
-      <RecentEventsPanel events={events} />
     </div>
   );
 }
