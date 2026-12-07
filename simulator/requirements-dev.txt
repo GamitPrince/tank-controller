@@ -1,17 +1,15 @@
 # Pinned so CI and developer machines agree. Bump deliberately, in its own commit.
-# cbor2 5.9.0 and pytest 9.0.3 are security floors, not preferences: see S-026
-# and the four Dependabot alerts it closes. pytest-cov 7 is required by
-# pytest 9. Do not pin any of the three lower again.
-# cbor2 stays on 5.9.0 on purpose (S-028): 5.9.0 already clears every
-# advisory, and 6.x is a major version of the library that writes the CBOR
-# records interfaces/records.cddl describes, so firmware, simulator and the
-# cloud backend move together or not at all. pyproject.toml keeps <6.
+# cbor2 and pytest 9.0.3 are security floors: see S-026 and S-134.
+# pytest-cov 7 is required by pytest 9. Do not pin any lower again.
+# cbor2 upgraded to 6.3.0 (S-134): major version change that writes CBOR
+# records interfaces/records.cddl describes. Firmware, simulator and cloud
+# backend updated together.
 pytest==9.2.0
 pytest-cov==7.1.0
 ruff==0.17.6
 
 # Runtime dependencies, pinned here as well so a CI run is reproducible. The
 # ranges that a consumer of the package gets are in pyproject.toml.
-cbor2==5.9.0
+cbor2==6.3.0
 PyYAML==6.0.4
 cddlparser==0.6.0
