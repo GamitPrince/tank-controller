@@ -17,20 +17,19 @@ function render_(ui: React.ReactNode, route = '/'): RenderResult {
 }
 
 describe('Sidebar', () => {
-  it('lists the three Phase 1 pages', () => {
+  it('lists the Operations and Settings pages', () => {
     render_(<Sidebar />);
-    expect(screen.getByRole('link', { name: 'Overview' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Live monitoring' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Alarms & events' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Operations' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();
   });
 
   it('marks the current page to assistive technology', () => {
-    render_(<Sidebar />, '/alarms');
-    expect(screen.getByRole('link', { name: 'Alarms & events' })).toHaveAttribute(
+    render_(<Sidebar />, '/operations');
+    expect(screen.getByRole('link', { name: 'Operations' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    expect(screen.getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: 'Settings' })).not.toHaveAttribute('aria-current');
   });
 });
 

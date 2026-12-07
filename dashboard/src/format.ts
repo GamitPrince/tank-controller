@@ -52,3 +52,28 @@ export function formatDateAndTime(timestampUnixMs: number): string {
     hour12: false,
   }).format(timestampUnixMs);
 }
+
+/** Relative time, e.g. "30 s ago", "1 m 20 s ago", or "time unknown". */
+export function getTimeAgo(timestampUnixMs: number): string {
+  const now = Date.now();
+  const ageMs = now - timestampUnixMs;
+
+  if (ageMs < 0) {
+    return 'time unknown';
+  }
+
+  const seconds = Math.floor(ageMs / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+
+  if (hours > 0) {
+    return `${hours} h ago`;
+  }
+
+  if (minutes > 0) {
+    const remainingSeconds = seconds % 60;
+    return remainingSeconds > 0 ? `${minutes} m ${remainingSeconds} s ago` : `${minutes} m ago`;
+  }
+
+  return `${seconds} s ago`;
+}

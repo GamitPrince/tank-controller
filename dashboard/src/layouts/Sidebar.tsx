@@ -1,9 +1,8 @@
 import { NavLink } from 'react-router-dom';
 
 const NAV_ITEMS = [
-  { to: '/overview', label: 'Overview' },
-  { to: '/live-monitoring', label: 'Live monitoring' },
-  { to: '/alarms', label: 'Alarms & events' },
+  { to: '/operations', label: 'Operations' },
+  { to: '/settings', label: 'Settings' },
 ] as const;
 
 export default function Sidebar(): JSX.Element {
@@ -22,8 +21,6 @@ export default function Sidebar(): JSX.Element {
                 className={({ isActive }) =>
                   [
                     'text-ink touch-target flex items-center rounded px-md py-sm text-sm',
-                    // The active page is marked by weight and a rule, not by a
-                    // colour: colour on this dashboard means something is wrong.
                     isActive ? 'font-semibold border-l-4 border-current' : 'opacity-80',
                   ].join(' ')
                 }
