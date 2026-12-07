@@ -46,7 +46,7 @@ export default function DashboardHeader({
   const connectionState = isConnected ? 'good' : 'fault';
 
   return (
-    <header className="flex flex-wrap items-start justify-between gap-4 px-4 pb-4 pt-5 lg:px-6">
+    <header className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3 pt-3 lg:px-6">
       <div className="flex items-start gap-3">
         <button
           type="button"
@@ -57,8 +57,8 @@ export default function DashboardHeader({
           <Menu size={18} aria-hidden />
         </button>
         <div>
-          <h1 className="text-value text-2xl font-semibold leading-tight">{title}</h1>
-          <p className="text-muted mt-0.5 text-sm">{subtitle}</p>
+          <h1 className="text-value text-xl font-semibold leading-tight">{title}</h1>
+          <p className="text-muted mt-0.5 text-[13px]">{subtitle}</p>
         </div>
       </div>
 

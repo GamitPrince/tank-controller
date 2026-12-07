@@ -103,7 +103,9 @@ export default function DashboardLayout(): JSX.Element {
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+      {/* The shell is the window: the header is fixed in it and the page
+          below fills what is left, so a screen that fits needs no scroll. */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <DashboardHeader
           title={navItem?.title ?? 'Overview'}
           subtitle={navItem?.subtitle ?? ''}
@@ -116,7 +118,9 @@ export default function DashboardLayout(): JSX.Element {
           onRefresh={handleRefresh}
           onOpenNav={(): void => setNavOpen(true)}
         />
-        <main className="min-w-0 flex-1 px-4 pb-6 lg:px-6">
+        {/* A page that cannot fit (a narrow window, a stacked layout)
+            scrolls here rather than being cut off. */}
+        <main className="min-h-0 min-w-0 flex-1 overflow-auto px-4 pb-4 lg:px-6">
           <Outlet context={context} />
         </main>
       </div>

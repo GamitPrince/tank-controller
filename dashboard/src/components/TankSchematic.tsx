@@ -105,7 +105,11 @@ export default function TankSchematic({ latest, tankName }: TankSchematicProps):
       action={<Badge state={headerState}>{anyNotGood ? 'Check sensors' : 'Normal'}</Badge>}
       className="flex flex-col"
     >
-      <div className="relative mx-auto h-full min-h-[420px] w-full max-w-[760px] flex-1">
+      {/* The frame fills the card, which fills the row, so this column and
+          the stack beside it are the same height with no dead space at the
+          bottom of either. The sensor boxes sit at percentages of the
+          frame, so they spread with it. */}
+      <div className="relative mx-auto min-h-[260px] w-full max-w-[760px] flex-1">
         {/* Connectors sit behind the cards and stretch with the frame. */}
         <svg
           className="absolute inset-0 h-full w-full"

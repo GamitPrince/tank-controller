@@ -32,7 +32,7 @@ function Row({ label, icon: Icon, healthy, total, isTotal = false }: HealthRow):
 
   return (
     <li
-      className={`flex items-center gap-2 py-2 ${
+      className={`flex items-center gap-2 py-1.5 ${
         isTotal ? 'surface-page border-edge mt-1 rounded-lg border px-2' : ''
       }`}
     >

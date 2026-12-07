@@ -62,14 +62,14 @@ export default function DigitalInputsGrid({ latest }: DigitalInputsGridProps): J
       {/* Four columns at every width. The panel sits in a quarter of the
           page, so a Tailwind breakpoint would widen the grid on a viewport
           that has not widened this column. */}
-      <ul className="grid grid-cols-4 gap-2">
+      <ul className="grid grid-cols-4 gap-1.5">
         {channels.map((entry) => (
           <li
             key={entry.channel}
             data-testid={`channel-${entry.channel}`}
             data-state={entry.state}
             title={`${entry.label}: ${entry.word}`}
-            className="surface-panel border-edge flex flex-col items-center gap-1 rounded-lg border px-1 py-1.5"
+            className="surface-panel border-edge flex flex-col items-center gap-0.5 rounded-lg border px-1 py-1"
           >
             <span
               aria-hidden
@@ -87,7 +87,7 @@ export default function DigitalInputsGrid({ latest }: DigitalInputsGridProps): J
         ))}
       </ul>
 
-      <p className="text-muted mt-3 flex items-center gap-4 text-xs">
+      <p className="text-muted mt-2 flex items-center gap-4 text-xs">
         <span className="flex items-center gap-1.5">
           <span
             aria-hidden
