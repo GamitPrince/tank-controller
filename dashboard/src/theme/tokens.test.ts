@@ -76,12 +76,29 @@ describe('every palette', () => {
     expect(contrastRatio(palette.edge, palette.panel)).toBeGreaterThanOrEqual(1.2);
   });
 
-  // A grey ground rather than white or black: painting the whole screen at
-  // one extreme is what makes a tint stop registering.
-  it.each(THEMES)('grounds the %s theme in grey, not white or black', (theme) => {
+  // Never a pure extreme: a page at 0 or 1 is what makes a tint stop
+  // registering against it.
+  it.each(THEMES)('keeps the %s page off both extremes', (theme) => {
     const page = relativeLuminance(palettes[theme].page);
     expect(page).toBeGreaterThan(0.01);
     expect(page).toBeLessThan(0.95);
+  });
+
+  it.each(THEMES)('separates the %s sidebar from the page', (theme) => {
+    const palette = palettes[theme];
+    expect(palette.rail).not.toEqual(palette.page);
+  });
+
+  it.each(THEMES)('prints secondary text legibly on the %s panel', (theme) => {
+    const palette = palettes[theme];
+    expect(contrastRatio(palette.muted, palette.panel)).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+
+  // The active nav item is the accent on its own wash, so that pair has to
+  // clear the text threshold like any other label.
+  it.each(THEMES)('prints the %s accent legibly on its wash', (theme) => {
+    const palette = palettes[theme];
+    expect(contrastRatio(palette.accent, palette.accentWash)).toBeGreaterThanOrEqual(AA_TEXT);
   });
 });
 
@@ -118,8 +135,8 @@ describe('every state colour', () => {
     }
   });
 
-  it('defaults to the night theme, which is the theme the app opens in', () => {
-    expect(stateColor('good')).toEqual(stateColor('good', 'night'));
+  it('defaults to the day theme, which is the theme the app opens in', () => {
+    expect(stateColor('good')).toEqual(stateColor('good', 'day'));
   });
 
   // Colour is never the only carrier, so every state has a word.
@@ -151,11 +168,18 @@ describe('the tank mimic', () => {
     expect(contrastRatio(material, empty)).toBeGreaterThanOrEqual(AA_NON_TEXT);
   });
 
-  // The product in the tank is neutral. A green fill would be a field of
-  // colour on a healthy plant, which is what the palette sets out to avoid.
-  it.each(THEMES)('fills the %s tank with a neutral, not a status colour', (theme) => {
-    const { material } = vessel[theme];
-    const { r, g, b } = parseHex(material);
-    expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThanOrEqual(8);
+  // The 7 Dec 2026 direction fills the product in the brand green. It has to
+  // stay the one green on the mimic: a fill that drifted towards the fault
+  // red would read as a condition rather than as the product.
+  it.each(THEMES)('fills the %s tank in green, not a warm hue', (theme) => {
+    const { r, g, b } = parseHex(vessel[theme].material);
+    expect(g).toBeGreaterThan(r);
+    expect(g).toBeGreaterThan(b);
+  });
+
+  // Both themes draw the same product, so the fill does not change meaning
+  // when the theme does.
+  it('draws the product in one colour across both themes', () => {
+    expect(vessel.day.material).toEqual(vessel.night.material);
   });
 });
