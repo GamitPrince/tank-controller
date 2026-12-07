@@ -121,7 +121,7 @@ describe('StatusIndicator', () => {
   it('fills a dot whose reading is current', () => {
     renderWithProviders(<StatusIndicator state="good" label="Normal" />);
     const dot = screen.getByRole('img', { name: 'Normal' });
-    expect(dot).toHaveStyle({ backgroundColor: stateColor('good', 'night').color });
+    expect(dot).toHaveStyle({ backgroundColor: stateColor('good', 'day').color });
     expect(dot.style.border).toBe('');
   });
 

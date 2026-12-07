@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Bell, Layers, Thermometer, Waves } from 'lucide-react';
 import KPICard from '@/components/KPICard';
 import TankSchematic from '@/components/TankSchematic';
 import TrendChart from '@/components/TrendChart';
@@ -6,30 +7,45 @@ import DigitalInputsGrid from '@/components/DigitalInputsGrid';
 import SensorHealthPanel from '@/components/SensorHealthPanel';
 import RecentEventsPanel from '@/components/RecentEventsPanel';
 import { mockClient } from '@/api/mock';
-import { raisedAlarms, useAlarms } from '@/hooks/useAlarms';
-import { useLatestData } from '@/hooks/useLatestData';
+import { raisedAlarms } from '@/hooks/useAlarms';
 import { useDashboardContext } from '@/layouts/DashboardLayout';
+import { signalById, temperatureIds } from '@/signals/catalog';
 import {
   alarmCountSummary,
   levelSummary,
   sensorCountSummary,
   temperatureSummary,
-  type Summary,
 } from '@/signals/summary';
-import type { TimeRange } from '@/types/index';
+import type { TimeRange, TrendPoint } from '@/types/index';
+
+/** The amber the B-side trend lines use, so the temperature spark matches. */
+const TEMPERATURE_SPARK_COLOR = '#b9802c';
+
+/** The last few points of one series, for a card's trend mark. */
+function sparkPoints(points: TrendPoint[], key: string, take = 16): number[] {
+  return points
+    .slice(-take)
+    .map((point) => point.values[key])
+    .filter((value): value is number => value !== null);
+}
 
 export default function OverviewPage(): JSX.Element {
-  const { tank } = useDashboardContext();
+  const { tank, latest, alarms, isLoading, error, refreshNonce } = useDashboardContext();
   const [range, setRange] = useState<TimeRange>('24H');
 
-  const { latest, isLoading, error } = useLatestData(tank.deviceId);
-  const { alarms } = useAlarms(tank.id);
-
-  const trend = useMemo(() => mockClient.getTrend(range), [range]);
+  // The fixture client reads the clock on every call, so these are recomputed
+  // when the refresh control is used as well as when the range changes. The
+  // nonce is the dependency that makes the refresh reach them; the linter
+  // cannot see that because the client is not itself a value here.
+  /* eslint-disable react-hooks/exhaustive-deps */
+  const trend = useMemo(() => mockClient.getTrend(range), [range, refreshNonce]);
+  const health = useMemo(() => mockClient.getSensorHealth(), [refreshNonce]);
+  const events = useMemo(() => mockClient.getRecentEvents(), [refreshNonce]);
+  /* eslint-enable react-hooks/exhaustive-deps */
 
   if (isLoading && !latest) {
     return (
-      <p role="status" className="text-ink p-md">
+      <p role="status" className="text-ink py-6">
         Loading readings…
       </p>
     );
@@ -37,7 +53,7 @@ export default function OverviewPage(): JSX.Element {
 
   if (!latest) {
     return (
-      <p role="alert" className="text-ink p-md">
+      <p role="alert" className="text-ink py-6">
         No readings available. {error}
       </p>
     );
@@ -49,43 +65,68 @@ export default function OverviewPage(): JSX.Element {
   const sensors = sensorCountSummary(latest);
   const alarmCount = alarmCountSummary(standing.length);
 
+  const levelKey = signalById(temperatureIds[0])?.label ?? 'Upper A';
+  const healthCounts = [
+    health.temperatureSensors,
+    health.levelTransmitters,
+    health.levelSwitches,
+  ];
+
   return (
-    <div className="space-y-md">
+    <div className="space-y-4">
       {error && (
-        <p role="alert" className="text-ink border-edge rounded border p-sm text-sm">
+        <p role="alert" className="surface-panel text-ink rounded-lg px-3 py-2 text-sm">
           Showing the last readings received: {error}
         </p>
       )}
 
-      <div className="grid grid-cols-1 gap-md sm:grid-cols-2 xl:grid-cols-4">
-        <KPICard label="Tank level" {...toCardProps(level)} />
-        <KPICard label="Average temperature" {...toCardProps(temperature)} />
-        <KPICard label="Signals reporting" {...toCardProps(sensors)} />
-        <KPICard label="Alarms standing" {...toCardProps(alarmCount)} />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KPICard
+          icon={Waves}
+          label="Tank Level"
+          value={level.text}
+          state={level.state}
+          stateWord={level.word}
+          spark={{ kind: 'area', points: sparkPoints(trend, levelKey) }}
+        />
+        <KPICard
+          icon={Thermometer}
+          label="Average Temperature"
+          value={temperature.text}
+          state={temperature.state}
+          stateWord={temperature.word}
+          spark={{ kind: 'area', points: sparkPoints(trend, 'Middle A') }}
+          sparkColor={TEMPERATURE_SPARK_COLOR}
+        />
+        <KPICard
+          icon={Layers}
+          label="Sensors"
+          value={sensors.text}
+          state={sensors.state}
+          stateWord={sensors.word}
+          spark={{ kind: 'bars', points: healthCounts.flatMap((c) => [c.healthy, c.total]) }}
+        />
+        <KPICard
+          icon={Bell}
+          label="Active Alarms"
+          value={alarmCount.text}
+          state={alarmCount.state}
+          stateWord={alarmCount.word}
+          spark={{ kind: 'meter', points: [standing.length] }}
+        />
       </div>
 
-      <div className="grid grid-cols-1 gap-md xl:grid-cols-3">
-        <div className="xl:col-span-2">
-          <TankSchematic latest={latest} />
-        </div>
-        <SensorHealthPanel health={mockClient.getSensorHealth()} latest={latest} />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[55fr_45fr]">
+        <TankSchematic latest={latest} tankName={tank.name} />
+        <TrendChart points={trend} range={range} onRangeChange={setRange} />
       </div>
 
-      <TrendChart points={trend} range={range} onRangeChange={setRange} />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <SensorHealthPanel health={health} />
+        <DigitalInputsGrid latest={latest} />
+      </div>
 
-      <DigitalInputsGrid latest={latest} />
-
-      <RecentEventsPanel events={mockClient.getRecentEvents()} />
+      <RecentEventsPanel events={events} />
     </div>
   );
-}
-
-interface KPIProps {
-  value: string;
-  state: Summary['state'];
-  stateWord: string;
-}
-
-function toCardProps(summary: Summary): KPIProps {
-  return { value: summary.text, state: summary.state, stateWord: summary.word };
 }

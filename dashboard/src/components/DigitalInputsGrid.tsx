@@ -1,9 +1,9 @@
 import Card from './Card';
-import StatusIndicator from './StatusIndicator';
 import { DIGITAL_CHANNEL_COUNT, SPARE_CHANNEL, signalOnChannel } from '@/signals/catalog';
 import { NO_VALUE, present } from '@/signals/present';
+import { stateColor, type SignalState } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import type { LatestResponse } from '@/api/types';
-import type { SignalState } from '@/theme/colors';
 
 interface DigitalInputsGridProps {
   latest: LatestResponse;
@@ -11,76 +11,97 @@ interface DigitalInputsGridProps {
 
 interface ChannelView {
   channel: number;
+  /** What the contact reads now. Null on the spare channel or with no data. */
+  active: boolean | null;
+  /** The signal's own label, for the title and the screen-reader text. */
   label: string;
   state: SignalState;
   word: string;
-  text: string;
 }
 
-/**
- * Channel 16 is wired but unused and stays spare in Phase 1. It is shown as
- * spare rather than hidden, so the screen matches the terminal strip an
- * electrician sees, and it is never shown as healthy.
- */
-function spareChannel(channel: number): ChannelView {
-  return { channel, label: 'Spare', state: 'unknown', word: 'Not used', text: NO_VALUE };
+function readChannels(latest: LatestResponse): ChannelView[] {
+  return Array.from({ length: DIGITAL_CHANNEL_COUNT }, (_, index) => {
+    const channel = index + 1;
+
+    // Channel 16 is wired but unused and stays spare in Phase 1. It is drawn
+    // as a channel with nothing on it, not as an inactive input: showing it
+    // alongside the others as "off" would imply we read it.
+    const definition = channel === SPARE_CHANNEL ? undefined : signalOnChannel(channel);
+    if (!definition) {
+      return { channel, active: null, label: 'Spare', state: 'unknown', word: 'Not used' };
+    }
+
+    const reading = latest.signals[definition.id];
+    if (!reading) {
+      return { channel, active: null, label: definition.label, state: 'unknown', word: NO_VALUE };
+    }
+
+    const presented = present(definition.id, reading);
+    return {
+      channel,
+      active: typeof reading.value === 'boolean' ? reading.value : null,
+      label: definition.label,
+      state: presented.state,
+      // The contact's own reading ("Running", "Stopped", "Alarm"), not the
+      // state's word: an open equipment contact is normal and still stopped.
+      word: presented.text,
+    };
+  });
 }
 
-function viewForChannel(channel: number, latest: LatestResponse): ChannelView {
-  if (channel === SPARE_CHANNEL) return spareChannel(channel);
-
-  const definition = signalOnChannel(channel);
-  if (!definition) return spareChannel(channel);
-
-  const reading = latest.signals[definition.id];
-  if (!reading) {
-    return { channel, label: definition.label, state: 'unknown', word: 'No data', text: NO_VALUE };
-  }
-
-  const shown = present(definition.id, reading);
-  return {
-    channel,
-    label: definition.label,
-    state: shown.state,
-    word: shown.word,
-    text: shown.text,
-  };
-}
-
-/**
- * All sixteen optocoupler channels, in channel order.
- *
- * The two contact senses are deliberately not harmonised: on the safety and
- * alarm channels a broken wire reads as an alarm, and on the equipment
- * channels an open contact simply means the equipment is not running. The
- * word beside each channel comes from that channel's own sense.
- */
 export default function DigitalInputsGrid({ latest }: DigitalInputsGridProps): JSX.Element {
-  const channels = Array.from({ length: DIGITAL_CHANNEL_COUNT }, (_, index) =>
-    viewForChannel(index + 1, latest),
-  );
+  const { theme } = useTheme();
+  const channels = readChannels(latest);
+  const activeCount = channels.filter((entry) => entry.active === true).length;
+  const inactiveCount = channels.filter((entry) => entry.active === false).length;
+
+  const activeColor = stateColor('good', theme).color;
 
   return (
-    <Card title="Digital inputs">
-      <ul className="grid grid-cols-1 gap-sm sm:grid-cols-2 lg:grid-cols-4">
-        {channels.map((channel) => (
+    <Card title={`Digital Input Status (${DIGITAL_CHANNEL_COUNT})`}>
+      <ul className="grid grid-cols-4 gap-2 sm:grid-cols-8 lg:grid-cols-4 xl:grid-cols-8">
+        {channels.map((entry) => (
           <li
-            key={channel.channel}
-            data-testid={`channel-${channel.channel}`}
-            data-state={channel.state}
-            className="border-edge flex items-center gap-sm rounded border p-sm"
+            key={entry.channel}
+            data-testid={`channel-${entry.channel}`}
+            data-state={entry.state}
+            title={`${entry.label}: ${entry.word}`}
+            className="surface-panel border-edge flex flex-col items-center gap-1 rounded-lg border px-1 py-1.5"
           >
-            <StatusIndicator state={channel.state} label={channel.word} size="sm" />
-            <span className="text-ink w-8 flex-shrink-0 text-xs font-mono opacity-70">
-              D{channel.channel}
+            <span
+              aria-hidden
+              className="h-1.5 w-1.5 rounded-full"
+              style={{
+                backgroundColor:
+                  entry.active === true ? activeColor : 'var(--color-edge)',
+              }}
+            />
+            <span className="text-muted text-[10px] leading-none">DI-{entry.channel}</span>
+            <span className="sr-only">
+              {entry.label}: {entry.word}
             </span>
-            <span className="text-ink flex-1 truncate text-sm" title={channel.label}>
-              {channel.label}
-            </span>
-            <span className="text-value flex-shrink-0 text-xs font-semibold">{channel.text}</span>
           </li>
         ))}
       </ul>
+
+      <p className="text-muted mt-3 flex items-center gap-4 text-xs">
+        <span className="flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="h-1.5 w-1.5 rounded-full"
+            style={{ backgroundColor: activeColor }}
+          />
+          Active ({activeCount})
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="h-1.5 w-1.5 rounded-full"
+            style={{ backgroundColor: 'var(--color-edge)' }}
+          />
+          Inactive ({inactiveCount})
+        </span>
+      </p>
     </Card>
   );
 }

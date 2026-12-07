@@ -1,138 +1,172 @@
 import Card from './Card';
-import StatusIndicator from './StatusIndicator';
+import Badge from './Badge';
+import SensorInfoCard from './SensorInfoCard';
+import TankIllustration from './TankIllustration';
+import {
+  connectorPath,
+  frame,
+  markerColors,
+  sensorPlacements,
+  type SensorPlacement,
+} from './tankLayout';
 import { NO_VALUE, present } from '@/signals/present';
-import { SignalId, signalById } from '@/signals/catalog';
+import { SignalId } from '@/signals/catalog';
 import type { LatestResponse } from '@/api/types';
-import { formatInteger } from '@/format';
+import type { SignalState } from '@/theme/colors';
 
 interface TankSchematicProps {
   latest: LatestResponse;
+  tankName: string;
 }
 
-const TEMPERATURE_ROWS = [
-  { level: 'Upper', ids: [SignalId.TempUpperA, SignalId.TempUpperB] },
-  { level: 'Middle', ids: [SignalId.TempMiddleA, SignalId.TempMiddleB] },
-  { level: 'Bottom', ids: [SignalId.TempBottomA, SignalId.TempBottomB] },
-] as const;
+/**
+ * What a sensor's box prints.
+ *
+ * The radar loop current is the one reading the cloud turns into a level, so
+ * it shows the computed percentage (S-082). The pressure loop is the
+ * secondary measurement and AGENTS.md keeps it a raw value in Phase 1, so it
+ * shows milliamps: converting it here would invent a second level reading
+ * that nothing downstream agrees with.
+ */
+function valueFor(placement: SensorPlacement, latest: LatestResponse, fallback: string): string {
+  if (placement.signalId === SignalId.LevelRadarLoopCurrent) {
+    const pct = latest.level.level_pct;
+    return pct === null ? NO_VALUE : `${pct.toFixed(1)} %`;
+  }
+  return fallback;
+}
 
-/** Graduations every 25%, drawn across the fill as well as the empty space. */
-const GRADUATIONS = [25, 50, 75];
-
-function TankMimic({ levelPct }: { levelPct: number | null }): JSX.Element {
-  const height = 180;
-  const fillHeight = levelPct === null ? 0 : (height * levelPct) / 100;
+function Marker({
+  placement,
+  worstState,
+}: {
+  placement: SensorPlacement;
+  worstState: SignalState;
+}): JSX.Element {
+  const onLeft = placement.side === 'left';
+  const x = onLeft ? frame.vesselLeft : frame.vesselRight;
+  const isPipe = placement.marker === 'temperature';
 
   return (
-    <svg
-      viewBox="0 0 120 200"
-      className="h-48 w-28"
-      role="img"
-      aria-label={levelPct === null ? 'Tank level not known' : `Tank level ${levelPct}%`}
-    >
-      <rect
-        x="10"
-        y="10"
-        width="100"
-        height={height}
-        fill="var(--color-vessel-empty)"
-        stroke="var(--color-vessel-mark)"
-        strokeWidth="2"
-      />
-      {levelPct !== null && (
+    <g>
+      {isPipe ? (
         <rect
-          x="10"
-          y={10 + height - fillHeight}
-          width="100"
-          height={fillHeight}
-          fill="var(--color-vessel-material)"
-          data-testid="tank-fill"
+          x={`${x - (onLeft ? 2.5 : 0.5)}%`}
+          y={`${placement.anchorY - 0.9}%`}
+          width="3%"
+          height="1.8%"
+          rx="2"
+          fill={markerColors[placement.marker]}
         />
-      )}
-      {GRADUATIONS.map((pct) => (
-        <line
-          key={pct}
-          x1="10"
-          x2="30"
-          y1={10 + height - (height * pct) / 100}
-          y2={10 + height - (height * pct) / 100}
-          stroke="var(--color-vessel-mark)"
+      ) : (
+        <circle
+          cx={`${x}%`}
+          cy={`${placement.anchorY}%`}
+          r="4"
+          fill={markerColors[placement.marker]}
+          stroke="#ffffff"
           strokeWidth="1.5"
         />
-      ))}
-    </svg>
-  );
-}
-
-function ReadingRow({ latest, signalId }: { latest: LatestResponse; signalId: number }): JSX.Element {
-  const reading = latest.signals[signalId];
-  const definition = signalById(signalId);
-  const shown = reading
-    ? present(signalId, reading)
-    : { state: 'unknown' as const, word: 'Unknown', text: NO_VALUE, dashedEdge: true, ageText: null };
-
-  return (
-    <div className="flex items-center justify-between gap-sm">
-      <span className="flex items-center gap-sm">
-        <StatusIndicator state={shown.state} label={shown.word} size="sm" />
-        <span className="text-ink text-sm opacity-80">{definition?.label ?? signalId}</span>
-      </span>
-      <span className="text-value text-sm font-semibold tabular-nums">{shown.text}</span>
-    </div>
+      )}
+      {worstState === 'fault' && (
+        <circle
+          cx={`${x}%`}
+          cy={`${placement.anchorY}%`}
+          r="7"
+          fill="none"
+          stroke="var(--color-accent)"
+          strokeWidth="1"
+          opacity="0.5"
+        />
+      )}
+    </g>
   );
 }
 
 /**
- * The tank as a mimic, with every reading that describes it: the six PT100s
- * independently (comparing a pair is Phase 2) and both level transmitters.
+ * The tank mimic with every Phase 1 sensor placed around it.
  *
- * Level percent is the cloud's figure computed from the radar loop current,
- * so it is shown as a figure in its own right and not re-derived here.
+ * The cards and the connector lines share one percentage frame, so they stay
+ * joined at any width instead of drifting apart as the card resizes.
  */
-export default function TankSchematic({ latest }: TankSchematicProps): JSX.Element {
-  const levelPct = latest.level.level_pct;
+export default function TankSchematic({ latest, tankName }: TankSchematicProps): JSX.Element {
+  const readings = sensorPlacements.map((placement) => {
+    const reading = latest.signals[placement.signalId];
+    const presented = present(placement.signalId, reading);
+    return { placement, presented };
+  });
+
+  const anyNotGood = readings.some((entry) => entry.presented.state !== 'good');
+  const headerState: SignalState = anyNotGood ? 'warning' : 'good';
 
   return (
-    <Card title="Tank">
-      <div className="flex flex-wrap items-start gap-xl">
-        <div className="flex flex-col items-center gap-sm">
-          <TankMimic levelPct={levelPct} />
-          <div className="text-value text-2xl font-bold tabular-nums">
-            {levelPct === null ? NO_VALUE : `${levelPct.toFixed(1)}%`}
-          </div>
-          <div className="text-ink text-xs opacity-70">
-            {latest.level.volume_litres === null
-              ? 'Volume not known'
-              : `${formatInteger(latest.level.volume_litres)} L`}
-          </div>
+    <Card
+      title={`${tankName} – Sensor Visualization`}
+      action={<Badge state={headerState}>{anyNotGood ? 'Check sensors' : 'Normal'}</Badge>}
+    >
+      <div className="relative mx-auto h-[420px] w-full max-w-[760px]">
+        {/* Connectors sit behind the cards and stretch with the frame. */}
+        <svg
+          className="absolute inset-0 h-full w-full"
+          preserveAspectRatio="none"
+          viewBox="0 0 100 100"
+          aria-hidden
+        >
+          {readings.map(({ placement }) => (
+            <path
+              key={placement.signalId}
+              d={connectorPath(placement)}
+              fill="none"
+              stroke="var(--color-edge)"
+              strokeWidth="0.3"
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+        </svg>
+
+        <div className="absolute inset-x-[36%] inset-y-0 flex items-center justify-center">
+          <TankIllustration
+            levelPct={latest.level.level_pct}
+            levelText={
+              latest.level.level_pct === null
+                ? NO_VALUE
+                : `${latest.level.level_pct.toFixed(1)}%`
+            }
+          />
         </div>
 
-        <div className="min-w-56 flex-1 space-y-md">
-          <div>
-            <h3 className="text-ink mb-sm text-xs font-semibold uppercase opacity-70">
-              Product temperature
-            </h3>
-            <div className="space-y-sm">
-              {TEMPERATURE_ROWS.map((row) => (
-                <div key={row.level} className="space-y-xs">
-                  {row.ids.map((id) => (
-                    <ReadingRow key={id} latest={latest} signalId={id} />
-                  ))}
-                </div>
-              ))}
-            </div>
-          </div>
+        {/* Marks on the vessel, over the illustration. */}
+        <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+          {readings.map(({ placement, presented }) => (
+            <Marker key={placement.signalId} placement={placement} worstState={presented.state} />
+          ))}
+        </svg>
 
-          <div>
-            <h3 className="text-ink mb-sm text-xs font-semibold uppercase opacity-70">
-              Level transmitters
-            </h3>
-            <div className="space-y-xs">
-              <ReadingRow latest={latest} signalId={SignalId.LevelRadarLoopCurrent} />
-              <ReadingRow latest={latest} signalId={SignalId.LevelPressureLoopCurrent} />
-            </div>
+        {readings.map(({ placement, presented }) => (
+          <div
+            key={placement.signalId}
+            className="absolute w-[26%] -translate-y-1/2"
+            style={{
+              top: `${placement.cardY}%`,
+              left: placement.side === 'left' ? 0 : undefined,
+              right: placement.side === 'right' ? 0 : undefined,
+            }}
+          >
+            <SensorInfoCard
+              name={placement.name}
+              meta={[...placement.meta, `ID ${placement.signalId}`]}
+              value={valueFor(placement, latest, presented.text)}
+              state={presented.state}
+              stateWord={presented.word}
+              dashedEdge={presented.dashedEdge}
+            />
           </div>
-        </div>
+        ))}
       </div>
+
+      <p className="text-muted mt-2 text-center text-[11px]">
+        Pressure loop reads in milliamps: Phase 1 computes a level from the radar only.
+      </p>
     </Card>
   );
 }

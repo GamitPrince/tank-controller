@@ -3,25 +3,25 @@ import DashboardLayout from '@/layouts/DashboardLayout';
 import OverviewPage from '@/pages/OverviewPage';
 import LiveMonitoringPage from '@/pages/LiveMonitoringPage';
 import AlarmsPage from '@/pages/AlarmsPage';
-import LoginPage from '@/pages/LoginPage';
+import PlaceholderPage from '@/pages/PlaceholderPage';
 import { ThemeProvider } from '@/theme/ThemeContext';
 
-/**
- * The router is mounted by the caller, so a test can render the app at any
- * route with a MemoryRouter instead of having to drive the address bar.
- */
 export default function App(): JSX.Element {
   return (
     <ThemeProvider>
       <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/" element={<DashboardLayout />}>
-          <Route index element={<Navigate to="/overview" replace />} />
-          <Route path="overview" element={<OverviewPage />} />
-          <Route path="live-monitoring" element={<LiveMonitoringPage />} />
+        <Route element={<DashboardLayout />}>
+          <Route index element={<OverviewPage />} />
+          <Route path="tanks" element={<PlaceholderPage path="/tanks" />} />
+          <Route path="live" element={<LiveMonitoringPage />} />
+          <Route path="history" element={<PlaceholderPage path="/history" />} />
           <Route path="alarms" element={<AlarmsPage />} />
+          <Route path="devices" element={<PlaceholderPage path="/devices" />} />
+          <Route path="reports" element={<PlaceholderPage path="/reports" />} />
+          <Route path="users" element={<PlaceholderPage path="/users" />} />
+          <Route path="settings" element={<PlaceholderPage path="/settings" />} />
         </Route>
-        <Route path="*" element={<Navigate to="/overview" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </ThemeProvider>
   );

@@ -33,38 +33,37 @@ describe('OverviewPage', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading readings…');
   });
 
-  it('shows every reference component once data arrives', async () => {
+  it('shows every section of the reference layout once data arrives', async () => {
     renderRoute('/overview');
 
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
 
-    expect(screen.getByText('Tank level')).toBeInTheDocument();
-    expect(screen.getByText('Average temperature')).toBeInTheDocument();
-    expect(screen.getByText('Signals reporting')).toBeInTheDocument();
-    expect(screen.getByText('Alarms standing')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Tank' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /trend/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Sensor health' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Digital inputs' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Recent events' })).toBeInTheDocument();
+    for (const label of ['Tank Level', 'Average Temperature', 'Sensors', 'Active Alarms']) {
+      expect(screen.getByText(label), label).toBeInTheDocument();
+    }
+    expect(screen.getByRole('heading', { name: /Sensor Visualization/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Temperature Trend' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sensor Health' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Digital Input Status/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Recent Events' })).toBeInTheDocument();
   });
 
   it('shows the alarm count once alarms arrive, counting only what is standing', async () => {
     renderRoute('/overview');
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
 
-    await waitFor(() => expect(screen.getByText('Alarms standing')).toBeInTheDocument());
-    const card = screen.getByText('Alarms standing').closest('section');
+    await waitFor(() => expect(screen.getByText('Active Alarms')).toBeInTheDocument());
+    const card = screen.getByText('Active Alarms').closest('section');
     expect(card).toHaveTextContent('1');
   });
 
-  it('changes the trend range when a range button is clicked', async () => {
+  it('changes the trend range when a different range is chosen', async () => {
     renderRoute('/overview');
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
 
-    const sevenDay = screen.getByRole('button', { name: '7D' });
-    await userEvent.click(sevenDay);
-    expect(sevenDay).toHaveAttribute('aria-pressed', 'true');
+    const range = screen.getByRole('combobox', { name: '' });
+    await userEvent.selectOptions(range, '7D');
+    expect(range).toHaveValue('7D');
   });
 });
 

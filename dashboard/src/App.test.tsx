@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import App from './App';
 
-function renderApp(route: string): ReturnType<typeof render> {
-  return render(
+function renderAt(route: string): void {
+  render(
     <MemoryRouter initialEntries={[route]}>
       <App />
     </MemoryRouter>,
@@ -12,26 +12,25 @@ function renderApp(route: string): ReturnType<typeof render> {
 }
 
 describe('App', () => {
-  it('sends the root route to the overview page', async () => {
-    renderApp('/');
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Tank' })).toBeInTheDocument());
+  it('opens on the overview, inside the dashboard shell', () => {
+    renderAt('/');
+
+    expect(screen.getByText('Tank-AI')).toBeInTheDocument();
+    expect(screen.getByText('Industrial Intelligence')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Overview' })).toBeInTheDocument();
   });
 
-  it('routes an unknown path to the overview page rather than a blank screen', async () => {
-    renderApp('/nothing-here');
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Tank' })).toBeInTheDocument());
+  // A destination the sidebar offers has to lead somewhere that says what it
+  // is, rather than to a blank screen or to invented figures.
+  it('says plainly when a destination is not built yet', () => {
+    renderAt('/reports');
+
+    expect(screen.getByRole('heading', { name: 'Reports' })).toBeInTheDocument();
+    expect(screen.getByText(/not part of Phase 1/)).toBeInTheDocument();
   });
 
-  it('routes to the login page without the dashboard chrome', () => {
-    renderApp('/login');
-    expect(screen.getByRole('button', { name: 'Open the dashboard' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Overview' })).not.toBeInTheDocument();
-  });
-
-  it('routes to live monitoring and alarms', async () => {
-    renderApp('/live-monitoring');
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { name: 'Live monitoring' })).toBeInTheDocument(),
-    );
+  it('sends an unknown route back to the overview', () => {
+    renderAt('/nowhere');
+    expect(screen.getByRole('heading', { name: 'Overview' })).toBeInTheDocument();
   });
 });

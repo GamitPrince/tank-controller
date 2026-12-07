@@ -1,100 +1,91 @@
-import { useState } from 'react';
+import { Activity, Gauge, Layers, Thermometer, type LucideIcon } from 'lucide-react';
 import Card from './Card';
 import Badge from './Badge';
-import StatusIndicator from './StatusIndicator';
-import { signalById, temperatureIds, SignalId } from '@/signals/catalog';
-import { present } from '@/signals/present';
-import type { LatestResponse } from '@/api/types';
 import type { SensorHealth } from '@/types/index';
+import type { SignalState } from '@/theme/colors';
 
 interface SensorHealthPanelProps {
   health: SensorHealth;
-  /** Used for the per-sensor list the panel expands to show. */
-  latest: LatestResponse;
 }
 
-const GROUPS = [
-  { key: 'temperatureSensors', label: 'Temperature sensors', ids: temperatureIds },
-  {
-    key: 'levelTransmitters',
-    label: 'Level transmitters',
-    ids: [SignalId.LevelRadarLoopCurrent, SignalId.LevelPressureLoopCurrent],
-  },
-  {
-    key: 'levelSwitches',
-    label: 'Level switches',
-    ids: [SignalId.LevelSwitchHighHigh, SignalId.LevelSwitchLowLow],
-  },
-] as const;
+interface HealthRow {
+  label: string;
+  icon: LucideIcon;
+  healthy: number;
+  total: number;
+  /** The overall row is ruled off and weighted, as a total should be. */
+  isTotal?: boolean;
+}
 
-/**
- * How many sensors of each kind are healthy.
- *
- * A failed sensor is counted out rather than quietly left in the total, so
- * "5/6" says plainly that one is gone.
- */
-export default function SensorHealthPanel({ health, latest }: SensorHealthPanelProps): JSX.Element {
-  const [expanded, setExpanded] = useState(false);
+function stateFor(healthy: number, total: number): SignalState {
+  if (healthy === total) return 'good';
+  return healthy === 0 ? 'fault' : 'warning';
+}
+
+function wordFor(healthy: number, total: number): string {
+  if (healthy === total) return 'Healthy';
+  return healthy === 0 ? 'None reporting' : 'Degraded';
+}
+
+function Row({ label, icon: Icon, healthy, total, isTotal = false }: HealthRow): JSX.Element {
+  const state = stateFor(healthy, total);
 
   return (
-    <Card
-      title="Sensor health"
-      action={
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => setExpanded((open) => !open)}
-          className="text-ink touch-target text-sm underline opacity-80 hover:opacity-100"
-        >
-          {expanded ? 'Hide detail' : 'Show detail'}
-        </button>
-      }
+    <li
+      className={`flex items-center gap-3 py-2 ${
+        isTotal ? 'surface-page border-edge mt-1 rounded-lg border px-2.5' : ''
+      }`}
     >
-      <ul className="space-y-sm">
-        {GROUPS.map((group) => {
-          const counts = health[group.key];
-          const allHealthy = counts.healthy === counts.total;
+      <Icon size={15} strokeWidth={1.75} aria-hidden className="text-muted shrink-0" />
+      <span
+        className={`flex-1 truncate text-sm ${isTotal ? 'text-value font-medium' : 'text-ink'}`}
+      >
+        {isTotal ? label : `${label} (${total})`}
+      </span>
+      <span className="text-value shrink-0 text-sm font-semibold tabular-nums">
+        {healthy} / {total}
+      </span>
+      <Badge state={state}>{wordFor(healthy, total)}</Badge>
+    </li>
+  );
+}
 
-          return (
-            <li key={group.key} className="space-y-xs">
-              <div className="flex items-center justify-between gap-sm">
-                <span className="text-ink text-sm">{group.label}</span>
-                <span className="flex items-center gap-sm">
-                  <span className="text-value text-sm font-semibold tabular-nums">
-                    {counts.healthy}/{counts.total}
-                  </span>
-                  <Badge state={allHealthy ? 'good' : 'fault'}>
-                    {allHealthy ? 'All healthy' : 'Attention'}
-                  </Badge>
-                </span>
-              </div>
+/**
+ * How many sensors of each kind are reporting a trustworthy value.
+ *
+ * A failed sensor is counted out, never filled in from its pair: the counts
+ * say what is actually reporting.
+ */
+export default function SensorHealthPanel({ health }: SensorHealthPanelProps): JSX.Element {
+  const { temperatureSensors, levelTransmitters, levelSwitches } = health;
+  const healthy =
+    temperatureSensors.healthy + levelTransmitters.healthy + levelSwitches.healthy;
+  const total = temperatureSensors.total + levelTransmitters.total + levelSwitches.total;
 
-              {expanded && (
-                <ul className="pl-md space-y-xs">
-                  {group.ids.map((id) => {
-                    const reading = latest.signals[id];
-                    const shown = reading ? present(id, reading) : null;
-                    return (
-                      <li key={id} className="flex items-center gap-sm">
-                        <StatusIndicator
-                          state={shown?.state ?? 'unknown'}
-                          label={shown?.word ?? 'Unknown'}
-                          size="sm"
-                        />
-                        <span className="text-ink flex-1 text-xs opacity-80">
-                          {signalById(id)?.label ?? id}
-                        </span>
-                        <span className="text-ink text-xs opacity-70">
-                          {shown?.word ?? 'Unknown'}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </li>
-          );
-        })}
+  return (
+    <Card title="Sensor Health">
+      <ul className="divide-edge divide-y">
+        <Row
+          label="Temperature"
+          icon={Thermometer}
+          healthy={temperatureSensors.healthy}
+          total={temperatureSensors.total}
+        />
+        <Row
+          label="Level Transmitters"
+          icon={Gauge}
+          healthy={levelTransmitters.healthy}
+          total={levelTransmitters.total}
+        />
+        <Row
+          label="Digital Switches"
+          icon={Activity}
+          healthy={levelSwitches.healthy}
+          total={levelSwitches.total}
+        />
+      </ul>
+      <ul>
+        <Row label="Overall" icon={Layers} healthy={healthy} total={total} isTotal />
       </ul>
     </Card>
   );

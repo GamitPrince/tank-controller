@@ -23,13 +23,17 @@ function applyTheme(theme: ThemeName): void {
   root.style.setProperty('--color-ink', palette.ink);
   root.style.setProperty('--color-value', palette.value);
   root.style.setProperty('--color-edge', palette.edge);
+  root.style.setProperty('--color-rail', palette.rail);
+  root.style.setProperty('--color-muted', palette.muted);
+  root.style.setProperty('--color-accent', palette.accent);
+  root.style.setProperty('--color-accent-wash', palette.accentWash);
   root.style.setProperty('--color-vessel-empty', vessel[theme].empty);
   root.style.setProperty('--color-vessel-material', vessel[theme].material);
   root.style.setProperty('--color-vessel-mark', vessel[theme].mark);
 }
 
-/** The reference design is dark, so night is the theme the app opens in. */
-export const DEFAULT_THEME: ThemeName = 'night';
+/** The reference design is light, so day is the theme the app opens in. */
+export const DEFAULT_THEME: ThemeName = 'day';
 
 export function ThemeProvider({
   children,
