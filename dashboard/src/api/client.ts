@@ -1,5 +1,5 @@
 // Which client the dashboard uses, and what it shows, from the Vite settings.
-// The hooks and the layout read apiClient and apiConfig from S-138 on.
+// The hooks and the layout read apiClient and apiConfig (S-138).
 //
 // VITE_API_MODE=mock (the default) keeps the fixtures and makes no network
 // call. VITE_API_MODE=http talks to the backend and needs a token, a tank and

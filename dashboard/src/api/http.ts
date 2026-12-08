@@ -19,14 +19,8 @@ import { ApiError, kindForStatus } from './errors';
 import type { AlarmsResponse, LatestResponse, TankApiClient } from './types';
 import type { TimeRange, TrendPoint } from '@/types/index';
 
-/**
- * The real client. `getTrend` joins TankApiClient when the screens are wired
- * to the selected client (S-138); until then it is offered here only.
- */
-export interface HttpClient extends TankApiClient {
-  /** The six PT100s over a range, oldest first; a gap is null, never zero. */
-  getTrend(tankId: string, range: TimeRange): Promise<TrendPoint[]>;
-}
+/** The real client; the same shape as the mock since S-138. */
+export type HttpClient = TankApiClient;
 
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
