@@ -135,6 +135,10 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 - `PyYAML` pin raised 6.0.3 to 6.0.4 in `firmware/requirements-dev.txt` (S-109), redoing Dependabot #215 as a policy-compliant story PR so it passes `pr-policy`. PyYAML is a build-time dependency of the safety-signal generator (`firmware/scripts/gen_safety_signals.py`); nothing reaches a device and no code changed.
 - `PyYAML` pin raised 6.0.3 to 6.0.4 in `simulator/requirements-dev.txt` (S-110), redoing the PyYAML half of Dependabot #216 as a policy-compliant story PR. PyYAML reads the signal list in `interfaces/` for the simulator; nothing reaches a device and no code changed. #216's cbor2 6.3.0 bump is deliberately left out: S-028 keeps cbor2 at 5.9.0 in the simulator, firmware and backend, which write and read the same records.
 
+### Fixed
+
+- Per-minute readings endpoint returned no rows (S-135, fixes S-118). `GET /v1/tanks/{tank_id}/readings/minutes` built its query with `?` placeholders in SQLAlchemy `text()` and a list of values, which SQLAlchemy rejects; a bare `except Exception` turned that into an empty answer on SQLite and PostgreSQL alike. `backend/tankapi/reading_minutes.py` now builds the query with SQLAlchemy Core, answers empty only where the `reading_minutes` aggregate does not exist (SQLite), lets any other database error surface, compares in UTC, and answers 422 for a time without a timezone. New tests insert aggregate rows and cover every field, newest-first order, the `[start_time, end_time)` boundary, `limit` and `more`, another tank's device, a non-UTC offset and a broken aggregate; a `postgres`-marked test reads the real TimescaleDB aggregate (S-098 opt-in).
+
 ### Notes
 
 - ADR-0001 (public repository) is still Proposed. ADR-0002 (hardware) is not yet written and waits for the EE.
