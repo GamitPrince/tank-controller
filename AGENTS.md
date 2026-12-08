@@ -98,7 +98,7 @@ Follow the language style guide; no hardcoded values (constants or config), no c
 
 ## 8. Definition of Done
 
-All acceptance criteria in the spec met; tested on simulator or bench; unit tests passing at or above 80%; no open Critical/High bugs; docs and CHANGELOG updated; safety story: EE approval and test result recorded. AI-written code must still be readable and reviewed by a human; write for the reviewer.
+All acceptance criteria in the spec met; tested on simulator or bench; unit tests passing at or above 80%; no open Critical/High bugs; docs and CHANGELOG updated; **`PROJECT-STATUS.md` and the `docs/stories/README.md` row updated in the same PR** (decided 8 Dec 2026, S-143: the status file drifted badly once because nobody refreshed it, so every story refreshes it — list it in the spec's "Files to create or change", keep every line checkable with `gh`, and never state a percentage of Phase 1 "done"); safety story: EE approval and test result recorded. AI-written code must still be readable and reviewed by a human; write for the reviewer.
 
 ## 9. Feature spec format (what you will receive)
 
