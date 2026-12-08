@@ -1,7 +1,9 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2026-12-08 (S-139 merged, #293).
-**Status:** Phase 1 code built and tested locally, story by story; no real AWS account exists; the EE's hardware delivery and ADR-0007's three cloud gates are still outstanding. This file is a summary — the per-story detail and the current status of each lives in [`docs/stories/README.md`](docs/stories/README.md), which is the source of truth when the two disagree. The team's standing rules and the full picture of what is and is not done are in [`AGENTS.md`](AGENTS.md) section 10; that section is current as of this story (S-139/S-140) even though its own "Last updated" line has not been re-stamped.
+**Last updated:** 2026-12-08, after S-143 merged (PR #302). S-144 (PR #305) and S-145 (PR #306) were open at the time of writing.
+**Status:** Phase 1 code is built and tested locally, story by story. No real AWS account exists, nothing is deployed, and nothing has ever been released. The EE's remaining hardware work and ADR-0007's three cloud gates are the outstanding blockers.
+
+This file is a short folder-level summary, refreshed as part of every story's Definition of Done (AGENTS.md section 8). The per-story status is the table in [`docs/stories/README.md`](docs/stories/README.md), which is the source of truth when the two disagree; the standing rules and the full state are in [`AGENTS.md`](AGENTS.md).
 
 ---
 
@@ -9,36 +11,54 @@
 
 | Folder | State |
 |---|---|
-| `firmware/` | Every Phase 1 plant signal is read on `native_sim` (level switches, alarm/trip contacts, PT100s, equipment status, radar/pressure 4-20 mA), with the flash log, CBOR encoding, framed UART link and uplink thread all built and host-tested. No board overlay beyond `native_sim`, no real SPI/GPIO reads, no clock-sync wiring on real hardware, no watchdog wired to a real silicon watchdog — all of that waits on the EE's pin mapping (ADR-0002, unwritten). |
-| `esp32/` | The link library and batch-publisher logic are host-tested with Unity. The ESP-IDF glue (Wi-Fi/4G failover, MQTT TLS client, device provisioning) is written and host-tested, but never run against real hardware, a real broker, or a real network. No FRDM-to-ESP32 end-to-end test on real boards yet. |
-| `backend/` | FastAPI app, CBOR decode, ingest, readings, ownership, auth, audit, level/alarm/threshold logic, per-minute aggregates, config change log, raw archive and retention all built and pytest-tested, SQLite in CI and an opt-in local PostgreSQL + TimescaleDB for the rest. **No AWS account, no deployed database, no real queue, no real S3 bucket.** The Cognito token check, IoT Core consumer, Docker image build and Terraform blueprints are all code that has been written and tested locally or with mocks — none of it has been applied against a real AWS account. |
+| `firmware/` | Every Phase 1 plant signal is read (level switches, alarm/trip contacts, six PT100s, equipment status, radar/pressure 4-20 mA), with the flash log, CBOR encoding, framed UART link and uplink thread built and tested. The EE delivered the pin mapping on 2026-12-08 and S-131 built the real FRDM-MCXN947 board overlay, bench-tested on the real board: all 16 digital inputs and all 6 PT100s read and verified, no write path to the hardwired safety chain (test record filed privately by the EE). Clock synchronisation, health signals and the watchdog supervisor (S-122, S-123) are proven on `native_sim` only; the real silicon watchdog and its safe-state reset are not wired. |
+| `esp32/` | The link library, batch-publisher logic and the ESP-IDF glue (S-121: Wi-Fi/4G failover, MQTT TLS client, provisioning) are written and host-tested with Unity. None of it has run on real hardware, a real network or a real broker. The FRDM-to-ESP32 end-to-end test on real boards is not done. |
+| `backend/` | FastAPI app, CBOR decode, ingest, readings, ownership, auth, audit trail, level/alarm/threshold logic, per-minute aggregates, settings change log, device claim flow, per-plant/per-tank limits, raw archive and retention trimming: all built and pytest-tested. SQLite in CI plus an opt-in local PostgreSQL + TimescaleDB, and since S-112 a real `timescale/timescaledb:2.30.0-pg18` service in GitHub CI as well. **No deployed database, no real queue, no real S3 bucket.** The backend's own deployment login (separate from the already-granted `tankapi_backend` application role) is not done. |
 | `simulator/` | Produces every Phase 1 signal, with fault injection, outage replay and batch messages; tested on the host. |
-| `dashboard/` | TypeScript/React SPA with a mock API client and, since S-137/S-138, a real HTTP client wired to the local backend (`VITE_API_MODE=http`). Runs on a developer machine against the local backend only. **Not deployed anywhere** — no AWS storage, no CDN, no public URL. |
-| `hardware/` | Bill of materials and wiring notes only. Pin mapping, the board overlay, real SPI/GPIO reads and the hardware test records are the EE's and are not in this repo. |
-| `interfaces/` | CBOR schema and versioned signal list, current with the backend and dashboard. |
-| `docs/` | ADR-0003 to 0009 merged and amended; ADR-0001 still Proposed; ADR-0002 (hardware) unwritten, waiting on the EE. Every Phase 1 story has a spec in `docs/stories/`, whose README table is the authoritative per-story status. |
-| `infrastructure/` | Terraform blueprints and a Cognito pre-token Lambda source exist as code, written and reviewed, **never applied**. No Terraform state, no AWS account, no deployed resource of any kind. |
-| `scripts/` & `.github/` | CI jobs for firmware, simulator, backend, esp32 and dashboard, each with an 80% coverage gate. |
+| `dashboard/` | TypeScript/React SPA: scaffold, layout, one-screen overview with tank mimic, colour design, and since S-137/S-138 a real HTTP client wired to the local backend (`VITE_API_MODE=http`). Runs on a developer machine against the local backend only — **not deployed anywhere**: no AWS storage, no CDN, no public URL. |
+| `hardware/` | Bill of materials and wiring notes only. The pin mapping has been delivered and used (S-131); schematics and hardware test records stay private, never in this repo. |
+| `interfaces/` | CBOR record schema and versioned signal list, current with the firmware, backend and dashboard. |
+| `docs/` | ADR-0003 to 0009 merged and amended. ADR-0001 is still Proposed; **ADR-0002 (hardware) is still unwritten and is the EE's**, even though the pin mapping it will record has been delivered. Every Phase 1 story has a spec in `docs/stories/`. |
+| `infrastructure/` | Terraform blueprints and a Cognito pre-token Lambda source exist as reviewed code, **never applied**. No Terraform state, no AWS account, no deployed resource. |
+| `scripts/` & `.github/` | CI jobs for firmware, simulator, backend, esp32 and dashboard, each with an 80% line-coverage gate, plus `pr-policy`, `interfaces-review` and a backend Docker build that pushes to GitHub Container Registry (not AWS). All five workflow files are valid since S-144. |
 
 ---
 
-## 2. What is genuinely blocking a real deployment
+## 2. Repository and release state
 
-Unchanged from AGENTS.md section 10:
+Read from GitHub on 2026-12-08 after PR #300 merged:
 
-1. **No AWS account has been opened.** ADR-0007's three gates must pass first and have not: written Siemens/Astec hosting confirmation, the free-tier-only IoT Core proof of concept (not yet run), and a Tiger Cloud eligibility/sizing check. Agents never open cloud accounts.
-2. **The EE's hardware delivery.** ADR-0002 (hardware) is unwritten; the pin mapping is what unblocks the FRDM board overlay, real SPI/GPIO reads, and the private hardware test records.
-3. **A Postgres service in GitHub CI** — the Postgres-marked backend tests run only on a developer's own machine today; CI itself still runs on SQLite.
-4. **The backend's own deployment login**, separate from the already-granted `tankapi_backend` application role.
-
-Until the AWS gates clear, every cloud-shaped story (Cognito, IoT Core, SQS, Docker, Terraform, S3 audit copy) stays code and local tests only, whatever its README row's wording might otherwise suggest.
-
----
-
-## 3. Order of work
-
-There is no standing approved order beyond the story in hand (AGENTS.md section 10). Each next story is chosen one at a time by the tech lead. Do not infer a roadmap or a completion percentage from this file; read `docs/stories/README.md` for what has actually merged.
+- **No open pull requests, and no open issues other than this story's own (#301).** Stories S-001 to S-142 are all closed; S-037 and S-134 were closed as *not planned*.
+- Merged on 8 Dec 2026: S-135 (#285), S-136 (#287), S-137 (#290), S-138 (#291), S-139 (#293), S-140 (#295), S-141 (#298), S-142 (#300).
+- **`develop` is 140 commits ahead of `main`, and the repository has no version tags at all.** Nothing has been released and Phase 1 has never been cut to `main`. Whether to tag a `v0.1.0` is the tech lead's decision, not scheduled.
+- **Milestones are barely used:** Sprint 1 holds 31 closed issues and Sprint 4 holds 4; Sprint 2 and Sprint 3 are empty, though roughly a hundred stories passed through in between. Milestone hygiene has not been kept up.
+- cbor2 stays pinned at 5.9.0 across simulator and backend with `<6` ceilings; the 6.x upgrade is **deferred to Phase 2** (tech lead, PR #279, 7 Dec 2026; recorded in S-142). Do not propose it in Phase 1.
 
 ---
 
-**For the full, current picture — what is done, what is not, what is blocked on people rather than code, and what must never be done by an agent (opening a cloud account, editing CODEOWNERS, pushing to `develop`/`main`) — read [`AGENTS.md`](AGENTS.md) in full.** This file exists only as a shorter folder-level summary and must be kept consistent with it.
+## 3. What is genuinely blocking a real deployment
+
+1. **No AWS account has been opened.** ADR-0007's three gates must pass first and have not: written Siemens/Astec hosting confirmation, the free-tier-only IoT Core proof of concept (approved, not yet run), and a Tiger Cloud eligibility and sizing check. Agents never open cloud accounts. Until those pass, the Cognito pool, IoT Core rule, SQS queue, Terraform `apply` and the S3 buckets the audit copy and raw archive target stay code and local/mocked tests only (S-113 to S-117, S-124).
+2. **The EE's remaining hardware work:** ADR-0002 is unwritten, and the ESP32's real-hardware bring-up and the FRDM-to-ESP32 end-to-end test need the boards.
+3. **The backend's own deployment login**, distinct from the `tankapi_backend` application role already granted in S-104.
+4. **The dashboard has no deployment target** while the cloud gates are closed.
+
+---
+
+## 4. Known defects and alerts
+
+Not fixed; each needs scheduling by the tech lead.
+
+| Item | Detail |
+|---|---|
+| Broken workflow | **Fixed by S-144** (PR #305). `.github/workflows/audit-bucket-setup.yml`, added with S-117, held only comments — a manual AWS CLI runbook with no `on:`, `jobs:` or `name:` key — so GitHub started it on every push to `develop` and failed it each time, leaving the default branch red and hiding real failures. The runbook moved to `infrastructure/audit-bucket-setup.md` (`git mv`, history preserved) and no workflow replaced it: the bucket is created once by hand, after ADR-0007's gates. Nothing in it has been run and no AWS account exists. |
+| Dependabot alert | One open, **medium**: `vitest` in `dashboard/package.json`, path traversal / arbitrary file read via `@vitest/mocker`, affecting `>= 2.1.0, < 4.1.11`, patched in **4.1.11**, raised 7 Dec 2026. Medium does not block merges under ADR-0009 (High and Critical do). |
+| Stale remote branches | Six survived their squash-merges: `feature/S-081-refresh-agents-md`, `feature/S-082-backend-level-volume`, `feature/S-125-main-tank-screen`, `feature/S-126-colour-code-with-text`, `feature/S-131-board-overlay`, `feature/S-134-upgrade-cbor2` (the last from closed PR #279). Harmless, but branch auto-delete is not catching everything. |
+
+---
+
+## 5. Order of work
+
+There is no approved order beyond the story in hand (AGENTS.md section 10); the tech lead chooses each one. Do not infer a roadmap or a completion percentage from this file — read `docs/stories/README.md` for what has actually merged.
+
+Candidates after S-144, none ordered: upgrading vitest to 4.1.11 (S-145, PR #306); the ESP32's real-hardware and network bring-up; the FRDM-to-ESP32 end-to-end test; clock-sync wiring and watchdog proof on real hardware; the dashboard's deployment; and CHORE-03. ADR-0007's gates and ADR-0002 wait on people, not on code.
