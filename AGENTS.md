@@ -1,7 +1,7 @@
 # AGENTS.md — Tank-AI project rules for coding agents
 
 Read this file completely at the start of every session. It is the standing brief for Tank-AI (AI-assisted smart tank controller, repo `GamitPrince/tank-controller`).
-Last updated: 28 Nov 2026 (S-099). Source of truth for decisions is the ADRs in `docs/adr/` once pushed, then the per-feature spec you are given. If this file and a spec disagree, STOP and ask.
+Last updated: 8 Dec 2026 (S-141). Source of truth for decisions is the ADRs in `docs/adr/` once pushed, then the per-feature spec you are given. If this file and a spec disagree, STOP and ask.
 
 ---
 
