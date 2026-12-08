@@ -11,8 +11,14 @@ never sent to a device.
 Every ``/v1`` route sits on one router that checks the caller's token first
 (S-075) and records every service caller's request in the audit trail (S-080);
 ``/health`` stays open.
+
+The daily audit copy scheduler (S-117) starts on application startup and runs
+at a configurable UTC hour each day, copying all audit entries to S3 as JSONL.
 """
 
+import logging
+import os
+from contextlib import asynccontextmanager
 from importlib.metadata import version
 
 from fastapi import APIRouter, Depends, FastAPI
@@ -21,6 +27,7 @@ from pydantic import BaseModel
 from tankapi.alarm_acknowledge import router as alarm_acknowledge_router
 from tankapi.alarm_history import router as alarm_history_router
 from tankapi.audit import noting_requests, write_entries
+from tankapi.audit_copy import create_and_start_scheduler
 from tankapi.auth import require_caller
 from tankapi.claim import router as claim_router
 from tankapi.config_change_history import router as config_change_history_router
@@ -29,7 +36,10 @@ from tankapi.level_config_edit import router as level_config_edit_router
 from tankapi.limits_edit import router as limits_edit_router
 from tankapi.reading_minutes import router as reading_minutes_router
 from tankapi.readings import router as readings_router
+from tankapi.session import get_engine
 from tankapi.threshold_edit import router as threshold_edit_router
+
+log = logging.getLogger(__name__)
 
 DISTRIBUTION_NAME = "tankapi"
 HEALTH_OK = "ok"
@@ -62,7 +72,36 @@ v1.include_router(level_config_edit_router)
 v1.include_router(limits_edit_router)
 v1.include_router(claim_router)
 
-app = FastAPI(title="Tank-AI backend", version=APP_VERSION)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):  # noqa: ARG001
+    """Start the audit copy scheduler on startup; shut it down on shutdown."""
+    scheduler = None
+    try:
+        enabled = os.environ.get("TANKAPI_AUDIT_COPY_ENABLED", "").lower() == "true"
+        if enabled:
+            bucket = os.environ.get("TANKAPI_AUDIT_COPY_S3_BUCKET")
+            region = os.environ.get("TANKAPI_AUDIT_COPY_S3_REGION", "ap-southeast-2")
+            schedule_hour = int(os.environ.get("TANKAPI_AUDIT_COPY_SCHEDULE_HOUR", "2"))
+            if not bucket:
+                log.warning("TANKAPI_AUDIT_COPY_ENABLED but bucket not set; skipping")
+            else:
+                engine = get_engine()
+                scheduler = create_and_start_scheduler(engine, bucket, region, schedule_hour)
+    except Exception as e:
+        log.error("Error during app startup: %s", e)
+
+    yield
+
+    if scheduler:
+        try:
+            scheduler.shutdown()
+            log.info("Audit copy scheduler shut down")
+        except Exception as e:
+            log.error("Error shutting down audit copy scheduler: %s", e)
+
+
+app = FastAPI(title="Tank-AI backend", version=APP_VERSION, lifespan=lifespan)
 app.middleware("http")(write_entries)
 app.include_router(v1)
 

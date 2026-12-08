@@ -23,6 +23,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import boto3
 from apscheduler.schedulers.background import BackgroundScheduler
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
@@ -148,3 +149,25 @@ def start_audit_copy_scheduler(
     scheduler.start()
     log.info("Audit copy scheduler started: daily at %02d:00 UTC", schedule_hour)
     return scheduler
+
+
+def create_and_start_scheduler(
+    engine: Engine, bucket_name: str, region: str, schedule_hour: int = 2
+) -> BackgroundScheduler | None:
+    """Create S3 client and start the audit copy scheduler.
+
+    Args:
+        engine: SQLAlchemy engine.
+        bucket_name: S3 bucket name.
+        region: AWS region for S3.
+        schedule_hour: Hour (UTC, 0-23) to run the copy. Default: 2 AM.
+
+    Returns:
+        The scheduler instance (already started), or None on error.
+    """
+    try:
+        s3_client = boto3.client("s3", region_name=region)
+        return start_audit_copy_scheduler(engine, s3_client, bucket_name, schedule_hour)
+    except Exception as e:
+        log.error("Failed to create S3 client or start scheduler: %s", e)
+        return None
