@@ -59,6 +59,11 @@ export interface SignalDefinition {
   label: string;
   group: SignalGroup;
   unit: 'mA' | 'degC' | 'bool';
+  /**
+   * Multiply the transmitted integer by this to get `unit`, as
+   * interfaces/signals-v1.yaml says. The backend serves values as sent.
+   */
+  scale: number;
   /** The optocoupler channel, for digital signals only. */
   channel?: number;
   /** Valid range for an analogue or temperature reading. */
@@ -73,7 +78,7 @@ export const signals: readonly SignalDefinition[] = [
     name: 'level_radar_loop_current',
     label: 'Radar level',
     group: 'measurement',
-    unit: 'mA',
+    unit: 'mA', scale: 0.001,
     validRange: [4, 20],
   },
   {
@@ -81,23 +86,23 @@ export const signals: readonly SignalDefinition[] = [
     name: 'level_pressure_loop_current',
     label: 'Pressure level',
     group: 'measurement',
-    unit: 'mA',
+    unit: 'mA', scale: 0.001,
     validRange: [4, 20],
   },
 
-  { id: SignalId.TempUpperA, name: 'temp_product_upper_a', label: 'Upper A', group: 'measurement', unit: 'degC', validRange: [0, 200] },
-  { id: SignalId.TempUpperB, name: 'temp_product_upper_b', label: 'Upper B', group: 'measurement', unit: 'degC', validRange: [0, 200] },
-  { id: SignalId.TempMiddleA, name: 'temp_product_middle_a', label: 'Middle A', group: 'measurement', unit: 'degC', validRange: [0, 200] },
-  { id: SignalId.TempMiddleB, name: 'temp_product_middle_b', label: 'Middle B', group: 'measurement', unit: 'degC', validRange: [0, 200] },
-  { id: SignalId.TempBottomA, name: 'temp_product_bottom_a', label: 'Bottom A', group: 'measurement', unit: 'degC', validRange: [0, 200] },
-  { id: SignalId.TempBottomB, name: 'temp_product_bottom_b', label: 'Bottom B', group: 'measurement', unit: 'degC', validRange: [0, 200] },
+  { id: SignalId.TempUpperA, name: 'temp_product_upper_a', label: 'Upper A', group: 'measurement', unit: 'degC', scale: 0.01, validRange: [0, 200] },
+  { id: SignalId.TempUpperB, name: 'temp_product_upper_b', label: 'Upper B', group: 'measurement', unit: 'degC', scale: 0.01, validRange: [0, 200] },
+  { id: SignalId.TempMiddleA, name: 'temp_product_middle_a', label: 'Middle A', group: 'measurement', unit: 'degC', scale: 0.01, validRange: [0, 200] },
+  { id: SignalId.TempMiddleB, name: 'temp_product_middle_b', label: 'Middle B', group: 'measurement', unit: 'degC', scale: 0.01, validRange: [0, 200] },
+  { id: SignalId.TempBottomA, name: 'temp_product_bottom_a', label: 'Bottom A', group: 'measurement', unit: 'degC', scale: 0.01, validRange: [0, 200] },
+  { id: SignalId.TempBottomB, name: 'temp_product_bottom_b', label: 'Bottom B', group: 'measurement', unit: 'degC', scale: 0.01, validRange: [0, 200] },
 
   {
     id: SignalId.LevelSwitchHighHigh,
     name: 'level_switch_high_high',
     label: 'High-high level',
     group: 'safety_chain',
-    unit: 'bool',
+    unit: 'bool', scale: 1,
     channel: 1,
     trueMeans: 'high-high level reached, or the circuit is broken',
   },
@@ -106,25 +111,25 @@ export const signals: readonly SignalDefinition[] = [
     name: 'level_switch_low_low',
     label: 'Low-low level',
     group: 'safety_chain',
-    unit: 'bool',
+    unit: 'bool', scale: 1,
     channel: 2,
     trueMeans: 'low-low level reached, or the circuit is broken',
   },
 
-  { id: SignalId.AlarmLevelPressureLow, name: 'alarm_level_pressure_low', label: 'Pressure level low', group: 'alarm', unit: 'bool', channel: 10, trueMeans: 'alarm active, or the circuit is broken' },
-  { id: SignalId.AlarmLevelPressureHigh, name: 'alarm_level_pressure_high', label: 'Pressure level high', group: 'alarm', unit: 'bool', channel: 11, trueMeans: 'alarm active, or the circuit is broken' },
-  { id: SignalId.AlarmLevelRadarLow, name: 'alarm_level_radar_low', label: 'Radar level low', group: 'alarm', unit: 'bool', channel: 12, trueMeans: 'alarm active, or the circuit is broken' },
-  { id: SignalId.AlarmLevelRadarHigh, name: 'alarm_level_radar_high', label: 'Radar level high', group: 'alarm', unit: 'bool', channel: 13, trueMeans: 'alarm active, or the circuit is broken' },
-  { id: SignalId.AlarmTempMixtureLow, name: 'alarm_temp_mixture_low', label: 'Mixture temp low', group: 'alarm', unit: 'bool', channel: 14, trueMeans: 'alarm active, or the circuit is broken' },
-  { id: SignalId.AlarmDryRun, name: 'alarm_dry_run', label: 'Dry run', group: 'alarm', unit: 'bool', channel: 15, trueMeans: 'alarm active, or the circuit is broken' },
+  { id: SignalId.AlarmLevelPressureLow, name: 'alarm_level_pressure_low', label: 'Pressure level low', group: 'alarm', unit: 'bool', scale: 1, channel: 10, trueMeans: 'alarm active, or the circuit is broken' },
+  { id: SignalId.AlarmLevelPressureHigh, name: 'alarm_level_pressure_high', label: 'Pressure level high', group: 'alarm', unit: 'bool', scale: 1, channel: 11, trueMeans: 'alarm active, or the circuit is broken' },
+  { id: SignalId.AlarmLevelRadarLow, name: 'alarm_level_radar_low', label: 'Radar level low', group: 'alarm', unit: 'bool', scale: 1, channel: 12, trueMeans: 'alarm active, or the circuit is broken' },
+  { id: SignalId.AlarmLevelRadarHigh, name: 'alarm_level_radar_high', label: 'Radar level high', group: 'alarm', unit: 'bool', scale: 1, channel: 13, trueMeans: 'alarm active, or the circuit is broken' },
+  { id: SignalId.AlarmTempMixtureLow, name: 'alarm_temp_mixture_low', label: 'Mixture temp low', group: 'alarm', unit: 'bool', scale: 1, channel: 14, trueMeans: 'alarm active, or the circuit is broken' },
+  { id: SignalId.AlarmDryRun, name: 'alarm_dry_run', label: 'Dry run', group: 'alarm', unit: 'bool', scale: 1, channel: 15, trueMeans: 'alarm active, or the circuit is broken' },
 
-  { id: SignalId.StatusInletValve, name: 'status_inlet_valve', label: 'Inlet valve', group: 'equipment_status', unit: 'bool', channel: 3, trueMeans: 'valve open' },
-  { id: SignalId.StatusInletPump, name: 'status_inlet_pump', label: 'Inlet pump', group: 'equipment_status', unit: 'bool', channel: 4, trueMeans: 'pump running' },
-  { id: SignalId.StatusOutletPump, name: 'status_outlet_pump', label: 'Outlet pump', group: 'equipment_status', unit: 'bool', channel: 5, trueMeans: 'pump running' },
-  { id: SignalId.StatusOutletValve, name: 'status_outlet_valve', label: 'Outlet valve', group: 'equipment_status', unit: 'bool', channel: 6, trueMeans: 'valve open' },
-  { id: SignalId.StatusMixtureMotor, name: 'status_mixture_motor', label: 'Mixture motor', group: 'equipment_status', unit: 'bool', channel: 7, trueMeans: 'motor running' },
-  { id: SignalId.StatusBaseHeater, name: 'status_base_heater', label: 'Base heater', group: 'equipment_status', unit: 'bool', channel: 8, trueMeans: 'heater on' },
-  { id: SignalId.StatusMainHeater, name: 'status_main_heater', label: 'Main heater', group: 'equipment_status', unit: 'bool', channel: 9, trueMeans: 'heater on' },
+  { id: SignalId.StatusInletValve, name: 'status_inlet_valve', label: 'Inlet valve', group: 'equipment_status', unit: 'bool', scale: 1, channel: 3, trueMeans: 'valve open' },
+  { id: SignalId.StatusInletPump, name: 'status_inlet_pump', label: 'Inlet pump', group: 'equipment_status', unit: 'bool', scale: 1, channel: 4, trueMeans: 'pump running' },
+  { id: SignalId.StatusOutletPump, name: 'status_outlet_pump', label: 'Outlet pump', group: 'equipment_status', unit: 'bool', scale: 1, channel: 5, trueMeans: 'pump running' },
+  { id: SignalId.StatusOutletValve, name: 'status_outlet_valve', label: 'Outlet valve', group: 'equipment_status', unit: 'bool', scale: 1, channel: 6, trueMeans: 'valve open' },
+  { id: SignalId.StatusMixtureMotor, name: 'status_mixture_motor', label: 'Mixture motor', group: 'equipment_status', unit: 'bool', scale: 1, channel: 7, trueMeans: 'motor running' },
+  { id: SignalId.StatusBaseHeater, name: 'status_base_heater', label: 'Base heater', group: 'equipment_status', unit: 'bool', scale: 1, channel: 8, trueMeans: 'heater on' },
+  { id: SignalId.StatusMainHeater, name: 'status_main_heater', label: 'Main heater', group: 'equipment_status', unit: 'bool', scale: 1, channel: 9, trueMeans: 'heater on' },
 ] as const;
 
 const byId = new Map(signals.map((s) => [s.id, s]));

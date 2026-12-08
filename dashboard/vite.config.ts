@@ -1,8 +1,11 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 
-export default defineConfig({
+/** Where the dev server sends /v1 when VITE_API_PROXY_TARGET is not set. */
+const DEFAULT_API_TARGET = 'http://127.0.0.1:8000';
+
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
   resolve: {
     // Mirrors the "paths" entry in tsconfig.json and the alias in
@@ -14,6 +17,12 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // The backend has no CORS rule (S-137 [Confirm] 2), so in development the
+    // browser calls /v1 on this server and Vite passes it on to the backend.
+    // Only the read routes are used; the proxy itself forwards whatever it gets.
+    proxy: {
+      '/v1': loadEnv(mode, process.cwd(), '').VITE_API_PROXY_TARGET || DEFAULT_API_TARGET,
+    },
   },
   build: {
     outDir: 'dist',
@@ -22,4 +31,4 @@ export default defineConfig({
   preview: {
     port: 4173,
   },
-});
+}));

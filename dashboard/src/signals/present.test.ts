@@ -17,6 +17,8 @@ describe('resolveState', () => {
     expect(resolveState('failed-sensor', 'live')).toBe('fault');
     expect(resolveState('fault', 'live')).toBe('fault');
     expect(resolveState('unconfigured', 'live')).toBe('unknown');
+    // The device's own stale flag is never shown as a current reading.
+    expect(resolveState('stale', 'live')).toBe('stale');
   });
 
   // The rule that matters most: a fault the device stopped reporting must not
