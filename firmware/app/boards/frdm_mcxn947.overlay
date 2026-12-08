@@ -1,5 +1,5 @@
 /*
- * FRDM-MCXN947 board overlay for Tank-AI Phase 1
+ * FRDM-MCXN947 board overlay for Tank-AI Phase 1 (S-131)
  * Pin configuration provided by EE, 2026-12-08
  *
  * Layout:
@@ -13,7 +13,7 @@
  * Equipment status: DI3–DI9 (valve, pump, motor, heater)
  *   Debounce: 5 s, normally open
  *
- * No writes to any safety-chain signal.
+ * No writes to any safety-chain signal (input-only).
  */
 
 &spi1 {
