@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-// The settings src/api/client.ts reads (S-137). See dashboard/.env.example.
+// The settings src/api/client.ts reads (S-137). See dashboard/env.example.
 interface ImportMetaEnv {
   readonly VITE_API_MODE?: string;
   readonly VITE_API_BASE_URL?: string;

@@ -47,7 +47,7 @@ export class ConfigError extends Error {
 
 function required(env: EnvLike, name: string): string {
   const value = env[name]?.trim();
-  if (!value) throw new ConfigError(`VITE_API_MODE=http needs ${name}; see dashboard/.env.example`);
+  if (!value) throw new ConfigError(`VITE_API_MODE=http needs ${name}; see dashboard/env.example`);
   return value;
 }
 

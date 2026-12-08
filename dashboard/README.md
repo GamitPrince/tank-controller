@@ -22,7 +22,7 @@ browser's network tab to confirm: you will see only the Vite dev server's own mo
 
 ### Against the local backend (S-137)
 
-Copy `.env.example` to `.env.local` (ignored by Git) and set `VITE_API_MODE=http`, `VITE_API_TOKEN`,
+Copy `env.example` to `.env.local` (ignored by Git) and set `VITE_API_MODE=http`, `VITE_API_TOKEN`,
 `VITE_TANK_ID` and `VITE_DEVICE_ID`. `npm run dev` then sends `/v1` requests through Vite's proxy to
 `VITE_API_PROXY_TARGET` (default `http://127.0.0.1:8000`), since the backend has no CORS rule. The
 client (`src/api/http.ts`) only issues `GET` to the three read routes — latest values, alarm history
