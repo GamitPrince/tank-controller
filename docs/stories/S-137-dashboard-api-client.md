@@ -4,6 +4,12 @@
 - Epic: E5, Phase 1 dashboard. Points: 3. Priority: Should. Component: dashboard (`dashboard/`). Review flag: one collaborator other than the author (prinz-assists, QA owner). Not a safety path; `.github/`, `interfaces/` and `backend/` are not touched; no migration; **no new dependency** (the client uses the browser's `fetch`, the tests Vitest's `vi.fn`).
 - Follows S-127 (scaffold and mock client), S-128 (layout) and S-125 (main tank screen). Reads the endpoints of S-084/S-086, S-091/S-094 and S-118/S-135.
 
+## Split (decided by the tech lead, 8 Dec 2026)
+The approved scope came to about 1,650 changed lines, so it is delivered as two stories, each with its own issue and PR:
+- **S-137 (this story, #288): the client.** `errors.ts`, `adapt.ts`, `http.ts`, `client.ts` and their tests; the type additions (`stale` quality, `LevelStatus`, `cannot-evaluate`, nullable `timestamp_unix_ms`); `scale` in the catalogue; the `stale` case in `present.ts`; the Vite proxy and `.env.example`. `getTrend` is on the HTTP client's own type only. No hook, page or layout changes, so the screens still read the mock.
+- **S-138: wiring the screens** (`docs/stories/S-138-dashboard-screen-wiring.md`): `getTrend` on `TankApiClient`, the hooks and layout reading the selected client, `useTrend`, derived sensor health and recent events, the alarm states and standing count, and the http-mode docs.
+Acceptance criteria 6, 7 (the hooks part) and 9 move to S-138.
+
 ## Goal
 Let the dashboard show real plant data from the local FastAPI backend instead of fixtures, behind the same `TankApiClient` shape the screens already use, with a build-time switch between the mock and the real client. Errors, stale and time-unknown values must read as such, never as live.
 
