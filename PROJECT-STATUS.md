@@ -1,6 +1,6 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2026-12-08, after S-142 merged (PR #300, 11:31 UTC).
+**Last updated:** 2026-12-08, after S-143 merged (PR #302). S-144 (PR #305) and S-145 (PR #306) were open at the time of writing.
 **Status:** Phase 1 code is built and tested locally, story by story. No real AWS account exists, nothing is deployed, and nothing has ever been released. The EE's remaining hardware work and ADR-0007's three cloud gates are the outstanding blockers.
 
 This file is a short folder-level summary, refreshed as part of every story's Definition of Done (AGENTS.md section 8). The per-story status is the table in [`docs/stories/README.md`](docs/stories/README.md), which is the source of truth when the two disagree; the standing rules and the full state are in [`AGENTS.md`](AGENTS.md).
@@ -20,7 +20,7 @@ This file is a short folder-level summary, refreshed as part of every story's De
 | `interfaces/` | CBOR record schema and versioned signal list, current with the firmware, backend and dashboard. |
 | `docs/` | ADR-0003 to 0009 merged and amended. ADR-0001 is still Proposed; **ADR-0002 (hardware) is still unwritten and is the EE's**, even though the pin mapping it will record has been delivered. Every Phase 1 story has a spec in `docs/stories/`. |
 | `infrastructure/` | Terraform blueprints and a Cognito pre-token Lambda source exist as reviewed code, **never applied**. No Terraform state, no AWS account, no deployed resource. |
-| `scripts/` & `.github/` | CI jobs for firmware, simulator, backend, esp32 and dashboard, each with an 80% line-coverage gate, plus `pr-policy`, `interfaces-review` and a backend Docker build that pushes to GitHub Container Registry (not AWS). One workflow file is broken — see section 4. |
+| `scripts/` & `.github/` | CI jobs for firmware, simulator, backend, esp32 and dashboard, each with an 80% line-coverage gate, plus `pr-policy`, `interfaces-review` and a backend Docker build that pushes to GitHub Container Registry (not AWS). All five workflow files are valid since S-144. |
 
 ---
 
@@ -51,7 +51,7 @@ Not fixed; each needs scheduling by the tech lead.
 
 | Item | Detail |
 |---|---|
-| Broken workflow | `.github/workflows/audit-bucket-setup.yml` (added with S-117) contains only comments — a manual AWS runbook with no `on:`, `jobs:` or `name:` key — so GitHub tries to run it on every push to `develop` and fails with a workflow-file error. It failed on the last two pushes. The fix (move the content to docs and delete the workflow) edits `.github/`, which needs its own story and the tech lead's go-ahead per AGENTS.md section 11. |
+| Broken workflow | **Fixed by S-144** (PR #305). `.github/workflows/audit-bucket-setup.yml`, added with S-117, held only comments — a manual AWS CLI runbook with no `on:`, `jobs:` or `name:` key — so GitHub started it on every push to `develop` and failed it each time, leaving the default branch red and hiding real failures. The runbook moved to `infrastructure/audit-bucket-setup.md` (`git mv`, history preserved) and no workflow replaced it: the bucket is created once by hand, after ADR-0007's gates. Nothing in it has been run and no AWS account exists. |
 | Dependabot alert | One open, **medium**: `vitest` in `dashboard/package.json`, path traversal / arbitrary file read via `@vitest/mocker`, affecting `>= 2.1.0, < 4.1.11`, patched in **4.1.11**, raised 7 Dec 2026. Medium does not block merges under ADR-0009 (High and Critical do). |
 | Stale remote branches | Six survived their squash-merges: `feature/S-081-refresh-agents-md`, `feature/S-082-backend-level-volume`, `feature/S-125-main-tank-screen`, `feature/S-126-colour-code-with-text`, `feature/S-131-board-overlay`, `feature/S-134-upgrade-cbor2` (the last from closed PR #279). Harmless, but branch auto-delete is not catching everything. |
 
@@ -61,4 +61,4 @@ Not fixed; each needs scheduling by the tech lead.
 
 There is no approved order beyond the story in hand (AGENTS.md section 10); the tech lead chooses each one. Do not infer a roadmap or a completion percentage from this file — read `docs/stories/README.md` for what has actually merged.
 
-Candidates after S-143, none ordered: fixing the broken `audit-bucket-setup.yml` workflow; upgrading vitest to 4.1.11; the ESP32's real-hardware and network bring-up; the FRDM-to-ESP32 end-to-end test; clock-sync wiring and watchdog proof on real hardware; the dashboard's deployment; and CHORE-03. ADR-0007's gates and ADR-0002 wait on people, not on code.
+Candidates after S-144, none ordered: upgrading vitest to 4.1.11 (S-145, PR #306); the ESP32's real-hardware and network bring-up; the FRDM-to-ESP32 end-to-end test; clock-sync wiring and watchdog proof on real hardware; the dashboard's deployment; and CHORE-03. ADR-0007's gates and ADR-0002 wait on people, not on code.
