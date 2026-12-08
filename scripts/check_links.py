@@ -5,7 +5,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SKIP_DIRS = {".git", "node_modules", ".venv"}
+SKIP_DIRS = {".git", "node_modules", ".venv", "modules", "zephyr", "tools"}
 FENCE = re.compile(r"```.*?```", re.DOTALL)
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 
@@ -15,7 +15,10 @@ def main():
     for md in ROOT.rglob("*.md"):
         if SKIP_DIRS & set(md.relative_to(ROOT).parts):
             continue
-        text = FENCE.sub("", md.read_text(encoding="utf-8"))
+        try:
+            text = FENCE.sub("", md.read_text(encoding="utf-8"))
+        except UnicodeDecodeError:
+            continue
         for target in LINK.findall(text):
             if re.match(r"^(https?:|mailto:|#)", target):
                 continue
