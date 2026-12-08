@@ -135,6 +135,7 @@ Not on the story card. Repo infrastructure identified while working through Phas
 | S-128 | Dashboard layout and interactions | 3 | **Done** (S-128, #265) | Spec: [`S-128-dashboard-layout-interactions.md`](S-128-dashboard-layout-interactions.md). DashboardLayout/Sidebar/TopBar, plant/tank selection, day/night theme, navigation between pages |
 | S-129 | One-screen overview and tank mimic | 3 | **Done** (S-129, #267) | Spec: [`S-129-one-screen-overview.md`](S-129-one-screen-overview.md). OverviewPage with KPI cards, six-temperature tank schematic, 1H/6H/24H/7D trends, 16-channel digital inputs, sensor health panel, recent events |
 | S-130 | Upgrade Vite and Vitest past advisories | 1 | **Done** (S-130, #269) | Spec: [`S-130-vite-vitest-upgrade.md`](S-130-vite-vitest-upgrade.md). Chore. Upgrade Vite and Vitest to clear shipped open advisories |
+| S-131 | FRDM board overlay and real hardware integration | 2 | **In progress** | Spec: [`S-131-board-overlay.md`](S-131-board-overlay.md). P1-10 on the original card; unblocks bench FAT. FRDM-MCXN947 board overlay (`firmware/app/boards/frdm_mcxn947.overlay`) with EE pin configuration: six MAX31865 chip selects, AD4111 analog inputs, 16 GPIO inputs (DI1–DI16, channel 16 spare). Pin mapping from EE, 2026-12-08. Proves no write path to safety chain. Test record kept private (EE) |
 
 Decided 26 Nov 2026 and done as their own stories: removing `gateway/` (S-055), moving the link library to `shared/link-protocol/` (S-056), blocking cppcheck and caching the Zephyr tree (S-057).
 
