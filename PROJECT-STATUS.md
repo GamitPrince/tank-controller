@@ -1,6 +1,6 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2026-12-08, after S-143 merged (PR #302). S-144 (PR #305) and S-145 (PR #306) were open at the time of writing.
+**Last updated:** 2026-12-08, after S-145 merged (PR #306). S-144 and S-145 are both merged.
 **Status:** Phase 1 code is built and tested locally, story by story. No real AWS account exists, nothing is deployed, and nothing has ever been released. The EE's remaining hardware work and ADR-0007's three cloud gates are the outstanding blockers.
 
 This file is a short folder-level summary, refreshed as part of every story's Definition of Done (AGENTS.md section 8). The per-story status is the table in [`docs/stories/README.md`](docs/stories/README.md), which is the source of truth when the two disagree; the standing rules and the full state are in [`AGENTS.md`](AGENTS.md).
@@ -28,8 +28,8 @@ This file is a short folder-level summary, refreshed as part of every story's De
 
 Read from GitHub on 2026-12-08 after PR #300 merged:
 
-- **No open pull requests, and no open issues other than this story's own (#301).** Stories S-001 to S-142 are all closed; S-037 and S-134 were closed as *not planned*.
-- Merged on 8 Dec 2026: S-135 (#285), S-136 (#287), S-137 (#290), S-138 (#291), S-139 (#293), S-140 (#295), S-141 (#298), S-142 (#300).
+- **No open pull requests and no open issues other than story #307 (S-145 tracking issue).** Stories S-001 to S-145 are all closed or in progress; S-037 and S-134 were closed as *not planned*.
+- Merged on 8 Dec 2026: S-135 (#285), S-136 (#287), S-137 (#290), S-138 (#291), S-139 (#293), S-140 (#295), S-141 (#298), S-142 (#300), S-143 (#302), S-144 (#305), S-145 (#306).
 - **`develop` is 140 commits ahead of `main`, and the repository has no version tags at all.** Nothing has been released and Phase 1 has never been cut to `main`. Whether to tag a `v0.1.0` is the tech lead's decision, not scheduled.
 - **Milestones are barely used:** Sprint 1 holds 31 closed issues and Sprint 4 holds 4; Sprint 2 and Sprint 3 are empty, though roughly a hundred stories passed through in between. Milestone hygiene has not been kept up.
 - cbor2 stays pinned at 5.9.0 across simulator and backend with `<6` ceilings; the 6.x upgrade is **deferred to Phase 2** (tech lead, PR #279, 7 Dec 2026; recorded in S-142). Do not propose it in Phase 1.
@@ -51,8 +51,8 @@ Not fixed; each needs scheduling by the tech lead.
 
 | Item | Detail |
 |---|---|
-| Broken workflow | **Fixed by S-144** (PR #305). `.github/workflows/audit-bucket-setup.yml`, added with S-117, held only comments — a manual AWS CLI runbook with no `on:`, `jobs:` or `name:` key — so GitHub started it on every push to `develop` and failed it each time, leaving the default branch red and hiding real failures. The runbook moved to `infrastructure/audit-bucket-setup.md` (`git mv`, history preserved) and no workflow replaced it: the bucket is created once by hand, after ADR-0007's gates. Nothing in it has been run and no AWS account exists. |
-| Dependabot alert | One open, **medium**: `vitest` in `dashboard/package.json`, path traversal / arbitrary file read via `@vitest/mocker`, affecting `>= 2.1.0, < 4.1.11`, patched in **4.1.11**, raised 7 Dec 2026. Medium does not block merges under ADR-0009 (High and Critical do). |
+| Broken workflow | **Fixed by S-144** (PR #305). `.github/workflows/audit-bucket-setup.yml`, added with S-117, held only comments � a manual AWS CLI runbook with no `on:`, `jobs:` or `name:` key � so GitHub started it on every push to `develop` and failed it each time. The runbook moved to `infrastructure/audit-bucket-setup.md` and no workflow replaced it. Nothing in it has been run and no AWS account exists. |
+| Dependabot alert | **Cleared by S-145** (PR #306): `vitest`, `@vitest/coverage-v8` and `@vitest/ui` moved from `^3.2.7` to `^4.1.11` (resolved 4.1.12), the only patched version for the `@vitest/mocker` path-traversal advisory (medium, `>= 2.1.0, < 4.1.11`, raised 7 Dec 2026). Test-only devDependencies; 276 tests and the 80% coverage gate pass unchanged on the new major. `npm audit` no longer reports it. Six **high** findings remain, all one pre-existing root cause (`minimatch` ReDoS via the `@typescript-eslint` 6.x and `eslint` 8 stack); Dependabot has not raised them and clearing them means a major ESLint upgrade — not scheduled. |
 | Stale remote branches | Six survived their squash-merges: `feature/S-081-refresh-agents-md`, `feature/S-082-backend-level-volume`, `feature/S-125-main-tank-screen`, `feature/S-126-colour-code-with-text`, `feature/S-131-board-overlay`, `feature/S-134-upgrade-cbor2` (the last from closed PR #279). Harmless, but branch auto-delete is not catching everything. |
 
 ---
@@ -61,4 +61,4 @@ Not fixed; each needs scheduling by the tech lead.
 
 There is no approved order beyond the story in hand (AGENTS.md section 10); the tech lead chooses each one. Do not infer a roadmap or a completion percentage from this file — read `docs/stories/README.md` for what has actually merged.
 
-Candidates after S-144, none ordered: upgrading vitest to 4.1.11 (S-145, PR #306); the ESP32's real-hardware and network bring-up; the FRDM-to-ESP32 end-to-end test; clock-sync wiring and watchdog proof on real hardware; the dashboard's deployment; and CHORE-03. ADR-0007's gates and ADR-0002 wait on people, not on code.
+Candidates after S-145, none ordered: the ESP32's real-hardware and network bring-up; the FRDM-to-ESP32 end-to-end test; clock-sync wiring and watchdog proof on real hardware; the dashboard's deployment; and CHORE-03. ADR-0007's gates and ADR-0002 wait on people, not on code.
