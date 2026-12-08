@@ -91,9 +91,7 @@ async def lifespan(app: FastAPI):  # noqa: ARG001
                     engine = get_engine()
                     s3_client = boto3.client("s3", region_name=region)
                     scheduler = start_audit_copy_scheduler(engine, s3_client, bucket, schedule_hour)
-                    log.info(
-                        "Audit copy scheduler started: daily at %02d:00 UTC", schedule_hour
-                    )
+                    log.info("Audit copy scheduler started: daily at %02d:00 UTC", schedule_hour)
                 except Exception as e:
                     log.error("Failed to start audit copy scheduler: %s", e)
     except Exception as e:
