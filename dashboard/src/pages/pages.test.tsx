@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -9,6 +9,8 @@ import LoginPage from './LoginPage';
 import DashboardLayout from '@/layouts/DashboardLayout';
 import { ThemeProvider } from '@/theme/ThemeContext';
 import { plants } from '@/api/fixtures';
+import { mockClient } from '@/api/mock';
+import { ApiError } from '@/api/errors';
 
 function renderRoute(initialRoute: string): ReturnType<typeof render> {
   return render(
@@ -64,6 +66,18 @@ describe('OverviewPage', () => {
     const range = screen.getByRole('combobox', { name: '' });
     await userEvent.selectOptions(range, '7D');
     expect(range).toHaveValue('7D');
+  });
+});
+
+describe('OverviewPage trend errors', () => {
+  it('says why the trend is missing instead of drawing an empty chart as data', async () => {
+    const spy = vi.spyOn(mockClient, 'getTrend').mockRejectedValue(new ApiError('not-supported'));
+    renderRoute('/overview');
+
+    expect(
+      await screen.findByText('Temperature trend: Not available yet for this range'),
+    ).toBeInTheDocument();
+    spy.mockRestore();
   });
 });
 

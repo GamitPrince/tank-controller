@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import Sidebar from './Sidebar';
 import DashboardHeader from './DashboardHeader';
 import { navItemForPath } from './navigation';
-import { plants } from '@/api/fixtures';
+import { apiConfig } from '@/api/client';
 import { raisedAlarms, useAlarms } from '@/hooks/useAlarms';
 import { useLatestData } from '@/hooks/useLatestData';
 import type { AlarmEvent, LatestResponse, Plant, Tank } from '@/types/index';
@@ -16,7 +16,7 @@ export interface DashboardContext {
   alarms: AlarmEvent[];
   isLoading: boolean;
   error: string | null;
-  /** Changes on every refresh, so a panel can refetch fixture data. */
+  /** Changes on every refresh, so a panel can refetch its data. */
   refreshNonce: number;
 }
 
@@ -24,6 +24,9 @@ export interface DashboardContext {
 export function useDashboardContext(): DashboardContext {
   return useOutletContext<DashboardContext>();
 }
+
+/** The plants the header offers: fixtures, or the one configured tank (S-137). */
+const plants = apiConfig.plants;
 
 export default function DashboardLayout(): JSX.Element {
   const [plantId, setPlantId] = useState(plants[0].id);

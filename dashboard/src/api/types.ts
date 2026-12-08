@@ -1,3 +1,5 @@
+import type { TimeRange, TrendPoint } from '@/types/index';
+
 // The backend contract, as the dashboard sees it.
 //
 // Written by hand: generating types from the backend's OpenAPI document is
@@ -105,4 +107,6 @@ export interface AlarmsResponse {
 export interface TankApiClient {
   getLatest(deviceId: string): Promise<LatestResponse>;
   getAlarms(tankId: string): Promise<AlarmsResponse>;
+  /** The six PT100s over a range, oldest first; a gap is null, never zero. */
+  getTrend(tankId: string, range: TimeRange): Promise<TrendPoint[]>;
 }

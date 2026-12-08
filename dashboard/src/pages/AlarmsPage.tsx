@@ -1,6 +1,6 @@
 import Card from '@/components/Card';
 import Badge from '@/components/Badge';
-import { useAlarms } from '@/hooks/useAlarms';
+import { alarmBadge, useAlarms } from '@/hooks/useAlarms';
 import { useDashboardContext } from '@/layouts/DashboardLayout';
 import { signalById } from '@/signals/catalog';
 import { formatDateAndTime } from '@/format';
@@ -64,8 +64,8 @@ export default function AlarmsPage(): JSX.Element {
                   {signalById(alarm.signal_id)?.label ?? alarm.signal_id}
                 </td>
                 <td className="py-sm">
-                  <Badge state={alarm.state === 'raised' ? 'fault' : 'good'}>
-                    {alarm.state === 'raised' ? 'Raised' : 'Cleared'}
+                  <Badge state={alarmBadge(alarm.state).state}>
+                    {alarmBadge(alarm.state).word}
                   </Badge>
                 </td>
                 <td className="text-ink py-sm opacity-80">

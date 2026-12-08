@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Bell, Layers, Thermometer, Waves } from 'lucide-react';
 import KPICard from '@/components/KPICard';
 import TankSchematic from '@/components/TankSchematic';
@@ -6,10 +6,11 @@ import TrendChart from '@/components/TrendChart';
 import DigitalInputsGrid from '@/components/DigitalInputsGrid';
 import SensorHealthPanel from '@/components/SensorHealthPanel';
 import RecentEventsPanel from '@/components/RecentEventsPanel';
-import { mockClient } from '@/api/mock';
 import { raisedAlarms } from '@/hooks/useAlarms';
+import { useTrend } from '@/hooks/useTrend';
 import { useDashboardContext } from '@/layouts/DashboardLayout';
 import { signalById, temperatureIds } from '@/signals/catalog';
+import { recentEventsFrom, sensorHealthFrom } from '@/signals/derive';
 import {
   alarmCountSummary,
   levelSummary,
@@ -33,15 +34,12 @@ export default function OverviewPage(): JSX.Element {
   const { tank, latest, alarms, isLoading, error, refreshNonce } = useDashboardContext();
   const [range, setRange] = useState<TimeRange>('24H');
 
-  // The fixture client reads the clock on every call, so these are recomputed
-  // when the refresh control is used as well as when the range changes. The
-  // nonce is the dependency that makes the refresh reach them; the linter
-  // cannot see that because the client is not itself a value here.
-  /* eslint-disable react-hooks/exhaustive-deps */
-  const trend = useMemo(() => mockClient.getTrend(range), [range, refreshNonce]);
-  const health = useMemo(() => mockClient.getSensorHealth(), [refreshNonce]);
-  const events = useMemo(() => mockClient.getRecentEvents(), [refreshNonce]);
-  /* eslint-enable react-hooks/exhaustive-deps */
+  // The trend is fetched again when the range, the tank or the refresh nonce
+  // changes. Sensor health and recent events are worked out from the readings
+  // and alarms already on screen (S-137), never taken from fixtures.
+  const { points: trend, error: trendError } = useTrend(tank.id, range, refreshNonce);
+  const health = sensorHealthFrom(latest);
+  const events = recentEventsFrom(alarms);
 
   if (isLoading && !latest) {
     return (
@@ -129,6 +127,11 @@ export default function OverviewPage(): JSX.Element {
         <TankSchematic latest={latest} tankName={tank.name} />
 
         <div className="flex min-h-0 flex-col gap-4">
+          {trendError && (
+            <p role="status" className="surface-panel text-ink rounded-lg px-3 py-2 text-sm">
+              Temperature trend: {trendError}
+            </p>
+          )}
           <TrendChart points={trend} range={range} onRangeChange={setRange} />
           {/* Side by side from the width at which the row splits in two.
               Below it the row is a single column, so these two have the

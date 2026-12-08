@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
-import { mockClient } from '@/api/mock';
+import { apiClient, apiConfig } from '@/api/client';
 import type { LatestResponse, TankApiClient } from '@/api/types';
 
 /**
- * How often the newest values are fetched.
+ * How often the newest values are fetched: fast against the mock, every 5 s
+ * against the backend unless VITE_POLL_INTERVAL_MS says otherwise.
  *
  * ADR-0008 settles on server-sent events with polling as the fallback. This
- * is the polling path; the event stream arrives with the real client, and
- * because both sit behind this hook no screen has to change for it.
+ * is the polling path; the backend has no event stream yet (S-137 [Confirm]
+ * 2), and because both would sit behind this hook no screen has to change.
  */
-export const POLL_INTERVAL_MS = 200;
+export const POLL_INTERVAL_MS = apiConfig.pollIntervalMs;
 
 export interface LatestDataState {
   latest: LatestResponse | null;
@@ -21,7 +22,7 @@ export interface LatestDataState {
 
 export function useLatestData(
   deviceId: string,
-  client: TankApiClient = mockClient,
+  client: TankApiClient = apiClient,
   intervalMs: number = POLL_INTERVAL_MS,
 ): LatestDataState {
   const [state, setState] = useState<LatestDataState>({

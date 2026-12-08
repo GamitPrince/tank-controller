@@ -14,6 +14,7 @@ const KIND_SEVERITY: Record<RecentEventKind, { state: SignalState; word: string 
   reading: { state: 'unknown', word: 'Info' },
   alarm_raised: { state: 'fault', word: 'Alarm' },
   alarm_cleared: { state: 'good', word: 'Cleared' },
+  alarm_unknown: { state: 'unknown', word: 'Cannot evaluate' },
 };
 
 /** Where the entry stands now, which is not the same as how serious it is. */
@@ -21,6 +22,7 @@ const KIND_STATUS: Record<RecentEventKind, { state: SignalState; word: string }>
   reading: { state: 'good', word: 'Resolved' },
   alarm_raised: { state: 'fault', word: 'Standing' },
   alarm_cleared: { state: 'good', word: 'Resolved' },
+  alarm_unknown: { state: 'unknown', word: 'Standing' },
 };
 
 const COLUMNS = ['Time', 'Severity', 'Source', 'Event', 'Status'] as const;
