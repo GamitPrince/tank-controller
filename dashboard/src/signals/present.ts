@@ -35,6 +35,8 @@ export const NO_VALUE = '—';
 
 const qualityState: Record<Quality, SignalState> = {
   good: 'good',
+  // The device's own flag that it did not refresh the reading: not current.
+  stale: 'stale',
   'out-of-range': 'warning',
   'failed-sensor': 'fault',
   fault: 'fault',
