@@ -53,4 +53,4 @@ Any other AGENTS.md section; the RSD and story cards; `AGENTS.md`'s "Last update
 `[Confirm]` Whether to also bump AGENTS.md's header date/story stamp (currently "28 Nov 2026 (S-099)") to reflect this refresh — left to the tech lead's review rather than decided here.
 
 ## PR checklist notes
-Branch `chore/S-141-refresh-agents-md` from `origin/develop`. Title `chore(docs): refresh AGENTS.md section 10 to the state after S-140 (S-141)`. `Closes #296`. All seven checklist items ticked honestly; "Tests added or updated" ticked as the docs-only check above. Co-author prinz-assists only.
+Branch `feature/S-141-refresh-agents-md` from `origin/develop` (the `chore/` prefix fails `pr-policy`, which only allows `feature`/`bugfix`/`hotfix`/`release`). Title `chore(docs): refresh AGENTS.md section 10 to the state after S-140 (S-141)`. `Closes #296`. All seven checklist items ticked honestly; "Tests added or updated" ticked as the docs-only check above. Co-author prinz-assists only.
