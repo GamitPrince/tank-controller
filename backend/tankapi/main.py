@@ -21,14 +21,13 @@ import os
 from contextlib import asynccontextmanager
 from importlib.metadata import version
 
-import boto3
 from fastapi import APIRouter, Depends, FastAPI
 from pydantic import BaseModel
 
 from tankapi.alarm_acknowledge import router as alarm_acknowledge_router
 from tankapi.alarm_history import router as alarm_history_router
 from tankapi.audit import noting_requests, write_entries
-from tankapi.audit_copy import start_audit_copy_scheduler
+from tankapi.audit_copy import create_and_start_scheduler
 from tankapi.auth import require_caller
 from tankapi.claim import router as claim_router
 from tankapi.config_change_history import router as config_change_history_router
@@ -87,13 +86,8 @@ async def lifespan(app: FastAPI):  # noqa: ARG001
             if not bucket:
                 log.warning("TANKAPI_AUDIT_COPY_ENABLED but bucket not set; skipping")
             else:
-                try:
-                    engine = get_engine()
-                    s3_client = boto3.client("s3", region_name=region)
-                    scheduler = start_audit_copy_scheduler(engine, s3_client, bucket, schedule_hour)
-                    log.info("Audit copy scheduler started: daily at %02d:00 UTC", schedule_hour)
-                except Exception as e:
-                    log.error("Failed to start audit copy scheduler: %s", e)
+                engine = get_engine()
+                scheduler = create_and_start_scheduler(engine, bucket, region, schedule_hour)
     except Exception as e:
         log.error("Error during app startup: %s", e)
 
