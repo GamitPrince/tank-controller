@@ -13,21 +13,33 @@ Each aggregate carries the minute's timestamp, the signal ID, and the per-minute
 total samples, good samples, worst quality in the minute, min/max/avg of good samples, and
 count of good boolean samples that are true.
 
-An empty time range returns no rows. A time range with no aggregates (the signal was not sent,
-or no good samples exist in that minute) returns no rows for that signal/minute pair; a row
-only appears if the aggregate exists.
+A time range with no aggregates returns no rows; a row only appears if the aggregate has it.
+Where the aggregate does not exist (SQLite, which has no TimescaleDB) the answer is empty;
+any other database error is raised, never answered as an empty list (S-135).
 
 Scoping follows S-078 for a tank: a service caller sees every tank, and any other caller only
 the tanks of their own customer. Another customer's tank answers exactly as an unknown one does,
 so IDs cannot be probed. All service requests are recorded in the audit trail (S-080).
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel
-from sqlalchemy import select, text
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    Float,
+    Row,
+    Select,
+    SmallInteger,
+    String,
+    column,
+    inspect,
+    select,
+    table,
+)
 from sqlalchemy.orm import Session
 
 from tankapi.alarm_history import tank_visible
@@ -39,6 +51,21 @@ from tankapi.session import get_session
 # Thirty-one days per request: a month's minute readings in one call. [Confirm]
 MAX_RANGE_S = 31 * 86_400
 MAX_MINUTES = 1440
+READING_MINUTES = "reading_minutes"
+# The continuous aggregate of migration 0009; no model, since nothing but TimescaleDB writes it.
+MINUTES_TABLE = table(
+    READING_MINUTES,
+    column("device_id", String),
+    column("minute", DateTime(timezone=True)),
+    column("signal_id", BigInteger),
+    column("samples", BigInteger),
+    column("good_samples", BigInteger),
+    column("worst_quality", SmallInteger),
+    column("min_value", BigInteger),
+    column("max_value", BigInteger),
+    column("avg_value", Float),
+    column("true_samples", BigInteger),
+)
 
 
 class ReadingMinute(BaseModel):
@@ -82,85 +109,67 @@ def get_tank_reading_minutes(
     limit: Annotated[int, Query(ge=1, le=MAX_MINUTES)] = MAX_MINUTES,
 ) -> ReadingMinutesResponse:
     """The tank's per-minute aggregates in [start_time, end_time), newest first, at most limit."""
-    # Validate time range
+    if start_time.tzinfo is None or end_time.tzinfo is None:
+        raise HTTPException(HTTP_UNPROCESSABLE, "start_time and end_time need a timezone")
     if start_time >= end_time:
         raise HTTPException(HTTP_UNPROCESSABLE, "start_time must be before end_time")
     range_s = int((end_time - start_time).total_seconds())
     if range_s > MAX_RANGE_S:
         raise HTTPException(HTTP_UNPROCESSABLE, f"time range must be <= {MAX_RANGE_S} seconds")
 
-    # Verify tank exists and caller can access it
     if not tank_visible(session, caller, tank_id):
         raise HTTPException(HTTP_NOT_FOUND, NOT_FOUND)
 
-    # Get all device IDs assigned to the tank in the time range
-    device_ids = session.scalars(
-        select(AssignmentRow.device_id).where(
-            AssignmentRow.tank_id == tank_id,
-            AssignmentRow.valid_from_unix_s < int(end_time.timestamp()),
-            (AssignmentRow.valid_to_unix_s.is_(None))
-            | (AssignmentRow.valid_to_unix_s > int(start_time.timestamp())),
-        )
-    ).all()
+    device_ids = _tank_devices(session, tank_id, start_time, end_time)
+    if not device_ids or not _aggregate_exists(session):
+        return _response(tank_id, start_time, end_time, [], more=False)
 
-    if not device_ids:
-        # Tank has no devices in this time range
-        return ReadingMinutesResponse(
-            tank_id=tank_id,
-            start_time=start_time,
-            end_time=end_time,
-            minutes=[],
-            more=False,
-        )
+    rows = session.execute(_minutes_query(device_ids, start_time, end_time, limit)).all()
+    minutes = [_minute(row) for row in rows[:limit]]
+    return _response(tank_id, start_time, end_time, minutes, more=len(rows) > limit)
 
-    # Query reading_minutes for all device(s) in the time range
-    # On SQLite this will fail (no reading_minutes table), so handle gracefully
-    try:
-        query = text(
-            f"""
-            SELECT minute, signal_id, samples, good_samples, worst_quality,
-                   min_value, max_value, avg_value, true_samples
-            FROM reading_minutes
-            WHERE device_id IN ({",".join(["?" for _ in device_ids])})
-              AND minute >= ?
-              AND minute < ?
-            ORDER BY minute DESC, signal_id ASC
-            LIMIT ?
-            """
-        )
-        rows = session.execute(
-            query,
-            device_ids + [start_time, end_time, limit + 1],
-        ).all()
-    except Exception:
-        # On SQLite or if reading_minutes doesn't exist, return empty
-        return ReadingMinutesResponse(
-            tank_id=tank_id,
-            start_time=start_time,
-            end_time=end_time,
-            minutes=[],
-            more=False,
-        )
 
-    minutes = [
-        ReadingMinute(
-            minute=row[0],
-            signal_id=row[1],
-            samples=row[2],
-            good_samples=row[3],
-            worst_quality=row[4],
-            min_value=row[5],
-            max_value=row[6],
-            avg_value=row[7],
-            true_samples=row[8],
-        )
-        for row in rows[:limit]
-    ]
+def _tank_devices(session: Session, tank_id: int, start: datetime, end: datetime) -> list[str]:
+    """The devices assigned to the tank at any time in [start, end)."""
+    assigned = select(AssignmentRow.device_id).where(
+        AssignmentRow.tank_id == tank_id,
+        AssignmentRow.valid_from_unix_s < int(end.timestamp()),
+        AssignmentRow.valid_to_unix_s.is_(None)
+        | (AssignmentRow.valid_to_unix_s > int(start.timestamp())),
+    )
+    return list(session.scalars(assigned.distinct()).all())
 
+
+def _aggregate_exists(session: Session) -> bool:
+    """False only where S-100 made no aggregate (SQLite); any other failure is raised."""
+    return inspect(session.connection()).has_table(READING_MINUTES)
+
+
+def _minutes_query(device_ids: list[str], start: datetime, end: datetime, limit: int) -> Select:
+    # One row past the limit says whether older rows were left out.
+    return (
+        select(*MINUTES_TABLE.c[tuple(ReadingMinute.model_fields)])
+        .where(
+            MINUTES_TABLE.c.device_id.in_(device_ids),
+            MINUTES_TABLE.c.minute >= start.astimezone(UTC),
+            MINUTES_TABLE.c.minute < end.astimezone(UTC),
+        )
+        .order_by(MINUTES_TABLE.c.minute.desc(), MINUTES_TABLE.c.signal_id)
+        .limit(limit + 1)
+    )
+
+
+def _minute(row: Row) -> ReadingMinute:
+    minute = ReadingMinute.model_validate(row._asdict())
+    if minute.minute.tzinfo is None:
+        # SQLite keeps no offset; the aggregate's buckets are UTC (S-100).
+        minute.minute = minute.minute.replace(tzinfo=UTC)
+    return minute
+
+
+def _response(
+    tank_id: int, start: datetime, end: datetime, minutes: list[ReadingMinute], *, more: bool
+) -> ReadingMinutesResponse:
     return ReadingMinutesResponse(
-        tank_id=tank_id,
-        start_time=start_time,
-        end_time=end_time,
-        minutes=minutes,
-        more=len(rows) > limit,
+        tank_id=tank_id, start_time=start, end_time=end, minutes=minutes, more=more
     )

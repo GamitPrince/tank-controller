@@ -8,6 +8,7 @@ TEST DATA ONLY. Every customer, tank, device, person and number here is made up.
 """
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 
 import access_tokens
 import pytest
@@ -53,7 +54,7 @@ EXPECTED: dict[str, set[str]] = {
     "readings": ADD,
     "reading_samples": ADD,
     "gap_records": ADD,
-    "reading_minutes": set(),
+    "reading_minutes": READ,
     "alarm_thresholds": CLOSE,
     "level_configurations": CLOSE,
     "strapping_points": ADD,
@@ -130,7 +131,6 @@ def test_the_role_cannot_change_an_append_only_table(granted, table, change) -> 
         "TRUNCATE scan_records CASCADE",
         "INSERT INTO tanks (plant_id, name) VALUES (1, 'Tank 9')",
         "SELECT * FROM alembic_version",
-        "SELECT * FROM reading_minutes",
         "CREATE TABLE extra (id integer)",
         "ALTER TABLE readings ADD COLUMN extra integer",
         "CREATE INDEX extra ON readings (signal_id)",
@@ -185,13 +185,16 @@ def test_the_backend_runs_as_the_role(granted, backend, client) -> None:  # noqa
     assert [state for state, *_ in events(granted)] == ["high"]
     operator, admin = person("operator", 1), person("admin", 1)
     window = {"from": SET, "to": SET + 10}
+    start = datetime.fromtimestamp(SET, UTC)
+    minutes = {"start_time": start.isoformat(), "end_time": start.replace(hour=23).isoformat()}
     assert client.post("/v1/alarms/1/acknowledgement", json={}, headers=operator).status_code == 201
     reads = [
         client.get("/v1/tanks/1/alarms", params=window, headers=operator),
         client.get("/v1/devices/DEV-A/latest", headers=operator),
         client.get("/v1/devices/DEV-A/readings", params=window | {"signal": RADAR}, headers=admin),
+        client.get("/v1/tanks/1/readings/minutes", params=minutes, headers=operator),
     ]
-    assert [response.status_code for response in reads] == [200, 200, 200]
+    assert [response.status_code for response in reads] == [200, 200, 200, 200]
     edits = [
         client.put("/v1/tanks/1/alarm-thresholds", json=THRESHOLD_BODY, headers=staff()),
         client.put("/v1/tanks/1/level-configuration", json=LEVEL_BODY, headers=admin),
