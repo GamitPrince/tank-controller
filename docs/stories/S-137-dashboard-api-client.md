@@ -6,7 +6,7 @@
 
 ## Split (decided by the tech lead, 8 Dec 2026)
 The approved scope came to about 1,650 changed lines, so it is delivered as two stories, each with its own issue and PR:
-- **S-137 (this story, #288): the client.** `errors.ts`, `adapt.ts`, `http.ts`, `client.ts` and their tests; the type additions (`stale` quality, `LevelStatus`, `cannot-evaluate`, nullable `timestamp_unix_ms`); `scale` in the catalogue; the `stale` case in `present.ts`; the Vite proxy and `.env.example`. `getTrend` is on the HTTP client's own type only. No hook, page or layout changes, so the screens still read the mock.
+- **S-137 (this story, #288): the client.** `errors.ts`, `adapt.ts`, `http.ts`, `client.ts` and their tests; the type additions (`stale` quality, `LevelStatus`, `cannot-evaluate`, nullable `timestamp_unix_ms`); `scale` in the catalogue; the `stale` case in `present.ts`; the Vite proxy and `env.example`. `getTrend` is on the HTTP client's own type only. No hook, page or layout changes, so the screens still read the mock.
 - **S-138: wiring the screens** (`docs/stories/S-138-dashboard-screen-wiring.md`): `getTrend` on `TankApiClient`, the hooks and layout reading the selected client, `useTrend`, derived sensor health and recent events, the alarm states and standing count, and the http-mode docs.
 Acceptance criteria 6, 7 (the hooks part) and 9 move to S-138.
 
@@ -55,7 +55,7 @@ The S-127 types were transcribed before the endpoints were read, and differ. The
 - `dashboard/src/hooks/useTrend.ts` (new): fetches the trend on range change, with loading and error state.
 - `dashboard/src/pages/OverviewPage.tsx`: **data wiring only** — trend from `useTrend` instead of `mockClient.getTrend`; see `[Confirm]` 5 for sensor health and recent events. No layout or visual change.
 - `dashboard/vite.config.ts`: dev-server proxy `/v1` → `VITE_API_PROXY_TARGET` (default `http://127.0.0.1:8000`), because the backend has no CORS middleware and this story does not add one.
-- `dashboard/.env.example` (new, committed, no secrets): every variable with a placeholder.
+- `dashboard/env.example` (new, committed, no secrets): every variable with a placeholder. Named without the leading dot, like `backend/env.example`, because `pr-policy` refuses any path starting `.env`.
 - `dashboard/src/api/*.test.ts` (new) for `http`, `adapt`, `errors`, `client`; `hooks.test.ts` and `pages.test.tsx` extended.
 - `dashboard/README.md`, `dashboard/src/api/MOCK_API.md` (how to switch, how to run against the local backend), `CHANGELOG.md`, `docs/stories/README.md`.
 
@@ -109,4 +109,4 @@ Any backend change (new endpoints, CORS, SSE); the Cognito sign-in UI and token 
 7. `[Confirm]` The `TankApiClient` gains `getTrend(tankId, range)` (async). This changes the mock's `getTrend` signature and one line in `OverviewPage`. OK as "wiring data in"?
 
 ## PR checklist notes
-Branch `feature/S-137-dashboard-api-client` from `origin/develop`. Title `feat(dashboard): real API client for the dashboard (S-137)`. `Closes #288`. No safety path, no `interfaces/`, `.github/` or `backend/` change, no new dependency, no secret: `.env.local` stays ignored and `.env.example` holds placeholders only. Expected size near the 300-line guide; if the adapters and tests push past it, split the trend (`[Confirm]` 6) into its own story. Co-author prinz-assists.
+Branch `feature/S-137-dashboard-api-client` from `origin/develop`. Title `feat(dashboard): real API client for the dashboard (S-137)`. `Closes #288`. No safety path, no `interfaces/`, `.github/` or `backend/` change, no new dependency, no secret: `.env.local` stays ignored and `env.example` holds placeholders only. Expected size near the 300-line guide; if the adapters and tests push past it, split the trend (`[Confirm]` 6) into its own story. Co-author prinz-assists.
