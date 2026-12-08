@@ -18,7 +18,7 @@
 - `backend/tests/test_audit_copy.py` (new) — mock S3 and session, test copy logic, 80%+ coverage.
 - `backend/requirements.txt` — add APScheduler (or simpler `schedule` library).
 - `backend/env.example` — add `TANKAPI_AUDIT_COPY_ENABLED`, `TANKAPI_AUDIT_COPY_S3_BUCKET`, `TANKAPI_AUDIT_COPY_S3_REGION`, `TANKAPI_AUDIT_COPY_SCHEDULE_HOUR`.
-- `.github/workflows/audit-bucket-setup.yml` (optional, documentation) — AWS CLI steps to create bucket with Object Lock.
+- `infrastructure/audit-bucket-setup.md` (documentation) — AWS CLI steps to create bucket with Object Lock. Originally added at `.github/workflows/audit-bucket-setup.yml`; moved in S-144 because GitHub treated it as a workflow and failed it on every push.
 
 **Interfaces touched:** None (S3 bucket is external).
 
@@ -35,7 +35,7 @@
 3. ✓ Tests: 80%+ coverage, mock S3 and session, verify JSONL format, verify idempotence.
 4. ✓ Dependencies added to `requirements.txt`.
 5. ✓ `.env.example` updated with scheduler config.
-6. ✓ Optional: `audit-bucket-setup.yml` documents S3 bucket creation with Object Lock (Compliance mode, 365-day retention).
+6. ✓ Optional: `infrastructure/audit-bucket-setup.md` documents S3 bucket creation with Object Lock (Compliance mode, 365-day retention).
 
 **Test plan:**
 - Unit: mock boto3 S3 client, mock SQLAlchemy session with `audit_entries` rows.
