@@ -1,7 +1,7 @@
 # Tank-AI Phase 1 Project Status
 
-**Last Updated:** 2026-12-08 (S-130 merged, 100% Phase 1 feature-complete locally)  
-**Status:** Feature-complete, all acceptance criteria met; blocked on hardware & cloud deployment gates
+**Last Updated:** 2026-12-08 (S-131 board overlay in review, 100% Phase 1 feature-complete locally)  
+**Status:** Feature-complete, all acceptance criteria met; S-131 awaiting EE approval; blocked on hardware & cloud deployment gates
 
 ---
 
@@ -43,7 +43,7 @@
 
 ## 3. Story Completion
 
-**All Phase 1 Stories Complete (130 points):**
+**Phase 1 Stories: 131 Submitted, 130 Merged (131 points):**
 - Core: S-001–S-011, S-015, S-017 (ADRs, repo, signal list, CI scaffold)
 - Firmware: S-018–S-065, S-122–S-123 (all hardware layers, clock, watchdog)
 - Backend: S-066–S-110, S-112, S-117–S-120 (all data pipeline, persistence, config, Postgres, audit copy, claim, limits)
