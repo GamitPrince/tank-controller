@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- Dashboard test runner upgraded to vitest 4 (S-145). `vitest`, `@vitest/coverage-v8` and `@vitest/ui` move from `^3.2.7` to `^4.1.11` (resolved 4.1.12), clearing the repository's one open Dependabot alert: path traversal / arbitrary file read via `@vitest/mocker`, affecting `>= 2.1.0, < 4.1.11`, with 4.1.11 the only patched version and so no 3.x fix to take. All three are devDependencies, so nothing reaches the shipped bundle or any device, and `vite@^7.3.8` already satisfied vitest 4's peer requirement. The major version needed no change to any test or to the config: 15 test files, 276 tests, all passing, lines 98.89% (624/631) against the 80% gate, with type-check, ESLint and the production build clean. `dashboard/vitest.config.ts` also loses a duplicated `testTimeout: 20_000` key and its repeated comment, found while verifying the upgrade; the value and behaviour are unchanged.
+
 ### Added
 
 - Dashboard screens wired to the selected API client (S-138, split from S-137). The hooks and layout read the client `VITE_API_MODE` selects, so `http` mode shows the local backend's latest values, alarms and temperature trend for the one configured tank, polled every 5 s by default; `getTrend(tankId, range)` joins `TankApiClient` and `useTrend` fetches it, and the overview says why a trend is missing (24H and 7D in `http` mode). Sensor health and recent events are now derived from the readings and alarms (`dashboard/src/signals/derive.ts`) in both modes, so no fixture figure sits beside real data. The active-alarm count judges each alarm by its newest event, so a raised alarm later cleared no longer counts; a `cannot-evaluate` alarm is shown as standing, never cleared. Local run: 276 tests, 93.1% line coverage.
