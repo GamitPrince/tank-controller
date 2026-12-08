@@ -39,8 +39,6 @@ export interface MockClientOptions {
 export interface MockClient extends TankApiClient {
   getSensorHealth(): SensorHealth;
   getRecentEvents(): RecentEvent[];
-  /** Fixture trend data. There is no trend endpoint on the backend yet. */
-  getTrend(range: TimeRange): TrendPoint[];
   /** Flags one signal, replacing any fault already injected on it. */
   injectFault(fault: InjectedFault): void;
   /** Drops an injected fault, or all of them when no id is given. */
@@ -150,7 +148,7 @@ export function createMockClient(options: MockClientOptions = {}): MockClient {
       return buildRecentEvents(now());
     },
 
-    getTrend(range: TimeRange): TrendPoint[] {
+    async getTrend(_tankId: string, range: TimeRange): Promise<TrendPoint[]> {
       return buildTrend(range, now());
     },
 

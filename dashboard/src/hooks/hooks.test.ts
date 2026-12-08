@@ -1,12 +1,13 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { useLatestData } from './useLatestData';
-import { raisedAlarms, useAlarms } from './useAlarms';
+import { alarmBadge, raisedAlarms, useAlarms } from './useAlarms';
+import { useTrend } from './useTrend';
 import { createMockClient } from '@/api/mock';
 import { buildAlarms } from '@/api/fixtures';
 import { SignalId, signals } from '@/signals/catalog';
 import { FIXED_NOW } from '@/test/render';
-import type { AlarmsResponse, LatestResponse, TankApiClient } from '@/api/types';
+import type { AlarmEvent, AlarmsResponse, LatestResponse, TankApiClient } from '@/api/types';
 
 function fixedClient(): TankApiClient {
   return createMockClient({ now: () => FIXED_NOW });
@@ -98,6 +99,7 @@ describe('useLatestData', () => {
     const client: TankApiClient = {
       getLatest: () => Promise.reject('no'),
       getAlarms: () => Promise.resolve({ alarms: [], more: false }),
+      getTrend: () => Promise.resolve([]),
     };
 
     const { result } = renderHook(() => useLatestData('frdm-test-0001', client, 50));
@@ -168,6 +170,7 @@ describe('useAlarms', () => {
     const client: TankApiClient = {
       getLatest: () => Promise.resolve({} as LatestResponse),
       getAlarms: () => Promise.reject('no'),
+      getTrend: () => Promise.resolve([]),
     };
 
     const { result } = renderHook(() => useAlarms('tank-1', client, 50));
@@ -197,6 +200,7 @@ describe('useAlarms', () => {
     const client: TankApiClient = {
       getLatest: () => Promise.resolve({} as LatestResponse),
       getAlarms: () => Promise.resolve(empty),
+      getTrend: () => Promise.resolve([]),
     };
 
     const { result } = renderHook(() => useAlarms('tank-1', client));
@@ -216,5 +220,74 @@ describe('raisedAlarms', () => {
 
   it('returns nothing for an empty list', () => {
     expect(raisedAlarms([])).toEqual([]);
+  });
+
+  const alarm = (
+    event_id: number,
+    state: AlarmEvent['state'],
+    at: number,
+    threshold_id?: number,
+  ): AlarmEvent =>
+    ({
+      event_id,
+      threshold_id,
+      signal_id: SignalId.TempMiddleA,
+      value: null,
+      state,
+      timestamp_unix_ms: at,
+      acknowledged: null,
+    }) as AlarmEvent;
+
+  // The history keeps every change: a raised event later cleared is not standing.
+  it('judges each alarm by its newest event only', () => {
+    const history = [alarm(2, 'cleared', 200, 1), alarm(1, 'raised', 100, 1), alarm(3, 'raised', 150, 2)];
+    expect(raisedAlarms(history).map((a) => a.event_id)).toEqual([3]);
+  });
+
+  it('counts an alarm that cannot be evaluated as standing, never as cleared', () => {
+    expect(raisedAlarms([alarm(4, 'cannot-evaluate', 100, 1)])).toHaveLength(1);
+  });
+});
+
+describe('alarmBadge', () => {
+  it('names each state in words beside its colour', () => {
+    expect(alarmBadge('raised')).toEqual({ state: 'fault', word: 'Raised' });
+    expect(alarmBadge('cleared')).toEqual({ state: 'good', word: 'Cleared' });
+    expect(alarmBadge('cannot-evaluate')).toEqual({ state: 'unknown', word: 'Cannot evaluate' });
+  });
+});
+
+describe('useTrend', () => {
+  it('fetches the range it is given', async () => {
+    const client = fixedClient();
+    const getTrend = vi.spyOn(client, 'getTrend');
+    const { result, rerender } = renderHook(({ range }) => useTrend('tank-1', range, 0, client), {
+      initialProps: { range: '1H' as const as '1H' | '6H' },
+    });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.points.length).toBeGreaterThan(0);
+
+    rerender({ range: '6H' });
+    await waitFor(() => expect(getTrend).toHaveBeenLastCalledWith('tank-1', '6H'));
+  });
+
+  it('clears the points and reports the error when a fetch fails', async () => {
+    const client = fixedClient();
+    const { result, rerender } = renderHook(({ nonce }) => useTrend('tank-1', '1H', nonce, client), {
+      initialProps: { nonce: 0 },
+    });
+    await waitFor(() => expect(result.current.points.length).toBeGreaterThan(0));
+
+    vi.spyOn(client, 'getTrend').mockRejectedValue(new Error('Not available yet for this range'));
+    rerender({ nonce: 1 });
+    await waitFor(() => expect(result.current.error).toBe('Not available yet for this range'));
+    expect(result.current.points).toEqual([]);
+  });
+
+  it('reports a thrown non-error as a readable message', async () => {
+    const client = fixedClient();
+    vi.spyOn(client, 'getTrend').mockRejectedValue('no');
+    const { result } = renderHook(() => useTrend('tank-1', '1H', 0, client));
+    await waitFor(() => expect(result.current.error).toBe('Could not reach the server'));
   });
 });

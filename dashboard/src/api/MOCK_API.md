@@ -1,9 +1,9 @@
 # The mock API client
 
 `createMockClient()` implements `TankApiClient` (`src/api/types.ts`), the same shape the real HTTP
-client will implement once the backend is wired up. Every screen reaches the client only through
-`useLatestData` / `useAlarms` (`src/hooks/`), so swapping the mock for the real client later should
-not touch a screen.
+client (`src/api/http.ts`, S-137) implements. Every screen reaches the client only through
+`useLatestData` / `useAlarms` / `useTrend` (`src/hooks/`), and `src/api/client.ts` picks one from
+`VITE_API_MODE`: `mock` (the default, and what every test uses) or `http`.
 
 ```ts
 import { createMockClient } from '@/api/mock';
@@ -11,9 +11,9 @@ import { createMockClient } from '@/api/mock';
 const client = createMockClient();
 await client.getLatest('frdm-pilot-0001');   // GET /v1/devices/{device_id}/latest
 await client.getAlarms('tank-1');            // GET /v1/tanks/{tank_id}/alarms
-client.getSensorHealth();                    // not a backend endpoint yet — see below
+await client.getTrend('tank-1', '24H');      // GET /v1/tanks/{tank_id}/readings/minutes
+client.getSensorHealth();                    // fixture only — see below
 client.getRecentEvents();
-client.getTrend('24H');                      // not a backend endpoint yet — see below
 ```
 
 The app uses one shared instance, `mockClient`, exported from the same module, so an injected
@@ -26,16 +26,15 @@ fault is visible everywhere.
 slightly over time (`src/api/mock.ts`'s `withDrift`) so a screen can be seen updating rather than
 showing a frozen number.
 
-`getSensorHealth` and `getTrend` are not real backend endpoints — there is no sensor-health summary
-or trend endpoint yet. They exist here only so the Overview page's sensor-health panel and trend
-chart have something to render; when those endpoints are specced, this file's shape should follow
-them rather than invent its own.
+`getSensorHealth` and `getRecentEvents` are not backend endpoints, and since S-137 no screen calls
+them: the Overview page derives both panels from the latest values and alarm history
+(`src/signals/derive.ts`), so in `http` mode it never shows fixture figures beside real readings.
 
 ## Responses resolve instantly
 
 There is no artificial network delay (spec `[Confirm]` 2: deferred to Phase 2 if it is ever
 needed). The movement you see on screen comes from the poll interval
-(`POLL_INTERVAL_MS` in `useLatestData.ts`, 200 ms), not from simulated latency.
+(`MOCK_POLL_INTERVAL_MS` in `src/api/client.ts`, 200 ms), not from simulated latency.
 
 ## Injecting a fault
 

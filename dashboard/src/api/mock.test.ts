@@ -226,8 +226,8 @@ describe('the alarm fixture', () => {
 describe('the trend fixture', () => {
   const ranges: TimeRange[] = ['1H', '6H', '24H', '7D'];
 
-  it.each(ranges)('returns a full series for %s', (range) => {
-    const points = client().getTrend(range);
+  it.each(ranges)('returns a full series for %s', async (range) => {
+    const points = await client().getTrend('tank-1', range);
     expect(points).toHaveLength(TREND_POINT_COUNT);
   });
 

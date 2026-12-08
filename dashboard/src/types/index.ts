@@ -20,7 +20,7 @@ export interface SensorHealth {
   levelSwitches: { healthy: number; total: number };
 }
 
-export type RecentEventKind = 'reading' | 'alarm_raised' | 'alarm_cleared';
+export type RecentEventKind = 'reading' | 'alarm_raised' | 'alarm_cleared' | 'alarm_unknown';
 
 export interface RecentEvent {
   id: string;
