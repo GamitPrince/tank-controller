@@ -1,0 +1,8 @@
+# Partition table for the Tank-AI ESP32-S3 application (S-148).
+# nvs holds the provisioning (device id, Wi-Fi credentials, broker URI and the
+# per-device TLS material, ADR-0005): three PEM blobs need more than the
+# default 24K. Nothing here is ever committed to the repository.
+# Name,   Type, SubType, Offset,  Size, Flags
+nvs,      data, nvs,     ,        64K,
+phy_init, data, phy,     ,        4K,
+factory,  app,  factory, ,        2M,

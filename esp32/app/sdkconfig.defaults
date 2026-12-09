@@ -1,0 +1,23 @@
+# Defaults for the Tank-AI ESP32-S3 application (S-148).
+# Generated sdkconfig / sdkconfig.old are git-ignored; only these defaults are
+# committed, and they hold no secret (ADR-0005).
+
+CONFIG_IDF_TARGET="esp32s3"
+
+# The board carries 16 MB of flash (S-147 board check).
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# app_main brings up Wi-Fi and TLS before the link pump takes over.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+
+# MQTT over TLS, QoS 1, outbound only (ADR-0004 decision 7).
+CONFIG_MQTT_PROTOCOL_311=y
+
+# Our own private CA is provisioned in NVS, so the public bundle is not used
+# and an unverified connection is never allowed (ADR-0005).
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=n
+CONFIG_ESP_TLS_INSECURE=n
+
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y

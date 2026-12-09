@@ -1,0 +1,8 @@
+# ESP-IDF v6 moved the MQTT client out of the core tree, so it is pulled from
+# Espressif's own registry (the same dependency their protocols/mqtt examples
+# declare). It is fetched into managed_components/ at build time and is never
+# committed, like the rest of the vendor SDK (AGENTS.md section 3).
+dependencies:
+  espressif/mqtt: "^1.0.0"
+  idf:
+    version: ">=5.3"
