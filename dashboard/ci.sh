@@ -32,7 +32,7 @@ type_check() {
 
 lint() {
   log "Linting with ESLint"
-  npm run lint
+  ESLINT_USE_FLAT_CONFIG=false npm run lint
 }
 
 run_tests() {

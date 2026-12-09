@@ -1,6 +1,6 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2026-12-08, after S-145 merged (PR #306). S-144 and S-145 are both merged.
+**Last updated:** 2026-12-09, after S-146 (npm vulnerabilities upgrade). S-144, S-145, S-146 merged.
 **Status:** Phase 1 code is built and tested locally, story by story. No real AWS account exists, nothing is deployed, and nothing has ever been released. The EE's remaining hardware work and ADR-0007's three cloud gates are the outstanding blockers.
 
 This file is a short folder-level summary, refreshed as part of every story's Definition of Done (AGENTS.md section 8). The per-story status is the table in [`docs/stories/README.md`](docs/stories/README.md), which is the source of truth when the two disagree; the standing rules and the full state are in [`AGENTS.md`](AGENTS.md).
@@ -51,8 +51,8 @@ Not fixed; each needs scheduling by the tech lead.
 
 | Item | Detail |
 |---|---|
-| Broken workflow | **Fixed by S-144** (PR #305). `.github/workflows/audit-bucket-setup.yml`, added with S-117, held only comments — a manual AWS CLI runbook with no `on:`, `jobs:` or `name:` key — so GitHub started it on every push to `develop` and failed it each time. The runbook moved to `infrastructure/audit-bucket-setup.md` and no workflow replaced it. Nothing in it has been run and no AWS account exists. |
-| Dependabot alert | **Cleared by S-145** (PR #306): `vitest`, `@vitest/coverage-v8` and `@vitest/ui` moved from `^3.2.7` to `^4.1.11` (resolved 4.1.12), the only patched version for the `@vitest/mocker` path-traversal advisory (medium, `>= 2.1.0, < 4.1.11`, raised 7 Dec 2026). Test-only devDependencies; 276 tests and the 80% coverage gate pass unchanged on the new major. `npm audit` no longer reports it. Six **high** findings remain, all one pre-existing root cause (`minimatch` ReDoS via the `@typescript-eslint` 6.x and `eslint` 8 stack); Dependabot has not raised them and clearing them means a major ESLint upgrade â€” not scheduled. |
+| Broken workflow | **Fixed by S-144** (PR #305). `.github/workflows/audit-bucket-setup.yml`, added with S-117, held only comments ï¿½ a manual AWS CLI runbook with no `on:`, `jobs:` or `name:` key ï¿½ so GitHub started it on every push to `develop` and failed it each time. The runbook moved to `infrastructure/audit-bucket-setup.md` and no workflow replaced it. Nothing in it has been run and no AWS account exists. |
+| All npm vulnerabilities | **Fully cleared by S-145 and S-146**: S-145 cleared the `@vitest/mocker` path-traversal (medium, 7 Dec 2026); S-146 upgraded `eslint` to 10.16.0 and `@typescript-eslint/*` to 8.75.0 via `npm audit fix --force`, clearing 5 moderate (glob ReDoS chain) and 6 high (minimatch ReDoS variants). All devDependencies; `npm audit` now shows zero vulnerabilities. No code or test change needed; 276 tests pass unchanged. |
 | Stale remote branches | Six survived their squash-merges: `feature/S-081-refresh-agents-md`, `feature/S-082-backend-level-volume`, `feature/S-125-main-tank-screen`, `feature/S-126-colour-code-with-text`, `feature/S-131-board-overlay`, `feature/S-134-upgrade-cbor2` (the last from closed PR #279). Harmless, but branch auto-delete is not catching everything. |
 
 ---
@@ -61,4 +61,4 @@ Not fixed; each needs scheduling by the tech lead.
 
 There is no approved order beyond the story in hand (AGENTS.md section 10); the tech lead chooses each one. Do not infer a roadmap or a completion percentage from this file â€” read `docs/stories/README.md` for what has actually merged.
 
-Candidates after S-145, none ordered: the ESP32's real-hardware and network bring-up; the FRDM-to-ESP32 end-to-end test; clock-sync wiring and watchdog proof on real hardware; the dashboard's deployment; and CHORE-03. ADR-0007's gates and ADR-0002 wait on people, not on code.
+Candidates after S-146, none ordered: the ESP32's real-hardware and network bring-up; the FRDM-to-ESP32 end-to-end test; clock-sync wiring and watchdog proof on real hardware; the dashboard's deployment; and CHORE-03. ADR-0007's gates and ADR-0002 wait on people, not on code.
