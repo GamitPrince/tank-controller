@@ -57,3 +57,11 @@ twister-out/
 *.tfvars
 !*.tfvars.example
 # Keep .terraform.lock.hcl for reproducible builds
+
+# ESP-IDF generated config and provisioning (S-148); never committed
+esp32/app/sdkconfig
+esp32/app/sdkconfig.old
+esp32/app/dependencies.lock
+provisioning.csv
+provisioning.bin
+esp32/app/managed_components/

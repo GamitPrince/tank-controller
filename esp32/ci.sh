@@ -59,7 +59,9 @@ check_formatting() {
 		return 0
 	fi
 	log "Checking formatting with clang-format"
-	find components tests -name '*.c' -o -name '*.h' |
+	# app/ is the ESP-IDF application (S-148); it is not built here, but its
+	# C is held to the same style as the components.
+	find components tests app -name '*.c' -o -name '*.h' |
 		xargs clang-format --style="$CLANG_FORMAT_STYLE" --dry-run -Werror
 }
 

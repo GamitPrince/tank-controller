@@ -1,6 +1,6 @@
 # S-148: Build the real esp32/app ESP-IDF application
 
-- Story ID: S-148 (issue #311). Type: story. Priority: Must (the in-repo ESP32 application S-147 deferred). Points: [Confirm].
+- Story ID: S-148 (issue #311). Type: story. Priority: Must (the in-repo ESP32 application S-147 deferred). Points: 5.
 - Component: firmware (`esp32/`, ESP-IDF). Review flags: one collaborator other than the author (`prinz-assists` as QA owner). **No safety path touched**, so no EE approval gate; the EE is needed only for bench hardware access.
 
 ## Goal
@@ -33,11 +33,12 @@ Phase 1: sense, transmit, see. The ESP32 only forwards records the FRDM already 
 - `esp32/app/CMakeLists.txt`: ESP-IDF project file (sets `EXTRA_COMPONENT_DIRS` to reach `esp32/components/` and the `shared/link-protocol/` wrapper, target esp32s3).
 - `esp32/app/main/CMakeLists.txt`, `esp32/app/main/main.c`: `app_main()` that loads provisioning from NVS, brings up Wi-Fi + MQTT TLS, starts the UART reader, and runs the link→publisher→broker-ack loop.
 - `esp32/app/sdkconfig.defaults`: esp32s3 target, partition table with an NVS partition for provisioning, MQTT/TLS and Wi-Fi defaults. No secrets.
-- `esp32/app/partitions.csv` (if a custom table is needed for the NVS/app layout).
+- `esp32/app/partitions.csv`: a 64K NVS partition, because three PEM blobs do not fit the default 24K.
 - `esp32/app/.env.example`: documents the required keys (endpoint, client id, SSID, cert paths) with placeholder values only. The real `.env` is git-ignored.
-- `esp32/components/iot-glue/CMakeLists.txt`, `esp32/components/publisher/CMakeLists.txt`, `esp32/components/link_endpoint/CMakeLists.txt`: `idf_component_register` for each, plus a `shared/link-protocol/` component wrapper reachable from the app (location [Confirm] 1 — see Open questions).
-- Guarded ESP-IDF wrapper sources: either added to the existing component `.c` files behind `#ifdef TANK_IOT_ESPIDF`, or in new `*_espidf.c` files in the same components. The host test build never defines the guard, so coverage is unchanged.
-- `esp32/ci.sh` and/or the CI workflow: add a **build-only** esp32s3 build step (ADR-0006; S-047 spec item 4: "Building the real ESP32 image in CI arrives with the first ESP-IDF code"). [Confirm] 2 — whether the build-only step belongs in `esp32/ci.sh` or a separate CI job, given GitHub-owned-actions-only and that `esp32/ci.sh` is the coverage contract. Workflow edits only if a spec says so (AGENTS.md section 11) — this spec says so for the build-only step, and does **not** touch `pr-policy.yml`, CODEOWNERS or safety paths.
+- `esp32/app/README.md`: the bench wiring table, the build command, how to write the provisioning into NVS, and how to flash and watch.
+- `esp32/components/iot-glue/CMakeLists.txt`, `esp32/components/publisher/CMakeLists.txt`, `esp32/components/link_endpoint/CMakeLists.txt`: `idf_component_register` for each, plus the `shared/link-protocol/` component wrapper at `esp32/app/components/link_protocol/` ([Confirm] 1, resolved).
+- Guarded ESP-IDF wrapper sources, as new `*_espidf.c`/`.h` files in the components they belong to: `iot-glue/iot_glue_espidf.{c,h}` (NVS provisioning, Wi-Fi, MQTT TLS, publish) and `link_endpoint/link_uart_espidf.{c,h}` (the UART transport). Their whole body is inside `#ifdef TANK_IOT_ESPIDF`, and the host test build never lists them, so coverage is unchanged.
+- `esp32/ci.sh`: the clang-format check also covers `app/`, so the application's C is held to the same style. The esp32s3 build itself stays off CI ([Confirm] 2, resolved); no workflow file is touched, and `pr-policy.yml`, CODEOWNERS and safety paths are untouched.
 - `.gitignore`: ensure `esp32/app/.env`, `esp32/app/build/`, `sdkconfig`, `sdkconfig.old` and any certificate material are ignored.
 - `PROJECT-STATUS.md` and the `docs/stories/README.md` row: updated in this PR (Definition of Done, AGENTS.md section 8).
 
@@ -75,10 +76,21 @@ Phase 1: sense, transmit, see. The ESP32 only forwards records the FRDM already 
 - Hardware schematics and hardware review records (never in this public repo, AGENTS.md section 3).
 
 ## Open questions
-- **[Confirm] 1 — shared link component location.** ESP-IDF needs `shared/link-protocol/` as a component. Options: (a) a thin component wrapper under `esp32/app/components/link-protocol/` whose `CMakeLists.txt` registers the `../../../shared/link-protocol/*.c` sources, or (b) point `EXTRA_COMPONENT_DIRS` at `shared/link-protocol/` after adding a `CMakeLists.txt` there. Proposed: (a), so nothing new is added inside `shared/` and the firmware CI's view of that folder is untouched. Approve the approach.
-- **[Confirm] 2 — where the build-only esp32s3 build runs.** `esp32/ci.sh` is the coverage contract and CI runs GitHub-owned actions only (no Espressif action without tech-lead approval). Options: (a) a separate CI job that installs ESP-IDF via a `run:` step and runs `idf.py build`; (b) document the build command for the bench and keep CI host-only for now. Proposed: start with (b) documented + a guarded, build-ready project, and raise CI esp32s3-build as its own small story if the tech lead wants it gated in CI, to avoid a slow ESP-IDF install on every PR. Approve which.
-- **[Confirm] 3 — UART pins and parameters** for the FRDM-to-ESP32 link on the real board (TX/RX GPIO, baud). Needed for the wrapper and the bench test; from the EE's wiring. Placeholder constants marked `[Confirm]` until the EE confirms.
-- **[Confirm] 4 — points estimate** for the story.
+All four were settled by the tech lead on 2026-12-09, before implementation.
+
+- **[Confirm] 1 — shared link component location. Resolved: option (a).** `esp32/app/components/link_protocol/CMakeLists.txt` registers the sources in place from `shared/link-protocol/`; nothing is copied and nothing is added inside `shared/`, so the firmware job's view of that folder is untouched.
+- **[Confirm] 2 — where the build-only esp32s3 build runs. Resolved: option (b).** The build command is documented in `esp32/app/README.md` and run on the bench; CI stays host-only so an ESP-IDF install is not added to every PR. Gating the esp32s3 build in CI is left as its own later story.
+- **[Confirm] 3 — UART pins and parameters. Resolved** (bench wiring confirmed and connected 2026-12-09):
+
+  | Wire | ESP32-S3 + A7672S | FRDM-MCXN947 |
+  | --- | --- | --- |
+  | Power | J6 pin 1 (3V3) | Arduino `3V3` |
+  | Ground | J6 pin 41 (GND) | Arduino `GND` |
+  | ESP32 → FRDM | J6 pin 7 (GPIO4, UART1 TX) | Arduino `D0` (P4_3, LPUART2 RX) |
+  | FRDM → ESP32 | J6 pin 9 (GPIO5, UART1 RX) | Arduino `D1` (P4_2, LPUART2 TX) |
+
+  115200 8-N-1, both ends 3.3 V, no level shifter, no hardware flow control. The FRDM pin mapping is read from the Zephyr board definition (`boards/nxp/frdm_mcxn947`): `arduino_serial` is `flexcomm2_lpuart2` on P4_2/P4_3, and the debug console is LPUART4 on P1_8/P1_9, which is left alone. The ESP32 pins avoid the A7672S modem (GPIO17/18 serial, GPIO19/20 USB, GPIO9/10/13/16 control), the USB console (GPIO43/44) and the strapping pins. The FRDM is the only board powered; the ESP32 board takes 3.3 V from it, so the A7672S (fed from `VIN`) stays off, which suits the deferred 4G.
+- **[Confirm] 4 — points estimate. Resolved: 5 points** (new ESP-IDF project, four component registrations, two wrapper modules and the composition layer).
 
 ## PR checklist notes
 - Branch `feature/S-148-esp32-app` from `develop`. Title `feat(firmware): build the esp32/app ESP-IDF application (S-148)`. `Closes #311`.
