@@ -27,7 +27,6 @@ export function useTrend(
 
   useEffect(() => {
     let active = true;
-    setState((previous) => ({ ...previous, isLoading: true }));
 
     client.getTrend(tankId, range).then(
       (points) => {
