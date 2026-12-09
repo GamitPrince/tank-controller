@@ -12,7 +12,7 @@
  *
  * Provisioning lives in NVS, never in this repository (ADR-0005). Namespace
  * "tank", keys: device_id, wifi_ssid, wifi_pass, mqtt_uri, root_ca,
- * client_crt, client_key. See esp32/app/.env.example.
+ * client_crt, client_key. See esp32/app/env.example.
  */
 
 #ifndef TANK_ESP32_IOT_GLUE_ESPIDF_H_

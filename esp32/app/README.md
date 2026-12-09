@@ -50,7 +50,7 @@ Nothing secret is compiled into the image. The application reads NVS namespace
 `tank` at boot and refuses to publish if a key is missing.
 
 Keys: `device_id`, `wifi_ssid`, `wifi_pass`, `mqtt_uri`, `root_ca`,
-`client_crt`, `client_key`. Fill `.env` from `.env.example` for your own notes,
+`client_crt`, `client_key`. Fill `.env` from `env.example` for your own notes,
 then write the values into NVS with ESP-IDF's generator, for example:
 
 ```

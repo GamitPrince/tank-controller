@@ -34,7 +34,7 @@ Phase 1: sense, transmit, see. The ESP32 only forwards records the FRDM already 
 - `esp32/app/main/CMakeLists.txt`, `esp32/app/main/main.c`: `app_main()` that loads provisioning from NVS, brings up Wi-Fi + MQTT TLS, starts the UART reader, and runs the link→publisher→broker-ack loop.
 - `esp32/app/sdkconfig.defaults`: esp32s3 target, partition table with an NVS partition for provisioning, MQTT/TLS and Wi-Fi defaults. No secrets.
 - `esp32/app/partitions.csv`: a 64K NVS partition, because three PEM blobs do not fit the default 24K.
-- `esp32/app/.env.example`: documents the required keys (endpoint, client id, SSID, cert paths) with placeholder values only. The real `.env` is git-ignored.
+- `esp32/app/env.example`: documents the required keys (endpoint, client id, SSID, cert paths) with placeholder values only. The real `.env` is git-ignored.
 - `esp32/app/README.md`: the bench wiring table, the build command, how to write the provisioning into NVS, and how to flash and watch.
 - `esp32/components/iot-glue/CMakeLists.txt`, `esp32/components/publisher/CMakeLists.txt`, `esp32/components/link_endpoint/CMakeLists.txt`: `idf_component_register` for each, plus the `shared/link-protocol/` component wrapper at `esp32/app/components/link_protocol/` ([Confirm] 1, resolved).
 - Guarded ESP-IDF wrapper sources, as new `*_espidf.c`/`.h` files in the components they belong to: `iot-glue/iot_glue_espidf.{c,h}` (NVS provisioning, Wi-Fi, MQTT TLS, publish) and `link_endpoint/link_uart_espidf.{c,h}` (the UART transport). Their whole body is inside `#ifdef TANK_IOT_ESPIDF`, and the host test build never lists them, so coverage is unchanged.
@@ -54,7 +54,7 @@ Phase 1: sense, transmit, see. The ESP32 only forwards records the FRDM already 
 3. `app_main()` loads the device ID and certificate from NVS (ADR-0005), brings up Wi-Fi from provisioned credentials, and opens an MQTT-over-TLS session to the configured IoT Core endpoint with the per-device certificate — no secret compiled into the image or committed.
 4. The real S-064 flow is wired end to end in code: a RECORD arriving on the UART link is handed to the publisher, published as one QoS 1 MQTT message on `tank/{device_id}/records`, and the FRDM's DELIVERED is written **only after** the broker PUBACK is matched to that message id. A failed publish or a missing PUBACK is never confirmed.
 5. Missing or invalid provisioning (no cert, no device ID, bad Wi-Fi credentials) is reported clearly in the serial log and does not silently retry forever or publish on a wrong topic.
-6. No secret (Wi-Fi password, private key, certificate private material, endpoint if treated as sensitive) appears in the repo, in a committed log, or in the PR. `.env.example` carries placeholders only.
+6. No secret (Wi-Fi password, private key, certificate private material, endpoint if treated as sensitive) appears in the repo, in a committed log, or in the PR. `env.example` carries placeholders only.
 7. **Bench (after spec approval and once the FRDM is wired to the ESP32):** a real FRDM batch travels over the UART link, is published to AWS IoT Core, and the broker PUBACK drives the DELIVERED back to the FRDM. Serial logs and the broker-side record are captured and stored **outside** the public repo where they contain network identifiers.
 8. 4G failover (ADR-0004 decision 8) and the invalid-certificate rejection case stay **deferred** (no antenna/SIM yet); the `tank_iot_failover_tick` logic is compiled and reachable but exercised on real 4G only in a later story.
 
