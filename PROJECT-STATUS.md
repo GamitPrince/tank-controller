@@ -1,6 +1,6 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2026-12-09, during S-148 (#311). The in-repo `esp32/app/` ESP-IDF application now exists: it wires the host-tested S-121 components and the S-064 publisher into a real esp32s3 build driving the UART-batch-to-MQTT flow. S-147 (#309, PR #310) merged before it, having proved the board on a real network with Espressif's example.
+**Last updated:** 2026-12-10, during S-149 (#313). S-148 (PR #312) merged, adding the in-repo `esp32/app/` ESP-IDF application; S-147 (PR #310) proved the board on a real network with Espressif's example. S-149 (the FRDM-to-ESP32 end-to-end bench run) is blocked on ESP32 NVS provisioning: the `nvs_partition_gen.py` tool does not correctly embed or resolve PEM certificates, leaving the app unable to load credentials and boot into Wi-Fi/MQTT. The provisioning mechanism is deferred to a follow-up story.
 **Status:** Phase 1 code is built and tested locally, story by story. No real AWS account exists, nothing is deployed, and nothing has ever been released. The EE's remaining hardware work and ADR-0007's three cloud gates are the outstanding blockers.
 
 This file is a short folder-level summary, refreshed as part of every story's Definition of Done (AGENTS.md section 8). The per-story status is the table in [`docs/stories/README.md`](docs/stories/README.md), which is the source of truth when the two disagree; the standing rules and the full state are in [`AGENTS.md`](AGENTS.md).
