@@ -89,7 +89,7 @@ _To be appended after the bench run, in the S-147 style. Not yet run: criterion 
 - Hardware schematics and hardware review records — never in this public repo (AGENTS.md section 3).
 
 ## Open questions `[Confirm]`
-1. **[Confirm] Silicon-watchdog go-ahead.** Does the tech lead authorise a separate `safety`-labelled story (EE design + CODEOWNERS approval) to add the `wdog` overlay node, the arming, the `SYS_REBOOT_WARM` reset on expiry and the safe-state idle sequence? Without it, goal (c) cannot be proven and S-151 stays a partial proof (criteria 1–3 only).
+1. ~~**[Confirm] Silicon-watchdog go-ahead.**~~ **Resolved — authorised by the tech lead on 2026-12-10.** A separate `safety`-labelled story (EE design review + CODEOWNERS approval) will add the `wdog` overlay node, the arming, the `SYS_REBOOT_WARM` reset on expiry and the safe-state idle sequence, then prove goal (c) on the bench. Until that lands, S-151 stays a partial proof (criteria 1–3 only). The reset must stay recovery-only (drives nothing into the hardwired safety chain).
 2. **[Confirm] Controlled reset on the live bench.** May the running FRDM be reset (debug probe) to capture the boot banner — boot ID and time-known flag — for criteria 1–2? This interrupts the live forwarding briefly.
 3. **[Confirm] SNTP network path.** Is a FRDM time source in scope for Phase 1 at all (time relayed over the ESP32 link, or an FRDM NIC), or does Phase 1 run on boot-relative time only, with SNTP deferred? This decides whether criterion 6 is ever in play.
 
