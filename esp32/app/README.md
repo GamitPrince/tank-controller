@@ -50,17 +50,32 @@ Nothing secret is compiled into the image. The application reads NVS namespace
 `tank` at boot and refuses to publish if a key is missing.
 
 Keys: `device_id`, `wifi_ssid`, `wifi_pass`, `mqtt_uri`, `root_ca`,
-`client_crt`, `client_key`. Fill `.env` from `env.example` for your own notes,
-then write the values into NVS with ESP-IDF's generator, for example:
+`client_crt`, `client_key`. Fill `.env` from `env.example` with your credentials
+and paths, then run the provisioning script:
 
 ```
-python $IDF_PATH/components/nvs_flash/nvs_partition_generator/nvs_partition_gen.py \
-  generate provisioning.csv provisioning.bin 0x10000
-esptool.py --port COM6 write_flash 0x9000 provisioning.bin
+python provision.py                 # Generate NVS binary and flash to COM6
+python provision.py --only-generate # Generate binary only (provisioning.bin)
+python provision.py --port COM5     # Flash to a different serial port
 ```
 
-Keep `provisioning.csv`, `provisioning.bin` and every PEM **outside this
-repository**. The certificate and key never enter git (ADR-0005).
+The script reads `.env`, embeds the credentials and PEM file content into an NVS binary,
+and flashes it to offset 0x9000. The binary is generated in a temp file and not saved.
+
+**Before provisioning:**
+1. Fill `.env` from `env.example` with your device ID, Wi-Fi SSID/password, MQTT endpoint,
+   and paths to PEM files (root CA, client cert, client key).
+2. Keep the PEM files **outside this repository** (e.g., `C:\Users\<user>\esp32-certs`).
+   The certificate and key never enter git (ADR-0005).
+
+**After provisioning:**
+Flash and watch the serial output to confirm Wi-Fi and MQTT boot up:
+
+```
+idf.py -p COM6 flash monitor
+```
+
+Look for log lines from `tank_app`: device ID, MQTT topic, Wi-Fi join, and broker connection.
 
 ## Flash and watch
 
