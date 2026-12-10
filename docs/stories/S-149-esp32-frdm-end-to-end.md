@@ -65,8 +65,23 @@ Phase 1: sense, transmit, see. The FRDM senses and buffers; the ESP32 only forwa
 - Phase 2 sensors, control, analytics.
 - Hardware schematics and hardware review records (never in this public repo, AGENTS.md section 3).
 
+## Blocking issue: NVS provisioning mechanism
+
+**S-149 bench run is blocked on ESP32 NVS provisioning.** The `esp32/app` application expects per-device credentials (device ID, Wi-Fi SSID/password, MQTT endpoint, PEM certificates) in the NVS namespace `tank` at boot. The standard ESP-IDF `nvs_partition_gen.py` tool (used to create a provisioning binary from a CSV) does not correctly embed or resolve PEM file content when using `file` encoding in the CSV. The provisioning binary is generated and flashed to the correct offset (0x9000), but the NVS namespace remains empty on the device, and the app exits with "not provisioned".
+
+**Root cause likely:** the `file` encoding in `nvs_partition_gen.py` expects file paths to be resolved at binary-generation time, but the paths are not being correctly resolved by the tool on this system, resulting in an empty NVS binary despite successful flash.
+
+**Impact:** The app boots, reads NVS, finds no provisioning, and exits without attempting Wi-Fi or MQTT. This prevents the bench test from running.
+
+**Workarounds attempted:**
+1. Using `file` encoding in CSV with absolute paths: NVS remains empty.
+2. Embedding PEM content directly in CSV as escaped strings: CSV parser breaks on embedded newlines in PEM.
+3. Erasing NVS partition before flashing provisioning: app reinitializes NVS and still finds it empty.
+
+**Resolution path:** A follow-up story should build a provisioning mechanism that works: either a Python script using esp-idf's NVS Python API, a modified CSV format, or credentials embedded at build time for bench. This unblocks S-149 and all future ESP32 bench work.
+
 ## Open questions
-All settled by the tech lead on 2026-12-10, before the bench run.
+All settled by the tech lead on 2026-12-10, before the bench run. NVS provisioning became a blocker during implementation.
 
 - **[Confirm] A — issue number. Resolved: #313.**
 - **[Confirm] B — FRDM side. Resolved:** the FRDM-MCXN947 is already flashed with `firmware/app` and producing/forwarding batches on real hardware, so S-149 is a clean end-to-end run and does not cover FRDM bring-up (that stays its own concern if a defect surfaces).
