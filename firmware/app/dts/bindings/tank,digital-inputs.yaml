@@ -1,0 +1,24 @@
+# S-154: the optocoupler digital inputs of the Tank-AI board.
+#
+# A description of input pins only. Each child names the signal-list channel
+# (interfaces/signals-v1.yaml) it carries; contact sense, debounce and signal
+# id stay in the signal list and are not repeated here. Nothing in this binding
+# can describe an output.
+
+description: Tank-AI status-only digital inputs (optocoupler outputs to GPIO)
+
+compatible: "tank,digital-inputs"
+
+child-binding:
+  description: One digital input channel
+  properties:
+    gpios:
+      type: phandle-array
+      required: true
+      description: |
+        The input pin. GPIO_ACTIVE_LOW: the optocoupler pulls the pin low when
+        its field contact carries current, so logical 1 means "energised".
+    channel:
+      type: int
+      required: true
+      description: Channel number (1-16) in interfaces/signals-v1.yaml
