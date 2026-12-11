@@ -1,0 +1,215 @@
+/*
+ * FRDM-MCXN947 board overlay for Tank-AI Phase 1, target frdm_mcxn947/mcxn947/cpu0.
+ *
+ * S-154: the sensor inputs, rewritten from S-131 onto the real mcxn947
+ * devicetree. Pins follow the pin plan bench-checked on the board on
+ * 2026-12-11 (every pin responded; only CS1 has a module fitted so far).
+ *
+ * Input only. The six chip selects drive the MAX31865 modules and nothing
+ * else; no pin here connects to, or can drive, the hardwired safety chain.
+ * The 4-20 mA level inputs are not described here (a later story).
+ */
+
+/*
+ * Peripherals the application does not use, released so their pins can carry
+ * digital inputs: mikroBUS I2C (P1_0, P1_1), I3C1 (P1_16, P1_17) and SAI1
+ * (P3_19 - P3_21). flexcomm6_lpspi6 (P3_22, P3_23) is already disabled.
+ */
+&flexcomm3_lpi2c3 {
+	status = "disabled";
+};
+
+&i3c1 {
+	status = "disabled";
+};
+
+&sai1 {
+	status = "disabled";
+};
+
+/*
+ * PT100 bus: LPSPI1 on the Arduino header, MOSI P0_24 (D11), SCK P0_25 (D13),
+ * MISO P0_26 (D12). The board pinmux also routes the hardware chip select
+ * FC1_P3 to P0_27; it is dropped so P0_27 can be a GPIO chip select like the
+ * other five.
+ */
+&pinmux_flexcomm1_lpspi {
+	group0 {
+		pinmux = <FC1_P0_PIO0_24>, <FC1_P1_PIO0_25>, <FC1_P2_PIO0_26>;
+	};
+};
+
+&flexcomm1_lpspi1 {
+	status = "okay";
+	cs-gpios = <&gpio0 27 GPIO_ACTIVE_LOW>, /* CS1 D10 */
+		   <&gpio4 0 GPIO_ACTIVE_LOW>,  /* CS2 D14 */
+		   <&gpio4 1 GPIO_ACTIVE_LOW>,  /* CS3 D15 */
+		   <&gpio1 3 GPIO_ACTIVE_LOW>,  /* CS4 mikroBUS RST */
+		   <&gpio3 22 GPIO_ACTIVE_LOW>, /* CS5 mikroBUS MISO */
+		   <&gpio3 23 GPIO_ACTIVE_LOW>; /* CS6 mikroBUS CS */
+
+	/*
+	 * One MAX31865 per PT100 (3-wire, PT100, 430 ohm reference [Confirm] the
+	 * fitted reference resistor with the EE). reg is the chip-select index;
+	 * which tank position each chip select reads is the signal list's.
+	 */
+	pt100_cs1: max31865@0 {
+		compatible = "maxim,max31865";
+		reg = <0>;
+		spi-max-frequency = <1000000>;
+		resistance-at-zero = <100>;
+		resistance-reference = <430>;
+		maxim,3-wire;
+	};
+
+	pt100_cs2: max31865@1 {
+		compatible = "maxim,max31865";
+		reg = <1>;
+		spi-max-frequency = <1000000>;
+		resistance-at-zero = <100>;
+		resistance-reference = <430>;
+		maxim,3-wire;
+	};
+
+	pt100_cs3: max31865@2 {
+		compatible = "maxim,max31865";
+		reg = <2>;
+		spi-max-frequency = <1000000>;
+		resistance-at-zero = <100>;
+		resistance-reference = <430>;
+		maxim,3-wire;
+	};
+
+	pt100_cs4: max31865@3 {
+		compatible = "maxim,max31865";
+		reg = <3>;
+		spi-max-frequency = <1000000>;
+		resistance-at-zero = <100>;
+		resistance-reference = <430>;
+		maxim,3-wire;
+	};
+
+	pt100_cs5: max31865@4 {
+		compatible = "maxim,max31865";
+		reg = <4>;
+		spi-max-frequency = <1000000>;
+		resistance-at-zero = <100>;
+		resistance-reference = <430>;
+		maxim,3-wire;
+	};
+
+	pt100_cs6: max31865@5 {
+		compatible = "maxim,max31865";
+		reg = <5>;
+		spi-max-frequency = <1000000>;
+		resistance-at-zero = <100>;
+		resistance-reference = <430>;
+		maxim,3-wire;
+	};
+};
+
+/*
+ * The 15 optocoupler digital inputs (channel 16 is spare and has no pin).
+ * Each pin has the internal pull-up [Confirm] with the EE that no external
+ * pull-up is fitted on the optocoupler board. P1_0, P1_1 and P1_16 also have
+ * board pull-ups; closing a contact still reads low there (bench 2026-12-11).
+ * An open contact or a broken wire reads 0 ("not energised"): on the normally
+ * closed safety and alarm channels that is the alarm state.
+ */
+/ {
+	digital_inputs: digital-inputs {
+		compatible = "tank,digital-inputs";
+
+		/* Safety chain and alarm contacts, normally closed (firmware/src/safety). */
+		di1: di1 {
+			channel = <1>; /* High-high level switch, A2 */
+			gpios = <&gpio0 14 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di2: di2 {
+			channel = <2>; /* Low-low level switch, A3 */
+			gpios = <&gpio0 22 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di10: di10 {
+			channel = <10>; /* Low pressure level alarm, A4 */
+			gpios = <&gpio0 15 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di11: di11 {
+			channel = <11>; /* High pressure level alarm, D8 */
+			gpios = <&gpio0 28 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di12: di12 {
+			channel = <12>; /* Low radar level alarm, D2 */
+			gpios = <&gpio0 29 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di13: di13 {
+			channel = <13>; /* High radar level alarm, D4 */
+			gpios = <&gpio0 30 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di14: di14 {
+			channel = <14>; /* Low mixture temperature alarm, D7 */
+			gpios = <&gpio0 31 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di15: di15 {
+			channel = <15>; /* Dry run alarm, D3 */
+			gpios = <&gpio1 23 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+
+		/* Equipment status contacts, normally open. */
+		di3: di3 {
+			channel = <3>; /* Inlet valve, mikroBUS SDA */
+			gpios = <&gpio1 0 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di4: di4 {
+			channel = <4>; /* Inlet pump, mikroBUS SCL */
+			gpios = <&gpio1 1 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di5: di5 {
+			channel = <5>; /* Outlet pump, mikroBUS GPIO */
+			gpios = <&gpio1 16 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di6: di6 {
+			channel = <6>; /* Outlet valve, mikroBUS GPIO */
+			gpios = <&gpio1 17 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di7: di7 {
+			channel = <7>; /* Mixture motor, mikroBUS PWM */
+			gpios = <&gpio3 19 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di8: di8 {
+			channel = <8>; /* Base heater, mikroBUS MOSI */
+			gpios = <&gpio3 20 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di9: di9 {
+			channel = <9>; /* Main heater, mikroBUS SCK */
+			gpios = <&gpio3 21 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+	};
+};
+
+/*
+ * S-153: FRDM->ESP32 link UART and the flash-log partition on the real board.
+ *
+ * Link = LPUART2 (the board's arduino_serial): Arduino D1 (P4_2, TX) and
+ * D0 (P4_3, RX), wired to the ESP32-S3 UART1 shipped in S-148. The board dtsi
+ * already sets LPUART2's pinctrl and 115200 8N1; LPFLEXCOMM2 carries both
+ * LPUART2 and LPI2C2, so LPI2C2 is held disabled to keep the instance a UART.
+ * The console stays on LPUART4 (untouched). LPUART2's pins P4_2 and P4_3 are
+ * clear of every digital input, chip select and the flexcomm1 SPI bus (S-154).
+ *
+ * Flash log = the on-board W25Q64 NOR over FlexSPI. The board dtsi already
+ * enables &flexspi, &ext_flash_ctrl and &w25q64jvssiq and defines
+ * storage_partition spanning the 8 MB device, so the log reuses it, as
+ * native_sim reuses its own storage_partition.
+ *
+ * Input/telemetry only: no write path to the hardwired safety chain.
+ */
+&flexcomm2_lpi2c2 {
+	status = "disabled";
+};
+
+/ {
+	chosen {
+		tank,esp32-uart = &flexcomm2_lpuart2;
+		tank,log-partition = &storage_partition;
+	};
+};
