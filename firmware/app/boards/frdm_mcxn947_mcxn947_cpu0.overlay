@@ -1,6 +1,11 @@
 /*
- * FRDM-MCXN947 board overlay for Tank-AI Phase 1 (S-131)
+ * FRDM-MCXN947 board overlay for Tank-AI Phase 1 (S-131, S-153)
  * Pin configuration provided by EE, 2026-12-08
+ *
+ * Named for the normalised board target (frdm_mcxn947/mcxn947/cpu0) so Zephyr
+ * 4.5 actually applies it: a bare frdm_mcxn947.overlay is NOT applied to a
+ * qualified target, and `-b frdm_mcxn947` alone is rejected as ambiguous
+ * (renamed from frdm_mcxn947.overlay in S-153).
  *
  * Layout:
  *   J1: Chip selects (cs1–cs6) and digital inputs (DI2, DI3, DI4)
@@ -184,4 +189,32 @@
 &i2c0 {
 	status = "okay";
 	/* AD4111 is on SPI, not I2C; this is for reference only */
+};
+
+/*
+ * S-153: FRDM->ESP32 link UART and the flash-log partition on the real board.
+ *
+ * Link = LPUART2 (the board's arduino_serial): Arduino D1 (P4_2, TX) and
+ * D0 (P4_3, RX), wired to the ESP32-S3 UART1 shipped in S-148. The board dtsi
+ * already sets LPUART2's pinctrl and 115200 8N1; LPFLEXCOMM2 carries both
+ * LPUART2 and LPI2C2, so LPI2C2 is held disabled to keep the instance a UART.
+ * The console stays on LPUART4 (untouched). LPUART2 is on gpio4, clear of
+ * every S-131 digital input (all on gpio0) and the flexcomm1 SPI bus.
+ *
+ * Flash log = the on-board W25Q64 NOR over FlexSPI. The board dtsi already
+ * enables &flexspi, &ext_flash_ctrl and &w25q64jvssiq and defines
+ * storage_partition spanning the 8 MB device, so the log reuses it, as
+ * native_sim reuses its own storage_partition.
+ *
+ * Input/telemetry only: no write path to the hardwired safety chain.
+ */
+&flexcomm2_lpi2c2 {
+	status = "disabled";
+};
+
+/ {
+	chosen {
+		tank,esp32-uart = &flexcomm2_lpuart2;
+		tank,log-partition = &storage_partition;
+	};
 };
