@@ -47,7 +47,7 @@ Each DI is `GPIO_ACTIVE_LOW | GPIO_PULL_UP`: the optocoupler pulls the pin low w
 **Bench check, 2026-12-11** (a separate test application, outside the repo):
 - All 15 DI pins follow the internal pull and read low when jumpered to GND.
 - P1_0, P1_1 and P1_16 also have board pull-ups; a closure to GND still reads low on them.
-- The SPI bus and CS1 answered with one MAX31865 fitted.
+- The SPI bus and CS1 work end to end with one MAX31865 and a PT100: configuration read-back `0xD0`, about 109.5 Ω at room temperature.
 - CS2–CS6 had no module fitted, so they are not yet proven.
 
 ## Files to create or change
@@ -73,7 +73,7 @@ None. `interfaces/` is unchanged. The `channel` property refers to the signal li
 - Build both targets in WSL2 (Zephyr 4.5.0, SDK 1.0.1) and inspect the generated devicetree for the six `maxim,max31865` nodes, `cs-gpios`, the `tank,digital-inputs` children and the chosen nodes.
 - Bench: the 2026-12-11 pin check above. Outstanding before EE sign-off:
   - move the one MAX31865 to CS2–CS6 in turn and read its configuration register back;
-  - a PT100 reading at room temperature, and the open-lead fault.
+  - the PT100 open-lead fault (a room-temperature reading on CS1 is done).
 - CI builds `native_sim` only, so the FRDM build is a local check.
 
 ## Out of scope
@@ -86,7 +86,7 @@ None. `interfaces/` is unchanged. The `channel` property refers to the signal li
 
 1. EE: is a pull-up fitted on the optocoupler board, or does each input rely on the FRDM's internal pull-up as the overlay assumes?
 2. EE: the MAX31865 reference resistor value (the overlay assumes 430 Ω, 3-wire).
-3. EE: CS1 on P0_27 shares the green LED (disabled in software); is the LED flicker acceptable?
+3. EE: CS1 on P0_27 shares the green LED (disabled in software). Bench, 2026-12-11: the LED lights only while CS1 is asserted, tens of microseconds per read, and does not disturb the reading. No clean alternative pin exists on the headers. Recommendation: keep CS1 on P0_27, and remove the LED's resistor on the production board if the faint glow is unwanted.
 
 ## PR checklist notes
 
