@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Fixed
 
+- ESP32 NVS provisioning script now reads and writes correct key names (S-151). `provision.py` had three defects (S-149): (1) read `DEVICE_ID`, `WIFI_SSID`, etc. instead of documented `TANK_*` names; (2) wrote `wifi_password` and `mqtt_broker_url` to NVS instead of `wifi_pass` and `mqtt_uri` that the firmware reads; (3) embedded PEM content as CSV strings, risking newline mangling. Fixed by (1) aligning .env keys to documentation; (2) correcting ENV_TO_NVS_KEY mapping; (3) using `encoding=file` in the CSV so nvs_partition_gen reads files directly, preserving structure for mbedTLS. Host tested: all 7 NVS keys and their values correct.
+
 - The audit bucket runbook no longer fails CI (S-144). `.github/workflows/audit-bucket-setup.yml`, added with S-117, held only comments — the manual AWS CLI steps to create the audit S3 bucket with Object Lock — with no `on:`, `jobs:` or `name:` key, so GitHub started it on every push to `develop` and failed it each time, leaving the default branch permanently red and hiding real failures. The runbook moves to `infrastructure/audit-bucket-setup.md` (`git mv`, so the history follows) as proper Markdown, beside the Terraform and Cognito infrastructure it belongs with, and the workflow file is gone. No workflow replaces it: the bucket is created once by hand by the tech lead, and only after ADR-0007's three gates pass. Nothing in the runbook has been run, and no AWS account exists; the file now says so. References in `CHANGELOG.md` and `docs/stories/S-117-s3-audit-copy.md` updated.
 ### Changed
 
