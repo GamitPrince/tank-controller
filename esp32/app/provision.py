@@ -11,6 +11,7 @@ Usage:
   python provision.py --only-generate # Generate binary only (provisioning.bin)
 """
 
+import csv
 import os
 import sys
 import subprocess
@@ -35,7 +36,11 @@ def read_env(env_path):
     return env
 
 def read_pem_files(env, keys_to_read):
-    """Read PEM file paths from env and return their content."""
+    """Validate PEM file paths from env (do not read content).
+
+    Returns paths for use with encoding=file in the CSV. This preserves
+    newlines and PEM structure as-is, without CSV escaping (S-150 defect 3).
+    """
     pems = {}
     for key in keys_to_read:
         if key not in env:
@@ -45,33 +50,40 @@ def read_pem_files(env, keys_to_read):
         if not path.exists():
             raise FileNotFoundError(f"File not found: {path}")
 
-        with open(path) as f:
-            pems[key] = f.read()
+        pems[key] = str(path)
 
     return pems
 
+# .env key -> NVS key the esp32/app firmware reads (iot_glue_espidf.c).
+ENV_TO_NVS_KEY = {
+    "TANK_DEVICE_ID": "device_id",
+    "TANK_WIFI_SSID": "wifi_ssid",
+    "TANK_WIFI_PASS": "wifi_pass",
+    "TANK_MQTT_URI": "mqtt_uri",
+}
+
 def create_csv_with_embedded_pems(env, pems, csv_path):
-    """Create CSV for nvs_partition_gen.py with PEM content embedded."""
-    csv_lines = [
-        "namespace,type,encoding,key,value",
-        "tank,namespace,,",
+    """Create CSV for nvs_partition_gen.py with PEM content embedded.
+
+    nvs_partition_gen expects exactly four columns `key,type,encoding,value`;
+    the namespace name is the `key` of the `namespace` row. String values are
+    plain strings. PEM files use encoding=file so nvs_partition_gen reads them
+    directly, preserving newlines and structure for mbedTLS (S-150 defect 3).
+    """
+    rows = [
+        ["key", "type", "encoding", "value"],
+        ["tank", "namespace", "", ""],
     ]
 
-    # String keys from .env (not PEM file paths)
-    for key in ["MQTT_BROKER_URL", "WIFI_SSID", "WIFI_PASSWORD", "DEVICE_ID"]:
-        if key in env:
-            # For CSV, escape quotes and newlines in values
-            val = env[key].replace('"', '""')
-            csv_lines.append(f'tank,data,string,{key.lower()},{val}')
+    for env_key, nvs_key in ENV_TO_NVS_KEY.items():
+        if env_key in env:
+            rows.append([nvs_key, "data", "string", env[env_key]])
 
-    # PEM keys: embed content directly (single-line in CSV, nvs_partition_gen will handle)
-    for pem_key, pem_content in pems.items():
-        # For CSV, replace newlines with \n literals and escape quotes
-        val = pem_content.replace('"', '""').replace('\n', '\\n')
-        csv_lines.append(f'tank,data,string,{pem_key.lower()},{val}')
+    for nvs_key, pem_path in pems.items():
+        rows.append([nvs_key, "data", "file", pem_path])
 
-    with open(csv_path, 'w') as f:
-        f.write('\n'.join(csv_lines))
+    with open(csv_path, "w", newline="") as f:
+        csv.writer(f).writerows(rows)
 
     print(f"Created provisioning CSV: {csv_path}")
 
@@ -170,13 +182,13 @@ def main():
         print(f"Reading {args.env}...")
         env = read_env(args.env)
 
-        # Read PEM files
-        print("Reading PEM files...")
-        pem_keys = ["AWS_IOT_CA_CERT_PATH", "AWS_IOT_CERT_PATH", "AWS_IOT_KEY_PATH"]
+        # Validate PEM file paths
+        print("Validating PEM files...")
+        pem_keys = ["TANK_ROOT_CA_FILE", "TANK_CLIENT_CRT_FILE", "TANK_CLIENT_KEY_FILE"]
         pem_mapping = {
-            "AWS_IOT_CA_CERT_PATH": "root_ca",
-            "AWS_IOT_CERT_PATH": "client_crt",
-            "AWS_IOT_KEY_PATH": "client_key",
+            "TANK_ROOT_CA_FILE": "root_ca",
+            "TANK_CLIENT_CRT_FILE": "client_crt",
+            "TANK_CLIENT_KEY_FILE": "client_key",
         }
         pems = read_pem_files(env, pem_keys)
 
