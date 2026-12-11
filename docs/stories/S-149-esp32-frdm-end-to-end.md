@@ -1,6 +1,6 @@
 # S-149: FRDM → ESP32 → IoT Core end-to-end bench bring-up
 
-- Story ID: S-149 (issue #313). Type: story. Priority: Must (first real end-to-end proof of the full uplink path). Points: 3 (bench integration, no new repo logic expected; more only if a fix is forced).
+- Story ID: S-149. Issues: #313 carried the spec (PR #314, merged); the open story issue for the bench run and this PR is **#321**. Type: story. Priority: Must (first real end-to-end proof of the full uplink path). Points: 3 (bench integration, no new repo logic expected; more only if a fix is forced).
 - Component: firmware (`esp32/`, ESP-IDF; FRDM `firmware/app/` exercised). Review flags: one collaborator other than the author (`prinz-assists` as QA owner). **EE** needed for bench hardware access only (both boards, the UART wiring), **not** an approval gate — no safety path is touched.
 
 ## Goal
@@ -67,7 +67,9 @@ Phase 1: sense, transmit, see. The FRDM senses and buffers; the ESP32 only forwa
 
 ## Blocking issue: NVS provisioning mechanism
 
-**S-149 bench run is blocked on ESP32 NVS provisioning.** The `esp32/app` application expects per-device credentials (device ID, Wi-Fi SSID/password, MQTT endpoint, PEM certificates) in the NVS namespace `tank` at boot. The standard ESP-IDF `nvs_partition_gen.py` tool (used to create a provisioning binary from a CSV) does not correctly embed or resolve PEM file content when using `file` encoding in the CSV. The provisioning binary is generated and flashed to the correct offset (0x9000), but the NVS namespace remains empty on the device, and the app exits with "not provisioned".
+**Status 2026-12-11:** S-150 (#316) delivered `esp32/app/provision.py` to lift this, but the pre-bench verification below found three mismatches between that script and the firmware that mean the script as merged still cannot provision the board. The blocker therefore stands; see "Findings that affect the bench run" (finding 1).
+
+**Original text (2026-12-10).** **S-149 bench run is blocked on ESP32 NVS provisioning.** The `esp32/app` application expects per-device credentials (device ID, Wi-Fi SSID/password, MQTT endpoint, PEM certificates) in the NVS namespace `tank` at boot. The standard ESP-IDF `nvs_partition_gen.py` tool (used to create a provisioning binary from a CSV) does not correctly embed or resolve PEM file content when using `file` encoding in the CSV. The provisioning binary is generated and flashed to the correct offset (0x9000), but the NVS namespace remains empty on the device, and the app exits with "not provisioned".
 
 **Root cause likely:** the `file` encoding in `nvs_partition_gen.py` expects file paths to be resolved at binary-generation time, but the paths are not being correctly resolved by the tool on this system, resulting in an empty NVS binary despite successful flash.
 
@@ -83,7 +85,7 @@ Phase 1: sense, transmit, see. The FRDM senses and buffers; the ESP32 only forwa
 ## Open questions
 All settled by the tech lead on 2026-12-10, before the bench run. NVS provisioning became a blocker during implementation.
 
-- **[Confirm] A — issue number. Resolved: #313.**
+- **[Confirm] A — issue number. Resolved:** #313 for the spec, #321 for the bench-run story this PR closes.
 - **[Confirm] B — FRDM side. Resolved:** the FRDM-MCXN947 is already flashed with `firmware/app` and producing/forwarding batches on real hardware, so S-149 is a clean end-to-end run and does not cover FRDM bring-up (that stays its own concern if a defect surfaces).
 - **[Confirm] C — points. Resolved: 3.**
 - Tech-lead alert: this story reaches the **AWS IoT Core** step and was flagged to and approved by the tech lead before the bench run (standing rule). The S-147 account, active cert and scoped policy are reused; no new cloud account or paid service.
@@ -93,3 +95,79 @@ All settled by the tech lead on 2026-12-10, before the bench run. NVS provisioni
 - All 7 checklist items ticked honestly; tick "Tests added or updated" only if tests were actually added.
 - No `safety` label (no safety path touched). ESP32 PRs use the `firmware` title scope (`pr-policy` has no `esp32` scope); a docs-only PR uses `docs(docs)`.
 - Co-author `prinz-assists` only.
+
+## Pre-bench verification (2026-12-11, this PR)
+
+Everything that can be proved without touching the boards, a real certificate or a cloud account was run first, so the tech lead's bench session starts from a known state. No hardware was touched and no AWS call was made in this PR.
+
+1. **Blockers cleared in `develop`.** NVS provisioning (S-150, #316), the FRDM→ESP32 link UART and flash-log chosen nodes (S-153, #323) and the FRDM sensor-overlay fix (S-154, #325) are all merged; this branch is cut from that `develop`.
+2. **The merged whole-app FRDM build works.** `west build -p always -b frdm_mcxn947/mcxn947/cpu0 firmware/app` configures, compiles and links with Zephyr 4.5.0 (FLASH 54,076 B of 2 MB, RAM 43,464 B of 320 KB). In the generated devicetree, `tank,esp32-uart = &flexcomm2_lpuart2` and `tank,log-partition = &storage_partition` both resolve in `chosen`, the six `maxim,max31865` nodes resolve on `flexcomm1_lpspi1` with their six GPIO chip selects, and the 15 `tank,digital-inputs` children resolve. `native_sim/native/64` still builds and links.
+3. **The ESP32 host logic is green, unchanged.** `scripts/ci/run-component.sh esp32`: 4 suites pass, line coverage 93.4% (155/166) against the 80% gate.
+4. **The publish path was read end to end in the merged code** (`esp32/app/main/main.c`, `esp32/components/iot-glue/iot_glue_espidf.c`, `publisher`, `link_endpoint`): the topic is built from the ESP32's own NVS `device_id`, the publish is QoS 1, and `tank_link_endpoint_confirm` (DELIVERED) runs only from the PUBACK callback. Nothing subscribes; nothing is sent to the FRDM but DELIVERED. Send-only holds.
+
+## Findings that affect the bench run
+
+These were found by reading and running the merged code, not on hardware. Each is a separate story if it needs a fix (this story changes no code, per "Files to create or change").
+
+1. **`esp32/app/provision.py` cannot provision the board as merged (bench blocker, verified).** Three mismatches against `esp32/components/iot-glue/iot_glue_espidf.c`, which reads NVS namespace `tank`, keys `device_id`, `wifi_ssid`, `wifi_pass`, `mqtt_uri`, `root_ca`, `client_crt`, `client_key`:
+   - **`.env` key names.** The script reads `DEVICE_ID`, `WIFI_SSID`, `WIFI_PASSWORD`, `MQTT_BROKER_URL`, `AWS_IOT_CA_CERT_PATH`, `AWS_IOT_CERT_PATH`, `AWS_IOT_KEY_PATH`; `esp32/app/env.example` and `README.md` document `TANK_DEVICE_ID`, `TANK_WIFI_SSID`, `TANK_WIFI_PASS`, `TANK_MQTT_URI`, `TANK_ROOT_CA_FILE`, `TANK_CLIENT_CRT_FILE`, `TANK_CLIENT_KEY_FILE`. Reproduced with a `.env` written from `env.example` (no secrets, placeholder values): the script stops at `Error: Missing AWS_IOT_CA_CERT_PATH in .env`.
+   - **NVS key names.** Even with the script's own `.env` names, it writes `wifi_password` and `mqtt_broker_url`, while the firmware asks for `wifi_pass` and `mqtt_uri`, so `load_all` fails with "provisioning key 'wifi_pass' is missing" and the board reports "not provisioned".
+   - **PEM content.** The script writes each PEM into the CSV with every newline replaced by the two characters `\n` and does not quote the value, so NVS holds a single line containing literal backslash-n (and a value with a comma would split the CSV row). The firmware passes that string straight to mbedTLS, which will not parse it.
+   Fixing the script is its own story (no hardware needed, host-verifiable: generate the binary with `--only-generate` and dump it back). **Until it is fixed, criteria 2 to 7 cannot start.**
+2. **The FRDM produces real batches but no real sensor values yet.** S-154's overlay describes the pins, and `firmware/app` builds with them, but no driver glue reads them: the digital-input, PT100 and 4-20 mA modules are fed from generated configuration tables only (`PROJECT-STATUS.md`, S-154: "No firmware code reads the inputs on the real board yet"). So the bench run proves the record, link, publish, PUBACK and DELIVERED path with records whose signals carry a flagged quality, not plant readings. That is the correct Phase 1 behaviour (a failed or unread sensor is flagged, never substituted, AGENTS.md section 7) and it is enough for criteria 3 to 6 — but criterion 4 must be read as "the CBOR decodes to the records the FRDM sent", not as "the values are real measurements".
+3. **The 4-20 mA inputs are not in the board overlay.** S-154 deliberately left the AD4111 node out ("a later story"), so the radar and pressure loop signals have no bus on the real board. Expect them flagged in every bench record.
+4. **The record's device ID is not the topic's device ID.** `firmware/src/app/device_id.c` derives the FRDM's record device ID from `hwinfo_get_device_id` (the MCU UID, as lowercase hex), while the ESP32 publishes to `tank/{device_id}/records` using its own provisioned `device_id` (`device-PoC-001`, which is what the IoT policy allows). Both are correct for this story — the topic is what IoT Core authorises, the record field is what the backend's ownership map keys on (S-074) — but the two strings will differ in the bench log, and reconciling them (claiming the FRDM UID as `device-PoC-001`, S-119) is backend/claim work, not this story's.
+
+## Bench procedure (tech lead)
+
+Hardware, certificate and cloud steps only; nothing here was run in this PR. Prerequisite: finding 1 fixed, so the board provisions. Keep every log, certificate and private key **outside the repository**; paste only the non-sensitive summary below.
+
+1. **Provision.** Fill `esp32/app/.env` from `env.example` (git-ignored). PEM files live outside the repo. `python provision.py --only-generate`, confirm the binary holds all seven keys, then `python provision.py --port COM6`.
+2. **Flash the ESP32.** Unplug the 3V3 wire to the FRDM before USB flashing (`esp32/app/README.md`). `idf.py set-target esp32s3 && idf.py build && idf.py -p COM6 flash monitor`. Expect `provisioned as 'device-PoC-001'` and `publishing to tank/device-PoC-001/records`.
+3. **Flash the FRDM.** Build `firmware/app` for `frdm_mcxn947/mcxn947/cpu0` (the build verified above) and flash it. Capture the LPUART4 console.
+4. **Reconnect the link.** Four wires per the S-148 table (3V3, GND, ESP32 GPIO4→FRDM D0, FRDM D1→ESP32 GPIO5). Power the FRDM only.
+5. **Happy path (criteria 3 and 4).** Subscribe to `tank/device-PoC-001/records` in the IoT Core MQTT test client. Watch one batch leave the FRDM, appear in the ESP32 log as one QoS 1 publish, PUBACK, and DELIVERED back; record the batch sequence number, the broker-side message and its round-trip time, and decode the broker-side CBOR independently (`backend/tests/fixtures/` has a worked example of the batch layout).
+6. **Broker-outage replay (criterion 5).** With the FRDM producing, drop the AP or stop the subscription for at least a minute. Confirm confirmations stop, the FRDM keeps its backlog, and on recovery the backlog replays oldest-first with no gap and no duplicate beyond what S-070 de-dupes.
+7. **Invalid-certificate rejection (criterion 6).** Re-provision with a wrong or absent client certificate on a scratch NVS, boot, and confirm the broker rejects the TLS handshake, the log says so plainly, and the board neither publishes nor retries forever. Restore the real provisioning afterwards.
+8. **Bad provisioning (criterion 7).** Boot with a missing key and with a wrong Wi-Fi password; confirm each is reported and bounded (the Wi-Fi retry limit is 10).
+9. **Write the result** into the template below, in this spec, and file the logs privately.
+
+## Acceptance-criteria checklist
+
+| # | Criterion | Status after this PR |
+| --- | --- | --- |
+| 1 | Both boards boot from flashed images, logs captured | **Pending bench.** The FRDM image is proved to configure, build and link for `frdm_mcxn947/mcxn947/cpu0`; flashing and booting are bench steps |
+| 2 | ESP32 loads NVS provisioning, joins Wi-Fi, opens MQTT-TLS; no secret in an image or the repo | **Blocked** by finding 1 (provisioning script), then bench. No secret is in the repo: `.env`, `*.pem`, `*.key` and `provisioning.bin` are git-ignored and none is committed here. Note `*.pem` does not match a `...pem.crt` name, so keep the certificate files outside the repository as `README.md` says, rather than relying on `.gitignore` |
+| 3 | FRDM batch → one QoS 1 publish → PUBACK → DELIVERED → backlog advances | **Pending bench.** The code path was read end to end and the host suites for it pass (93.4%); the real run is a bench step |
+| 4 | Broker-side message observed independently and its CBOR decoded | **Pending bench.** Read with finding 2: the records are real, their signal values are flagged, not measured |
+| 5 | Broker-outage replay, oldest-first, no gaps or duplicates | **Pending bench** |
+| 6 | Invalid-certificate connection rejected and reported, never publishes | **Pending bench** (needs a real broker and a real certificate) |
+| 7 | Missing or invalid provisioning reported and bounded | **Pending bench.** The bound exists in code (10 Wi-Fi retries, "not provisioned" and per-key errors); unproven on silicon |
+| 8 | No secret in the repo, a committed log or the PR | **Met in this PR.** No log, certificate, key, endpoint or SSID is added; the findings above name no network identifier |
+| 9 | Every failure written up with symptom, cause, status | **In progress.** Four findings above; the bench run adds its own |
+| 10 | 4G failover stays deferred | **Met.** Untouched; no antenna or SIM |
+
+## Bench results template (paste back, no secrets)
+
+```
+Bench date / operator:
+Boards: FRDM-MCXN947 (rev ...), ESP32-S3 + A7672S (COM...)
+FRDM image: firmware/app @ <commit>, board frdm_mcxn947/mcxn947/cpu0
+ESP32 image: esp32/app @ <commit>, ESP-IDF v6.1.1
+
+1 Boot: FRDM [pass/fail]  ESP32 [pass/fail]   notes:
+2 Provisioning loaded, Wi-Fi joined, MQTT-TLS connected: [pass/fail]  notes:
+3 Happy path: batch seq ____  topic tank/<device-id>/records  QoS 1
+  PUBACK [yes/no]  DELIVERED written back [yes/no]  backlog advanced [yes/no]
+  round-trip: ____ ms
+4 Broker-side message observed by: [IoT Core test client / other]
+  CBOR decoded to the sent records: [yes/no]  signal qualities seen:
+5 Outage replay: outage ____ s, records held ____, replayed oldest-first [yes/no],
+  gaps ____, duplicates ____
+6 Invalid certificate: rejected by broker [yes/no], reported in log [yes/no],
+  published anything [no/...], retried forever [no/...]
+7 Bad provisioning: missing key [reported/not], wrong Wi-Fi password [bounded/not]
+8 Secrets: nothing pasted here or committed [confirm]
+9 Failures found (symptom / cause / fix or status):
+10 4G: not exercised (no antenna, no SIM)
+```
