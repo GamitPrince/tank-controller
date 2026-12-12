@@ -67,8 +67,12 @@ def create_csv_with_embedded_pems(env, pems, csv_path):
 
     nvs_partition_gen expects exactly four columns `key,type,encoding,value`;
     the namespace name is the `key` of the `namespace` row. String values are
-    plain strings. PEM files use encoding=file so nvs_partition_gen reads them
-    directly, preserving newlines and structure for mbedTLS (S-150 defect 3).
+    plain strings. PEM files use type=file with encoding=string: the generator
+    reads the file named in `value` because the *type* is `file`, and stores it
+    with the `string` encoding, which keeps the newlines and appends the NUL
+    byte mbedTLS needs (S-150 defect 3, S-156 finding 1). `file` is not itself
+    an encoding; using it as one makes the generator stop with
+    "file: Unsupported encoding" and no binary.
     """
     rows = [
         ["key", "type", "encoding", "value"],
@@ -80,7 +84,7 @@ def create_csv_with_embedded_pems(env, pems, csv_path):
             rows.append([nvs_key, "data", "string", env[env_key]])
 
     for nvs_key, pem_path in pems.items():
-        rows.append([nvs_key, "data", "file", pem_path])
+        rows.append([nvs_key, "file", "string", pem_path])
 
     with open(csv_path, "w", newline="") as f:
         csv.writer(f).writerows(rows)

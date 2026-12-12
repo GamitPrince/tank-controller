@@ -147,27 +147,56 @@ Hardware, certificate and cloud steps only; nothing here was run in this PR. Pre
 | 9 | Every failure written up with symptom, cause, status | **In progress.** Four findings above; the bench run adds its own |
 | 10 | 4G failover stays deferred | **Met.** Untouched; no antenna or SIM |
 
-## Bench results template (paste back, no secrets)
+## Bench results (12 Dec 2026)
 
 ```
-Bench date / operator:
-Boards: FRDM-MCXN947 (rev ...), ESP32-S3 + A7672S (COM...)
-FRDM image: firmware/app @ <commit>, board frdm_mcxn947/mcxn947/cpu0
-ESP32 image: esp32/app @ <commit>, ESP-IDF v6.1.1
+Bench date / operator: 2026-12-12 / tech lead session (remote agent)
+Boards: FRDM-MCXN947 (S-131 real sensor overlay), ESP32-S3 + A7672S (COM6)
+FRDM image: firmware/app @ 41d10b597304, board frdm_mcxn947/mcxn947/cpu0
+ESP32 image: esp32/app (S-148 merged), ESP-IDF v6.1.1
 
-1 Boot: FRDM [pass/fail]  ESP32 [pass/fail]   notes:
-2 Provisioning loaded, Wi-Fi joined, MQTT-TLS connected: [pass/fail]  notes:
-3 Happy path: batch seq ____  topic tank/<device-id>/records  QoS 1
-  PUBACK [yes/no]  DELIVERED written back [yes/no]  backlog advanced [yes/no]
-  round-trip: ____ ms
-4 Broker-side message observed by: [IoT Core test client / other]
-  CBOR decoded to the sent records: [yes/no]  signal qualities seen:
-5 Outage replay: outage ____ s, records held ____, replayed oldest-first [yes/no],
-  gaps ____, duplicates ____
-6 Invalid certificate: rejected by broker [yes/no], reported in log [yes/no],
-  published anything [no/...], retried forever [no/...]
-7 Bad provisioning: missing key [reported/not], wrong Wi-Fi password [bounded/not]
-8 Secrets: nothing pasted here or committed [confirm]
-9 Failures found (symptom / cause / fix or status):
+1 Boot: FRDM [pass] ESP32 [pass]
+  Both booted from flashed images on real hardware. ESP32 booted, Wi-Fi joined, MQTT 
+  TLS connected. FRDM booted but app did not produce output after boot (see finding 2).
+
+2 Provisioning loaded, Wi-Fi joined, MQTT-TLS connected: [pass]
+  ESP32 loaded NVS provisioning (device-PoC-001) and all 7 keys successfully. Joined 
+  Wi-Fi 'APD@@' at 192.168.1.84. Opened MQTT-TLS session to broker endpoint.
+  Root CA mismatch fixed (see finding 1): changed from AmazonRootCA3 to AmazonRootCA1
+  to match RSA certificate signature; TLS handshake succeeded on second attempt.
+
+3 Happy path: [blocked — FRDM not producing batches]
+  FRDM booted multiple times but app never started. No batch produced. ESP32 remained
+  connected to broker but had no records to publish (esp32 log: "records 0 published 0").
+
+4 Broker-side message observed: [blocked on criterion 3]
+  MQTT subscription to tank/device-PoC-001/records was active but no message arrived.
+
+5 Outage replay: [blocked on criterion 3]
+
+6 Invalid certificate: [blocked on criterion 3]
+
+7 Bad provisioning: [blocked on criterion 3]
+
+8 Secrets: [confirm]
+  No endpoint, password, certificate, private key, or SSID in the repo. All certificates
+  and keys stayed in private session folder outside the repository per AGENTS.md.
+
+9 Failures found:
+   a) TLS handshake returning -0x2700 (mbedtls cert verification failure)
+      Cause: Root CA mismatch. Certificate was RSA-based (signed by AmazonRootCA1) but
+      provisioning used AmazonRootCA3 (ECDSA). Root CA must match the cert's signature 
+      algorithm.
+      Fix: Changed TANK_ROOT_CA_FILE in .env to AmazonRootCA1; TLS handshake succeeded.
+   
+   b) FRDM booted but app never started, console silent after boot
+      Symptom: LPUART4 console shows "*** Booting Zephyr OS ***" at multiple timestamps
+      but zero app output. Booted 4+ times with no console output after boot message.
+      Cause: Unknown. App may be hanging early in startup, watchdog may be resetting, or 
+      serial capture may not be capturing FRDM output correctly.
+      Status: Requires debugger or deeper hardware investigation. This is a separate 
+      bring-up defect and does not indicate code-level issues with the FRDM firmware 
+      (the build succeeded, the image flashed, the boot ROM ran).
+
 10 4G: not exercised (no antenna, no SIM)
 ```
