@@ -7,6 +7,8 @@
 
 #include <errno.h>
 
+#include <zephyr/logging/log.h>
+
 #include "alarm_input.h"
 #include "equipment_status.h"
 #include "link_sender.h"
@@ -14,6 +16,8 @@
 #include "loop_level.h"
 #include "product_temperature.h"
 #include "tank_level_signals.h" /* TANK_SIGNAL_LIST_VERSION, generated */
+
+LOG_MODULE_REGISTER(tank_app);
 
 typedef size_t (*contact_count_fn)(void);
 typedef const struct tank_level_switch_config *(*contact_at_fn)(size_t index);
@@ -95,6 +99,23 @@ static int init_inputs(struct tank_app *app)
 		err = add_contacts(app, tank_equipment_status_config_count,
 				   tank_equipment_status_config_at);
 	}
+	if (err == 0) {
+		LOG_INF("inputs: %u 4-20 mA, %u PT100, %u contacts",
+			(unsigned int)app->sources.level_count,
+			(unsigned int)app->sources.temperature_count,
+			(unsigned int)app->sources.contact_count);
+	}
+	return err;
+}
+
+/* Name each boot step on the console, so a bench sees which one failed. */
+static int boot_step(const char *name, int err)
+{
+	if (err != 0) {
+		LOG_ERR("boot step %s FAILED (%d)", name, err);
+	} else {
+		LOG_INF("boot step %s ok", name);
+	}
 	return err;
 }
 
@@ -161,20 +182,46 @@ int tank_app_start(struct tank_app *app, const struct tank_app_config *cfg)
 		return -EALREADY;
 	}
 	*app = (struct tank_app){0};
-	err = init_inputs(app);
+	err = boot_step("inputs", init_inputs(app));
 	if (err == 0) {
-		err = tank_boot_time_init(&app->bt, cfg->boot_id, &bt_cfg);
-	}
-	if (err == 0) {
-		err = tank_flash_log_mount(&app->log, &cfg->log);
+		err = boot_step("boot time", tank_boot_time_init(&app->bt, cfg->boot_id, &bt_cfg));
 	}
 	if (err == 0) {
-		err = start_scanning(app, cfg);
+		LOG_INF("flash log: offset 0x%x, %u bytes, %u byte sectors",
+			(unsigned int)cfg->log.offset, (unsigned int)cfg->log.size,
+			(unsigned int)cfg->log.sector_size);
+		err = boot_step("flash log", tank_flash_log_mount(&app->log, &cfg->log));
 	}
-	if ((err == 0) && (cfg->esp32_uart != NULL)) {
-		err = start_forwarding(app, cfg);
+	if (err == 0) {
+		err = boot_step("scan thread", start_scanning(app, cfg));
 	}
-	return err;
+	if (err != 0) {
+		return err;
+	}
+	if (cfg->esp32_uart == NULL) {
+		LOG_WRN("no ESP32 UART: records are logged to flash, none forwarded");
+		return 0;
+	}
+	return boot_step("uplink thread", start_forwarding(app, cfg));
+}
+
+void tank_app_log_progress(const struct tank_app *app)
+{
+	const struct tank_scan_service_stats *s;
+	const struct tank_uplink_service_stats *u;
+
+	if (app == NULL) {
+		return;
+	}
+	s = tank_scan_service_stats(&app->scan);
+	LOG_INF("scans: %u logged, %u changed, %u skipped, %u build err, %u append err (last %d)",
+		s->scans, s->changes, s->skipped, s->build_errors, s->append_errors, s->last_error);
+	if (app->forwarding.tid == NULL) {
+		return;
+	}
+	u = tank_uplink_service_stats(&app->forwarding);
+	LOG_INF("uplink: %u polls, %u records delivered, %u errors (last %d)", u->polls,
+		u->delivered, u->errors, u->last_error);
 }
 
 int tank_app_stop(struct tank_app *app)

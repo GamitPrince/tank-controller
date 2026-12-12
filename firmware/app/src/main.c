@@ -9,11 +9,14 @@
  */
 
 #include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
 #include <zephyr/random/random.h>
 #include <zephyr/storage/flash_map.h>
 
 #include "device_id.h"
 #include "tank_app.h"
+
+LOG_MODULE_REGISTER(tank_main);
 
 #define LOG_PARTITION DT_CHOSEN(tank_log_partition)
 
@@ -37,6 +40,10 @@
  */
 #define UPLINK_IDLE_MS 5000U
 #define UPLINK_RETRY_MS 5000U
+/* How often the progress lines come (S-158): often enough to watch at the
+ * bench, rare enough not to bury the boot and delivery lines.
+ */
+#define PROGRESS_INTERVAL_MS 30000U
 
 static struct tank_app app;
 static char device_id[TANK_DEVICE_ID_BUF_LEN];
@@ -65,6 +72,28 @@ int main(void)
 		       .full_batch = TANK_UPLINK_BATCH_MAX},
 	};
 
+	int err;
+
 	sys_rand_get(boot_id, sizeof(boot_id));
-	return tank_app_start(&app, &cfg);
+	/* The device ID is the MCU UID and is not the ESP32's provisioned
+	 * topic ID; the bench needs to see both to tell them apart (S-149).
+	 */
+	if (have_id) {
+		LOG_INF("device id %s", device_id);
+	} else {
+		LOG_WRN("no factory device id: records are logged, none forwarded");
+	}
+	LOG_INF("log partition %s, scan period %u ms", DT_NODE_FULL_NAME(LOG_PARTITION),
+		SCAN_PERIOD_MS);
+	err = tank_app_start(&app, &cfg);
+	if (err != 0) {
+		LOG_ERR("application did not start (%d)", err);
+		return err;
+	}
+	LOG_INF("application running");
+	while (true) {
+		k_sleep(K_MSEC(PROGRESS_INTERVAL_MS));
+		tank_app_log_progress(&app);
+	}
+	return 0;
 }

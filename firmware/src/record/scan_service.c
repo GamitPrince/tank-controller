@@ -7,6 +7,10 @@
 
 #include <errno.h>
 
+#include <zephyr/logging/log.h>
+
+LOG_MODULE_REGISTER(tank_scan_service);
+
 /* Room for the builder and the flash log's append; the scan itself lives in
  * the service struct, not on this stack.
  */
@@ -30,6 +34,18 @@ int64_t tank_scan_service_next_deadline(int64_t deadline_ms, int64_t now_ms, uin
 	}
 	*skipped = missed;
 	return next;
+}
+
+/*
+ * Record an error, and report it only when it differs from the last one: a
+ * stuck sensor would otherwise print the same line every second.
+ */
+static void note_error(struct tank_scan_service *svc, const char *what, int err)
+{
+	if (svc->stats.last_error != err) {
+		LOG_ERR("%s failed (%d)", what, err);
+	}
+	svc->stats.last_error = err;
 }
 
 /* Note a logged scan, and tell on_change when it should go out at once. */
@@ -60,17 +76,18 @@ static void take_scan(struct tank_scan_service *svc, uint32_t now_ms)
 	}
 	if (err != 0) {
 		svc->stats.build_errors++;
-		svc->stats.last_error = err;
+		note_error(svc, "scan build", err);
 		return;
 	}
 	svc->seq++;
 	err = tank_flash_log_append(svc->in.log, &svc->scan);
 	if (err != 0) {
 		svc->stats.append_errors++;
-		svc->stats.last_error = err;
+		note_error(svc, "flash log append", err);
 		return;
 	}
 	svc->stats.scans++;
+	LOG_DBG("scan %u logged", svc->scan.seq);
 	note_logged(svc);
 }
 
