@@ -160,10 +160,12 @@ ESP32 image: esp32/app (S-148 merged), ESP-IDF v6.1.1
   TLS connected. FRDM booted but app did not produce output after boot (see finding 2).
 
 2 Provisioning loaded, Wi-Fi joined, MQTT-TLS connected: [pass]
-  ESP32 loaded NVS provisioning (device-PoC-001) and all 7 keys successfully. Joined 
-  Wi-Fi 'APD@@' at 192.168.1.84. Opened MQTT-TLS session to broker endpoint.
-  Root CA mismatch fixed (see finding 1): changed from AmazonRootCA3 to AmazonRootCA1
-  to match RSA certificate signature; TLS handshake succeeded on second attempt.
+  ESP32 loaded NVS provisioning (device-PoC-001) and all 7 keys successfully. Joined
+  the bench Wi-Fi and took a DHCP address. Opened MQTT-TLS session to the broker
+  endpoint. Root CA mismatch fixed (see finding 1): changed from AmazonRootCA3 to
+  AmazonRootCA1 to match the RSA certificate's signature; TLS handshake succeeded on
+  the second attempt. The SSID, the address and the endpoint are in the private bench
+  log, not here (S-157).
 
 3 Happy path: [blocked — FRDM not producing batches]
   FRDM booted multiple times but app never started. No batch produced. ESP32 remained
@@ -192,11 +194,14 @@ ESP32 image: esp32/app (S-148 merged), ESP-IDF v6.1.1
    b) FRDM booted but app never started, console silent after boot
       Symptom: LPUART4 console shows "*** Booting Zephyr OS ***" at multiple timestamps
       but zero app output. Booted 4+ times with no console output after boot message.
-      Cause: Unknown. App may be hanging early in startup, watchdog may be resetting, or 
-      serial capture may not be capturing FRDM output correctly.
-      Status: Requires debugger or deeper hardware investigation. This is a separate 
-      bring-up defect and does not indicate code-level issues with the FRDM firmware 
-      (the build succeeded, the image flashed, the boot ROM ran).
+      Cause: Not established. Three candidates remain open and the bench could not
+      separate them: the application hangs early in startup, the watchdog resets the
+      board before it logs, or the serial capture was not reading the console the
+      application actually writes to.
+      Status: Open; needs a debugger, or a capture confirmed against a known-good
+      console, before it can be called a firmware defect. What is known is only that
+      the build succeeded, the image flashed and the boot banner appeared. Nothing
+      here points at a code-level fault in `firmware/app`, and nothing rules one out.
 
 10 4G: not exercised (no antenna, no SIM)
 ```

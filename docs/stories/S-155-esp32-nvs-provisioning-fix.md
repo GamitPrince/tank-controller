@@ -1,4 +1,9 @@
-# S-151: Fix ESP32 NVS provisioning script
+# S-155: Fix ESP32 NVS provisioning script
+
+> Renumbered from S-151 (S-157): S-151 was already taken by the FRDM watchdog and
+> clock-sync story, so this one became S-155 (issue #328, PR #329). The file was
+> renamed to match. The PEM fix landed here with the wrong CSV columns and was
+> corrected in S-156 (PR #331) — see the `CHANGELOG.md` entries for both.
 
 **Goal**
 
@@ -30,8 +35,8 @@ One approval from a collaborator other than the author (not EE-specific).
 - `esp32/app/env.example` — no change (already documents `TANK_*` names)
 - `esp32/app/README.md` — no change (already documents correct NVS keys on line 52)
 - `CHANGELOG.md` — add entry
-- `PROJECT-STATUS.md` — update S-151 row
-- `docs/stories/README.md` — update S-151 row
+- `PROJECT-STATUS.md` — update S-155 row
+- `docs/stories/README.md` — update S-155 row
 
 **Interfaces touched**
 
@@ -71,7 +76,7 @@ None. S-149 clearly identified the three defects.
 **PR checklist notes**
 
 1. All 7 items ticked honestly.
-2. Title: `fix(firmware): correct ESP32 NVS provisioning key names and PEM encoding (S-151)`.
+2. Title: `fix(firmware): correct ESP32 NVS provisioning key names and PEM encoding (S-155)`.
 3. `Closes #N` (where N is the GitHub story issue, to be opened before PR).
 4. Co-authored with `prinz-assists` (memory: `git-coauthor-prinz-assists`).
 5. No attribution trailer (memory: `no-claude-coauthor-trailer`).
