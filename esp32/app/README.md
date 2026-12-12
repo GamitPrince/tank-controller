@@ -60,7 +60,15 @@ python provision.py --port COM5     # Flash to a different serial port
 ```
 
 The script reads `.env`, embeds the credentials and PEM file content into an NVS binary,
-and flashes it to offset 0x9000. The binary is generated in a temp file and not saved.
+and flashes it to offset 0x9000.
+
+Run it with the **ESP-IDF python environment**, not the system python: it calls
+`nvs_partition_gen.py` with its own interpreter, and only the IDF environment has
+`esp_idf_nvs_partition_gen` installed. Either run `export.ps1` first, or call the
+interpreter directly, for example
+`C:\esp\tools\python_env\idf6.1_py3.14_env\Scripts\python.exe provision.py`.
+With the system python the script stops at `No module named esp_idf_nvs_partition_gen`
+(S-156 finding 2).
 
 **Before provisioning:**
 1. Fill `.env` from `env.example` with your device ID, Wi-Fi SSID/password, MQTT endpoint,
