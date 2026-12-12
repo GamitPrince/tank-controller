@@ -194,14 +194,27 @@ ESP32 image: esp32/app (S-148 merged), ESP-IDF v6.1.1
    b) FRDM booted but app never started, console silent after boot
       Symptom: LPUART4 console shows "*** Booting Zephyr OS ***" at multiple timestamps
       but zero app output. Booted 4+ times with no console output after boot message.
-      Cause: Not established. Three candidates remain open and the bench could not
-      separate them: the application hangs early in startup, the watchdog resets the
-      board before it logs, or the serial capture was not reading the console the
-      application actually writes to.
-      Status: Open; needs a debugger, or a capture confirmed against a known-good
-      console, before it can be called a firmware defect. What is known is only that
-      the build succeeded, the image flashed and the boot banner appeared. Nothing
-      here points at a code-level fault in `firmware/app`, and nothing rules one out.
+      Cause: The symptom is not a fault. `firmware/app` prints nothing by design:
+      `firmware/app/prj.conf` never enables `CONFIG_LOG`, and there is no `LOG_*` or
+      `printk` call anywhere in `firmware/app/` or `firmware/src/app/` — `tank_app.c`,
+      which boots the inputs, the flash log and the scan thread, is entirely silent.
+      Only `measurement/clock.c` and `measurement/health.c` contain log statements,
+      and with `CONFIG_LOG` off those emit nothing either. Silence after the kernel's
+      boot banner is therefore the expected output of this image whether the
+      application is running correctly or not. The watchdog theory is also ruled out:
+      the build sets no `CONFIG_WDT_*` at all.
+      Status: This finding carries no information about the FRDM's state and must not
+      be read as a bring-up defect (recorded under S-157). The real signal from the
+      bench is finding (c): nothing reached the ESP32 over the link. S-158 gives
+      `firmware/app` log output so the next run can see what it is doing.
+
+   c) ESP32 connected to the broker but received no record over the UART link
+      Symptom: ESP32 log "records 0 published 0" for the whole session, with the MQTT
+      session up and the topic subscribed broker-side.
+      Cause: Open. Whether the FRDM produced batches at all, produced them and failed
+      to send, or sent them into a mis-wired or mis-configured LPUART2 is unknown,
+      because the FRDM could not report it (finding b).
+      Status: Blocked on S-158. Re-run criteria 3 to 7 once the FRDM can log.
 
 10 4G: not exercised (no antenna, no SIM)
 ```
