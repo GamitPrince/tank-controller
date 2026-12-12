@@ -6,6 +6,10 @@
 
 #include <errno.h>
 
+#include <zephyr/logging/log.h>
+
+LOG_MODULE_REGISTER(tank_log_forwarder);
+
 static int fill_batch(const struct tank_log_forwarder *fw, size_t *count)
 {
 	*count = 0U;
@@ -60,5 +64,15 @@ int tank_log_forwarder_poll(const struct tank_log_forwarder *fw)
 	if (count == 0U) {
 		return 0;
 	}
-	return ack_delivered(fw, count, fw->send_fn(fw->ctx, fw->batch, count));
+	LOG_DBG("batch of %u handed to the link, seq %u to %u", (unsigned int)count,
+		fw->batch[0].scan.seq, fw->batch[count - 1U].scan.seq);
+	rc = ack_delivered(fw, count, fw->send_fn(fw->ctx, fw->batch, count));
+	if (rc > 0) {
+		LOG_INF("DELIVERED %d of %u, seq up to %u", rc, (unsigned int)count,
+			fw->batch[rc - 1].scan.seq);
+	} else {
+		LOG_WRN("batch of %u not delivered (%d); it will be resent", (unsigned int)count,
+			rc);
+	}
+	return rc;
 }

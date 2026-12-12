@@ -87,6 +87,14 @@ int tank_app_start(struct tank_app *app, const struct tank_app_config *cfg);
  */
 int tank_app_stop(struct tank_app *app);
 
+/*
+ * Log one progress line for the scan thread and, when the uplink is running,
+ * one for the uplink: how much was produced and how much was delivered
+ * (S-158). Observability only; nothing is changed. Called from the
+ * application's own thread at an interval a person can read, not per scan.
+ */
+void tank_app_log_progress(const struct tank_app *app);
+
 /* What the application reads each scan, or NULL when app is NULL. */
 const struct tank_scan_sources *tank_app_sources(const struct tank_app *app);
 
