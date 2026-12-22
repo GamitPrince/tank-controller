@@ -1,0 +1,7 @@
+tests:
+  communications.net_service:
+    tags:
+      - communications
+    platform_allow:
+      - native_sim
+      - native_sim/native/64

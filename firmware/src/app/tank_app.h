@@ -9,6 +9,9 @@
  * uplink service thread (S-049). Scanning never waits for it; records stay in
  * the flash log until the ESP32 confirms them.
  *
+ * With CONFIG_NETWORKING it then starts the network service (S-159), which
+ * sets the clock over Ethernet. No record is sent that way yet.
+ *
  * Until the acquisition stories feed the inputs from the pins, no input is
  * ever sampled, so every reading goes out as unconfigured or fault: honest,
  * never a made-up value.
@@ -27,6 +30,9 @@
 #include "esp32_uart.h"
 #include "flash_log.h"
 #include "log_forwarder.h"
+#ifdef CONFIG_NETWORKING
+#include "net_service.h"
+#endif
 #include "scan_builder.h"
 #include "scan_service.h"
 #include "uplink.h"
@@ -70,6 +76,9 @@ struct tank_app {
 	struct tank_log_item batch[TANK_APP_UPLINK_BATCH];
 	struct tank_log_forwarder fw;
 	struct tank_uplink_service forwarding;
+#ifdef CONFIG_NETWORKING
+	struct tank_net_service net;
+#endif
 };
 
 /*
