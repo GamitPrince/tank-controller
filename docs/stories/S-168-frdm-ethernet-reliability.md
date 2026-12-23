@@ -118,7 +118,7 @@ On the FRDM-MCXN947 with the present cable and port. "Patched" means with the fi
 | Unpatched | driver debug | 20 | 0 |
 | Patched | driver debug | 20 | 0 |
 
-- It is much more common than the first 11 startups suggested, and it exists without the patch. Whether the patch makes it more frequent is not settled.
+- It is much more common than the first 11 startups suggested, and it exists without the patch. The patch does not make it more frequent: in 60 further startups, alternating both images in groups of ten with the same fixed MAC address, it came in 26 of 30 without the patch and 25 of 30 with it.
 - It comes 0.2 seconds after the PHY reports the link up, with no link drop in between, so the transmit watchdog causes it: the first frame is never sent. A second frame is often abandoned 3 to 5 seconds later.
 - The board then gets its address after about 12 seconds or more, instead of 2 to 3. Of 10 affected unpatched startups recorded for 14 seconds, 5 had an address by then; the recordings are too short to say when, or whether, the others got one. The one startup followed for six minutes did recover.
 - Driver debug logging hides it, so it depends on timing. A 1 ms pause between enabling the transmitter and announcing the link did not help (12 of 20, against 14 of 20 without), so that is not the cause.
@@ -131,7 +131,11 @@ On the FRDM-MCXN947 with the present cable and port. "Patched" means with the fi
 
 **No address after many restarts:** in 5 further startups the board got no address within 22 seconds, 3 of them without the driver error. Its Ethernet registers, read by debugger, show frames leaving the transmit DMA and frames being received. The likely cause is the bench itself, not proven: the board takes a new random MAC address at every start (S-159, open question 1), so about 140 restarts in one day asked the router for about 140 addresses on a network with at most 254. The address times measured late that day may be affected too, so the 12 seconds above is not reliable; the counts of the driver error do not depend on the router.
 
-**Still to do:** find out whether the router is out of addresses, repeat the cable tests with an address (criteria 1 and 2), and try the other cable, port and power supply.
+**With the fixed MAC address:** the address was the same after a reset, and the board got an IP address in all 3 startups checked, after 11 to 15 seconds, without a router restart. That fits the router having run out of addresses, but does not prove it.
+
+**Second cable test (patched image, fixed MAC, 4 rounds of 21 to 30 seconds):** link and address came back every time without a reset. The clock was set again 58 to 85 seconds after the link in rounds 2 to 4, after one failed time request each. In round 1 no request failed, so nothing was logged. 720 scans, none skipped, no errors. The link dropped once more for about a second just after a reconnect in one round, probably the plug being moved. **4 of the 10 rounds of criterion 1 are done, all passed.**
+
+**Still to do:** 6 more rounds, a start with no cable (criterion 2), and the other cable, port and power supply.
 
 ---
 
