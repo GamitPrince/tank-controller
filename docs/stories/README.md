@@ -176,6 +176,8 @@ Not on the story card. Repo infrastructure identified while working through Phas
 
 | S-167 | Fix: valid certificates reported as damaged on the FRDM | 3 | **Done** (S-167, #356) | No spec file: the issue carries the acceptance criteria. Zephyr's hardware CRC driver for the FRDM's chip gives a wrong result when a CRC is continued, which `native_sim` cannot show. The certificate image's CRC is now one call. Found and checked on the board; also records the S-163 and S-166 bench results |
 
+| S-168 | Make the FRDM's Ethernet recover by itself | 3 | **Done** (S-168, #358) | Spec: [`S-168-frdm-ethernet-reliability.md`](S-168-frdm-ethernet-reliability.md). Carries Zephyr's own fix for its PHY driver as a patch, so the network comes back after a cable is reconnected, and gives the board one fixed MAC address. Checked on the real board. A first message that often gets stuck at startup is measured, not fixed. |
+
 Decided 26 Nov 2026 and done as their own stories: removing `gateway/` (S-055), moving the link library to `shared/link-protocol/` (S-056), blocking cppcheck and caching the Zephyr tree (S-057).
 
 ## Hardware inventory, confirmed by the EE on 20 Nov 2026

@@ -8,5 +8,22 @@ project(tank_firmware)
 set(FIRMWARE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
 include(${FIRMWARE_DIR}/cmake/tank_app_sources.cmake)
 
+# The Ethernet PHY driver needs our patches (S-168). Without them a board can
+# stay offline after its cable is reconnected, so do not build such an image.
+if(CONFIG_PHY_GENERIC_MII)
+  file(GLOB zephyr_patches ${FIRMWARE_DIR}/patches/*.patch)
+  foreach(patch ${zephyr_patches})
+    execute_process(
+      COMMAND git -C ${ZEPHYR_BASE} apply --check --reverse ${patch}
+      RESULT_VARIABLE patch_missing
+      OUTPUT_QUIET ERROR_QUIET
+    )
+    if(patch_missing)
+      message(FATAL_ERROR "Zephyr lacks ${patch}. Run: "
+        "bash firmware/scripts/apply_zephyr_patches.sh ${ZEPHYR_BASE}")
+    endif()
+  endforeach()
+endif()
+
 target_sources(app PRIVATE src/main.c)
 tank_add_app_sources(app ${CMAKE_CURRENT_BINARY_DIR}/generated)

@@ -256,3 +256,13 @@
 		tank,cert-partition = &cert_partition;
 	};
 };
+
+/*
+ * One MAC address per board, made from the chip's own ID (S-168). The board
+ * file asks for a random one, which makes every restart look like a new device
+ * to the network and can use up its addresses.
+ */
+&enet {
+	/delete-property/ zephyr,random-mac-address;
+	nxp,unique-mac;
+};
