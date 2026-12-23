@@ -213,3 +213,37 @@
 		tank,log-partition = &storage_partition;
 	};
 };
+
+/*
+ * S-163: a partition for the device key at the end of the internal flash. The
+ * board file gives all 2 MB to the bootloader and two firmware slots, so each
+ * slot gives up 16 KB; they stay equal, as MCUboot needs. The external flash
+ * is not used: it belongs to the log and is a separate chip that can be read.
+ */
+/delete-node/ &slot1_partition;
+
+&slot0_partition {
+	reg = <0x00014000 DT_SIZE_K(968)>;
+};
+
+&flash {
+	partitions {
+		slot1_partition: partition@106000 {
+			compatible = "zephyr,mapped-partition";
+			label = "image-1";
+			reg = <0x00106000 DT_SIZE_K(968)>;
+		};
+
+		key_partition: partition@1f8000 {
+			compatible = "zephyr,mapped-partition";
+			label = "device-key";
+			reg = <0x001f8000 DT_SIZE_K(32)>;
+		};
+	};
+};
+
+/ {
+	chosen {
+		zephyr,secure-storage-its-partition = &key_partition;
+	};
+};

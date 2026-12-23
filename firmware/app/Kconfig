@@ -20,4 +20,15 @@ config TANK_NET_POLL_MS
 
 endif # NETWORKING
 
+config TANK_DEVICE_KEY
+	bool "Make and keep the device's own private key (S-163)"
+	depends on SECURE_STORAGE && MBEDTLS_X509_CSR_WRITE_C
+
+config TANK_PROVISIONING_CSR
+	bool "Print the certificate request on the console at boot"
+	depends on TANK_DEVICE_KEY
+	help
+	  For the provisioning bench step only. The request holds the public
+	  key and the device ID, never the private key.
+
 source "Kconfig.zephyr"
