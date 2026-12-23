@@ -1,4 +1,4 @@
-# S-164: Send the FRDM's records to a broker over MQTT and TLS
+# S-164: Connect the FRDM to a broker over MQTT and TLS
 
 **Story ID:** S-164
 **GitHub issue:** #360 (labels `story`, `firmware`)
@@ -10,9 +10,9 @@
 
 ## Goal
 
-The real FRDM sends the records in its flash log to a test broker on the bench, over its own Ethernet port, with TLS and its own certificate. After an outage it sends what it missed, without a reset.
+The FRDM has a working connection to a test broker on the bench, over its own Ethernet port, with TLS and its own certificate. Both sides refuse a stranger.
 
-No record from the FRDM has ever reached a broker. This is the last piece missing on the device side.
+**Split on 23 Dec 2026** (tech lead) to keep each pull request small: this story brings the connection, and [S-169](S-169-frdm-mqtt-wiring.md) starts it from the application and proves sending and outages. The decisions below cover both.
 
 ---
 
@@ -66,16 +66,19 @@ Seen on the bench in S-168: about 9 of 23 clock requests got no answer in 24 min
 | Path | Change |
 |---|---|
 | `firmware/src/communications/mqtt_tls.c`, `.h` | New: the transport (decisions 2 and 3) |
-| `firmware/src/communications/sntp_client.c` or `net_zephyr.c` | Set the system clock after a sync |
+| `firmware/src/communications/net_zephyr.c` | Set the system clock after a sync |
 | `firmware/src/communications/uplink_service.c` | Larger stack if the TLS handshake needs it, as configuration |
-| `firmware/src/app/tank_app.c`, `.h`, `firmware/app/src/main.c` | Start the MQTT uplink when a broker, a device ID and usable certificates are present |
 | `firmware/app/Kconfig`, `firmware/cmake/tank_app_sources.cmake`, board `.conf` | The settings above, and TLS and MQTT for the FRDM |
-| `firmware/tests/app_tank_app/` | Tests for the choice of path and for each reason to send nothing |
-| `firmware/bench/mosquitto.conf`, `README.md` | New: broker configuration and the bench steps |
-| `AGENTS.md` | Section 10 still says a reconnected cable needs a reset, and lists S-163 as not built |
+| `firmware/bench/mosquitto.conf`, `acl.txt`, `README.md` | New: broker configuration and the bench steps |
 | `CHANGELOG.md`, `PROJECT-STATUS.md`, `docs/stories/README.md` | Updated in the same PR |
 
-`.github/workflows/` is not changed. If the change passes about 300 lines, the application wiring becomes its own story, S-169, after asking the tech lead.
+`.github/workflows/` is not changed.
+
+---
+
+## Bench results
+
+**Lost messages (criterion 1), 23 Dec 2026:** none. The board answered 660 of 660 pings from the PC: 300 of 32 bytes, 300 of 1200 bytes, and 60 without a pause. The unanswered clock requests are therefore not a general loss on the bench network; the public time servers are the likelier cause, not proven.
 
 ---
 
@@ -88,16 +91,11 @@ None in `interfaces/`. The message is the S-062 batch, unchanged.
 ## Acceptance criteria
 
 1. The share of lost pings is recorded in this spec.
-2. Bench: the real FRDM connects to the test broker with TLS and its own certificate, and records arrive on its own topic. The simulator's or backend's decoder reads them without errors.
+2. Bench: the real FRDM connects to the test broker with TLS and its own certificate.
 3. The device refuses a broker whose certificate comes from another CA, has expired, or is for another name.
-4. The broker refuses a device without a certificate from our CA, and a publish on another device's topic.
-5. **Outage:** with the board running, the broker is stopped for 5 minutes, then the cable is unplugged for 5 minutes. Each time, sending starts again by itself and every record of the outage arrives, oldest first. No record is missing by boot ID and sequence number; repeats are allowed and counted.
-6. A reset during an outage loses no logged record.
-7. Before the clock is set, and with missing certificates or no broker address, nothing is sent, the reason is logged once, and scanning goes on.
-8. No skipped scans and no scan or append errors in any test.
-9. Flash and RAM use, the stack left in the uplink thread and the lowest free TLS heap are recorded. At least 20 % of the RAM stays free.
-10. The rate at which a backlog is sent is recorded, and is well above one record a second.
-11. CI passes with the 80 % coverage gate. No key, certificate, device ID or address is in the repository or the PR.
+4. The broker refuses a client without a certificate from our CA, and does not accept a message on another device's topic.
+5. Flash and RAM use, the stack left in the uplink thread and the most TLS heap used are recorded. At least 20 % of the RAM stays free.
+6. The FRDM image builds. CI passes with the 80 % coverage gate. No key, certificate, device ID or address is in the repository or the PR.
 
 ---
 
@@ -105,9 +103,8 @@ None in `interfaces/`. The message is the S-062 batch, unchanged.
 
 1. Measure lost pings (decision 1).
 2. Build the FRDM image with TLS and MQTT on, before writing the transport fully, to see whether it fits (criterion 9).
-3. `native_sim` with ztest: the choice of path, every reason to send nothing, and that scanning starts in each case. The publisher logic already has its tests from S-162.
-4. The transport itself calls the real network, so like `net_zephyr.c` (S-159) it is not built for the unit tests and is proven on the bench. It holds no decisions that a test could check without a broker.
-5. Bench: criteria 2 to 10. A small script on the PC receives the messages and checks for gaps.
+3. The transport calls the real network, so like `net_zephyr.c` (S-159) it is not built for the unit tests and is proven on the bench, together with the wiring of S-169. The publisher logic has its tests from S-162.
+4. Bench: criteria 2 to 5.
 
 **What the tech lead does:** install Mosquitto on the PC, allow port 8883 from the private network in the Windows firewall, and unplug the cable when asked. The flash log still holds records from earlier bench days; they will be sent to the test broker first.
 
@@ -134,7 +131,7 @@ None in `interfaces/`. The message is the S-062 batch, unchanged.
 
 ## PR checklist notes
 
-- Title: `feat(firmware): send records to the broker over MQTT and TLS (S-164)`
+- Title: `feat(firmware): connect to a broker over MQTT and TLS (S-164)`
 - Branch: `feature/S-164-frdm-mqtt-tls` from `develop`.
-- Tests: application tests on `native_sim`, bench results recorded here.
+- Tests: bench results recorded here; no unit test, see the test plan.
 - Safety box: no safety function is touched. Interfaces box: `interfaces/` is not changed.
