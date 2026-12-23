@@ -1,6 +1,6 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2026-12-23, by S-165, after S-162 merged.
+**Last updated:** 2026-12-23, by S-166.
 **Status:** Phase 1 code is built and tested locally; nothing is deployed. The uplink changed on 23 Dec 2026: the ESP32 is dropped from Phase 1 and the FRDM will publish over its own Ethernet port (S-161, amending ADR-0004 and ADR-0005). **No record has ever reached a broker from the FRDM, and its application does not read the real inputs yet:** the S-154 overlay describes the pins, but no application code connects them to the readers, and the 4-20 mA inputs are not in the overlay, so records from the real board carry flagged qualities, not plant values.
 
 Where the FRDM's own uplink stands:
