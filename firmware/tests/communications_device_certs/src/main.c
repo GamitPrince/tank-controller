@@ -77,15 +77,13 @@ static size_t make_cert(psa_key_id_t key, const char *name, uint8_t *out)
 static void set_header(size_t device_len, size_t ca_len)
 {
 	const size_t body = MIN(device_len + ca_len, sizeof(image) - TANK_DEVICE_CERTS_HEADER_LEN);
-	uint32_t crc;
 
 	memcpy(image, "TKCT", 4U);
 	sys_put_le32(1U, &image[4]);
 	sys_put_le32((uint32_t)device_len, &image[8]);
 	sys_put_le32((uint32_t)ca_len, &image[12]);
-	crc = crc32_ieee(image, 16U);
-	crc = crc32_ieee_update(crc, &image[TANK_DEVICE_CERTS_HEADER_LEN], body);
-	sys_put_le32(crc, &image[16]);
+	sys_put_le32(0U, &image[16]);
+	sys_put_le32(crc32_ieee(image, TANK_DEVICE_CERTS_HEADER_LEN + body), &image[16]);
 }
 
 /* Build an image with a device certificate for key and name, and a CA. */
