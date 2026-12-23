@@ -20,11 +20,10 @@ int tank_sntp_sync(const char *server, uint32_t timeout_ms, uint64_t *epoch_ms_o
 		return rc;
 	}
 
-	/* sntp_time.seconds is Unix seconds; sntp_time.fraction is Q32.32
-	 * fractional seconds, so the top 32 bits are whole-fraction counts
-	 * out of 2^32.
+	/* sntp_time.seconds is Unix seconds; sntp_time.fraction is 32 bits,
+	 * counting 2^-32 of a second.
 	 */
 	*epoch_ms_out = (uint64_t)sntp_time.seconds * 1000ULL +
-			((uint64_t)(sntp_time.fraction >> 32) * 1000ULL) / 0x100000000ULL;
+			(((uint64_t)sntp_time.fraction * 1000ULL) >> 32);
 	return 0;
 }

@@ -14,6 +14,9 @@
 #include "link_sender.h"
 #include "level_switch.h"
 #include "loop_level.h"
+#ifdef CONFIG_NETWORKING
+#include "net_zephyr.h"
+#endif
 #include "product_temperature.h"
 #include "tank_level_signals.h" /* TANK_SIGNAL_LIST_VERSION, generated */
 
@@ -167,6 +170,31 @@ static int start_forwarding(struct tank_app *app, const struct tank_app_config *
 	return err;
 }
 
+/* The uplink, on a board with a UART to the ESP32. */
+static int start_uplink(struct tank_app *app, const struct tank_app_config *cfg)
+{
+	if (cfg->esp32_uart == NULL) {
+		LOG_WRN("no ESP32 UART: records are logged to flash, none forwarded");
+		return 0;
+	}
+	return boot_step("uplink thread", start_forwarding(app, cfg));
+}
+
+#ifdef CONFIG_NETWORKING
+static int start_network(struct tank_app *app)
+{
+	const struct tank_net_service_config net_cfg = {
+	    .sync_interval_ms = CONFIG_TANK_SNTP_INTERVAL_MS, .poll_ms = CONFIG_TANK_NET_POLL_MS};
+	int err = tank_net_service_init(&app->net, &net_cfg, &app->bt, &app->inputs_lock,
+					tank_net_zephyr_ops(), NULL);
+
+	if (err == 0) {
+		err = tank_net_service_start(&app->net);
+	}
+	return boot_step("network thread", err);
+}
+#endif
+
 int tank_app_start(struct tank_app *app, const struct tank_app_config *cfg)
 {
 	const struct tank_boot_time_config bt_cfg = {
@@ -198,11 +226,16 @@ int tank_app_start(struct tank_app *app, const struct tank_app_config *cfg)
 	if (err != 0) {
 		return err;
 	}
-	if (cfg->esp32_uart == NULL) {
-		LOG_WRN("no ESP32 UART: records are logged to flash, none forwarded");
-		return 0;
+	err = start_uplink(app, cfg);
+#ifdef CONFIG_NETWORKING
+	/* A failed uplink does not stop the network, nor the reverse. */
+	const int net_err = start_network(app);
+
+	if (err == 0) {
+		err = net_err;
 	}
-	return boot_step("uplink thread", start_forwarding(app, cfg));
+#endif
+	return err;
 }
 
 void tank_app_log_progress(const struct tank_app *app)
@@ -229,6 +262,11 @@ int tank_app_stop(struct tank_app *app)
 	if (app == NULL) {
 		return -EINVAL;
 	}
+#ifdef CONFIG_NETWORKING
+	if (app->net.tid != NULL) {
+		(void)tank_net_service_stop(&app->net);
+	}
+#endif
 	if (app->forwarding.tid != NULL) {
 		(void)tank_uplink_service_stop(&app->forwarding);
 	}

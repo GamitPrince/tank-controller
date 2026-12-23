@@ -1,0 +1,23 @@
+mainmenu "Tank-AI FRDM firmware"
+
+if NETWORKING
+
+config TANK_SNTP_SERVER
+	string "SNTP server the clock is set from (S-159)"
+	default "pool.ntp.org"
+
+config TANK_SNTP_TIMEOUT_MS
+	int "Longest wait for the SNTP server, ms"
+	default 3000
+
+config TANK_SNTP_INTERVAL_MS
+	int "Time between clock syncs, after a success or a failure, ms"
+	default 60000
+
+config TANK_NET_POLL_MS
+	int "How often the link and address are looked at, ms"
+	default 1000
+
+endif # NETWORKING
+
+source "Kconfig.zephyr"

@@ -53,6 +53,18 @@ function(tank_add_app_sources target generated_dir)
   )
   tank_generate_signal_tables(${target} ${generated_dir})
 
+  # The Ethernet uplink's clock (S-159), only on a board that enables it.
+  if(CONFIG_NETWORKING)
+    target_sources(${target} PRIVATE
+      ${src}/communications/net_service.c
+      ${src}/communications/net_zephyr.c
+      ${src}/communications/clock_sync.c
+      ${src}/communications/sntp_client.c
+    )
+    tank_generate_signal_table(${target} ${generated_dir} tank_health_signals.h
+                               gen_health_signals.py --story P1-15)
+  endif()
+
   # pt100.c uses sqrtf(); native_sim's toolchain does not always pull libm in.
   target_link_libraries(${target} PRIVATE m)
 endfunction()
