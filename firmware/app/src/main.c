@@ -17,6 +17,11 @@
 #ifdef CONFIG_TANK_DEVICE_KEY
 #include "device_key.h"
 #endif
+#ifdef CONFIG_TANK_DEVICE_CERTS
+#include <zephyr/storage/flash_map.h>
+
+#include "device_certs.h"
+#endif
 #include "tank_app.h"
 
 LOG_MODULE_REGISTER(tank_main);
@@ -65,6 +70,25 @@ static void print_csr(void)
 }
 #endif
 
+#ifdef CONFIG_TANK_DEVICE_CERTS
+#define CERT_PARTITION DT_CHOSEN(tank_cert_partition)
+
+static void check_device_certs(void)
+{
+	static struct tank_device_certs certs;
+	int err = tank_device_certs_load(PARTITION_NODE_DEVICE(CERT_PARTITION),
+					 PARTITION_NODE_OFFSET(CERT_PARTITION),
+					 PARTITION_NODE_SIZE(CERT_PARTITION), device_id, &certs);
+
+	if (err != 0) {
+		LOG_ERR("device certificates not usable (%d): %s", err,
+			tank_device_certs_reason(err));
+		return;
+	}
+	LOG_INF("device certificates usable");
+}
+#endif
+
 #ifdef CONFIG_TANK_DEVICE_KEY
 /* A failure here leaves scanning and logging as they are. */
 static void prepare_device_key(void)
@@ -79,6 +103,9 @@ static void prepare_device_key(void)
 	LOG_INF("device key %s", made ? "made" : "found");
 #ifdef CONFIG_TANK_PROVISIONING_CSR
 	print_csr();
+#endif
+#ifdef CONFIG_TANK_DEVICE_CERTS
+	check_device_certs();
 #endif
 }
 #endif

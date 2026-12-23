@@ -215,23 +215,31 @@
 };
 
 /*
- * S-163: a partition for the device key at the end of the internal flash. The
- * board file gives all 2 MB to the bootloader and two firmware slots, so each
- * slot gives up 16 KB; they stay equal, as MCUboot needs. The external flash
- * is not used: it belongs to the log and is a separate chip that can be read.
+ * S-163, S-166: partitions for the device key and its certificates at the end
+ * of the internal flash. The board file gives all 2 MB to the bootloader and
+ * two firmware slots, so each slot gives up 24 KB; they stay equal, as MCUboot
+ * needs. The external flash is not used: it belongs to the log and is a
+ * separate chip that can be read. provision_device.py holds the address of
+ * cert_partition; keep them the same.
  */
 /delete-node/ &slot1_partition;
 
 &slot0_partition {
-	reg = <0x00014000 DT_SIZE_K(968)>;
+	reg = <0x00014000 DT_SIZE_K(960)>;
 };
 
 &flash {
 	partitions {
-		slot1_partition: partition@106000 {
+		slot1_partition: partition@104000 {
 			compatible = "zephyr,mapped-partition";
 			label = "image-1";
-			reg = <0x00106000 DT_SIZE_K(968)>;
+			reg = <0x00104000 DT_SIZE_K(960)>;
+		};
+
+		cert_partition: partition@1f4000 {
+			compatible = "zephyr,mapped-partition";
+			label = "device-certs";
+			reg = <0x001f4000 DT_SIZE_K(16)>;
 		};
 
 		key_partition: partition@1f8000 {
@@ -245,5 +253,6 @@
 / {
 	chosen {
 		zephyr,secure-storage-its-partition = &key_partition;
+		tank,cert-partition = &cert_partition;
 	};
 };
