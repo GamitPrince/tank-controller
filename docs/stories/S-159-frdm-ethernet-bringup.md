@@ -114,13 +114,15 @@ Reproduced three times. With the FRDM already booted and running (cable unplugge
 
 This is upstream Zephyr driver behaviour (`zephyr/drivers/ethernet/phy/phy_mii.c`), not code this story wrote, and not something to patch inside `firmware/`. A real fix means `update_link_state()` resetting `is_up = false` on an autonegotiation timeout so the next poll retries — a Zephyr issue/PR, out of scope here. Mitigation not attempted this session: raising `CONFIG_PHY_AUTONEG_TIMEOUT_MS` might reduce how often this is hit, but does not fix the underlying silent-timeout bug.
 
+**Fixed in S-168 (23 Dec 2026)** by carrying Zephyr's own fix as a patch. At the time of this story:
+
 **Accepted as a known limitation for this story.** Operational workaround: reset or power-cycle the FRDM after connecting Ethernet, rather than relying on a live reconnect.
 
 ---
 
 ## Open questions
 
-1. `[Confirm]` The board file uses a random MAC address, so it changes at every boot. A client network may need a fixed one. Should it be derived from the MCU's unique ID in this story?
+1. `[Confirm]` The board file uses a random MAC address, so it changes at every boot. A client network may need a fixed one. Should it be derived from the MCU's unique ID in this story? **Answered in S-168: yes, it is now fixed and made from the chip's ID.**
 2. `[Confirm]` Which SNTP server the bench and the site may use. A site firewall may block public servers.
 3. `[Confirm]` Does the pilot site provide Ethernet at the panel?
 

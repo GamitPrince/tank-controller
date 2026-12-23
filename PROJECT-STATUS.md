@@ -1,13 +1,13 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2026-12-23, by S-166.
+**Last updated:** 2026-12-23, by S-168.
 **Status:** Phase 1 code is built and tested locally; nothing is deployed. The uplink changed on 23 Dec 2026: the ESP32 is dropped from Phase 1 and the FRDM will publish over its own Ethernet port (S-161, amending ADR-0004 and ADR-0005). **No record has ever reached a broker from the FRDM, and its application does not read the real inputs yet:** the S-154 overlay describes the pins, but no application code connects them to the readers, and the 4-20 mA inputs are not in the overlay, so records from the real board carry flagged qualities, not plant values.
 
 Where the FRDM's own uplink stands:
 
 | Part | State |
 |---|---|
-| Ethernet, DHCP, SNTP clock | Done, bench-proven on the real board (S-159), with one open defect: a cable plugged in after boot is not noticed (section 4) |
+| Ethernet, DHCP, SNTP clock | Done, bench-proven on the real board (S-159). Comes back by itself after a cable is reconnected (S-168); the first message often gets stuck at startup (section 4) |
 | MQTT publisher logic | Done (S-162), tested with a fake broker; not wired into the application |
 | Device key and certificate request | Built, not yet run on the board; bench units only (S-163) |
 | Loading the device and CA certificates | Built, not yet run on the board (S-166) |
@@ -67,7 +67,8 @@ Not fixed; each needs scheduling by the tech lead.
 | Broken workflow | **Fixed by S-144** (PR #305). `.github/workflows/audit-bucket-setup.yml`, added with S-117, held only comments � a manual AWS CLI runbook with no `on:`, `jobs:` or `name:` key � so GitHub started it on every push to `develop` and failed it each time. The runbook moved to `infrastructure/audit-bucket-setup.md` and no workflow replaced it. Nothing in it has been run and no AWS account exists. |
 | All npm vulnerabilities | **Fully cleared by S-145 and S-146**: S-145 cleared the `@vitest/mocker` path-traversal (medium); S-146 upgraded `eslint` to 9.39.5 and `@typescript-eslint/*` to 8.75.0, clearing 11 vulnerabilities (5 moderate glob ReDoS, 6 high minimatch ReDoS). All devDependencies; `npm audit` shows zero vulnerabilities. |
 | Stale remote branches | Six survived their squash-merges: `feature/S-081-refresh-agents-md`, `feature/S-082-backend-level-volume`, `feature/S-125-main-tank-screen`, `feature/S-126-colour-code-with-text`, `feature/S-131-board-overlay`, `feature/S-134-upgrade-cbor2` (the last from closed PR #279). Harmless, but branch auto-delete is not catching everything. |
-| FRDM Ethernet: live reconnect not detected | **Open, S-159.** Plugging the Ethernet cable in while the board is already running never brings the link back up in firmware, confirmed with link LEDs lit on both the FRDM's jack and the switch. Root-caused to an upstream Zephyr `phy_mii.c` bug: a slow autonegotiation after reconnect times out silently (logged at `LOG_DBG` only) and leaves the driver's internal link-up flag stuck true with the network stack never notified, so it never retries. Not a Tank-AI code path; fixing it means a Zephyr change, out of scope. Workaround: reset or power-cycle the board after connecting Ethernet. |
+| FRDM Ethernet: live reconnect not detected | **Fixed by S-168** with Zephyr's own patch, carried in `firmware/patches/`. A board build stops if the Zephyr it uses lacks the patch. |
+| FRDM Ethernet: first message stuck at startup | **Open, found in S-168.** At most starts the driver gives up on the first message, so the address takes about 12 seconds instead of 2 to 3. Cause not found; proposed as its own story. |
 
 ---
 
@@ -75,4 +76,4 @@ Not fixed; each needs scheduling by the tech lead.
 
 There is no approved order beyond the story in hand (AGENTS.md section 10); the tech lead chooses each one. Do not infer a roadmap or a completion percentage from this file — read `docs/stories/README.md` for what has actually merged.
 
-Next for the uplink, after the bench checks of S-163 and S-166, proposed and not yet approved: S-164 (MQTT over TLS transport and wiring, against a local test broker). Other candidates, none ordered: the live cable reconnect defect found in S-159, which outage recovery over Ethernet depends on; the driver glue for the inputs on the real board and the 4-20 mA inputs; watchdog proof on real hardware (S-151); the dashboard's deployment; and CHORE-03. ADR-0007's gates and ADR-0002 wait on people, not on code.
+Next for the uplink, after the bench checks of S-163 and S-166, proposed and not yet approved: S-164 (MQTT over TLS transport and wiring, against a local test broker). Other candidates, none ordered: the first Ethernet message that gets stuck at startup (S-168); the driver glue for the inputs on the real board and the 4-20 mA inputs; watchdog proof on real hardware (S-151); the dashboard's deployment; and CHORE-03. ADR-0007's gates and ADR-0002 wait on people, not on code.

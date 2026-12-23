@@ -135,7 +135,20 @@ On the FRDM-MCXN947 with the present cable and port. "Patched" means with the fi
 
 **Second cable test (patched image, fixed MAC, 4 rounds of 21 to 30 seconds):** link and address came back every time without a reset. The clock was set again 58 to 85 seconds after the link in rounds 2 to 4, after one failed time request each. In round 1 no request failed, so nothing was logged. 720 scans, none skipped, no errors. The link dropped once more for about a second just after a reconnect in one round, probably the plug being moved. **4 of the 10 rounds of criterion 1 are done, all passed.**
 
-**Still to do:** 6 more rounds, a start with no cable (criterion 2), and the other cable, port and power supply.
+**Third cable test (same image, same cable, 23 Dec 2026):**
+- **Started with no cable:** the cable was connected 58 seconds after the start. The address came 12 seconds later and the clock 72 seconds later, without a reset, although the first frame got stuck here too. **Criterion 2 is met.**
+- **5 rounds of 15 to 31 seconds:** link and address came back every time without a reset, and the clock kept working. A tenth round followed in a separate recording of the same run, with the same result. With the second test that makes 10 of 10. **Criterion 1 is met.**
+- 1,231 scans, none skipped, no errors. No link drop other than the ones made by hand in about 20 minutes. Time requests still fail now and then with the link up.
+
+---
+
+## Findings
+
+**A, reconnecting: fixed** by Zephyr's own patch.
+
+**B, first frame stuck at startup: not fixed, cause not found.** It costs about 10 seconds at most starts. In all 4 fixed-MAC startups recorded long enough to see it, the board then got online by itself. Ruled out: a link drop, the patch, and a missing 1 ms pause at link-up. It disappears with driver debug logging, so it is a timing fault in the first transmission after link-up. Try next: read the transmit descriptors and the DMA state at the moment the watchdog fires, and compare with newer upstream driver code. This needs its own story (decision 4).
+
+**C, short link drops: not explained.** The PHY itself reports them, so our code and the transmit driver are not the cause. One came 3 minutes after a start before this story, with nobody touching the cable, and 4 in 40 startups came within 16 seconds of the start. About 65 minutes of later recordings show none, except for a second or so right after some reconnects. Another cable, port and power supply were not tried, so criterion 4 is only partly met.
 
 ---
 
@@ -143,7 +156,7 @@ On the FRDM-MCXN947 with the present cable and port. "Patched" means with the fi
 
 - MQTT, TLS and any broker (S-164).
 - Moving to a newer Zephyr version.
-- A fixed MAC address. The board makes a random one at every start (S-159, open question 1); it still needs a decision before a client site.
+- The cause of fault B, which gets its own story (decision 4).
 - A second network path (Wi-Fi, 4G).
 
 ---

@@ -174,6 +174,8 @@ Not on the story card. Repo infrastructure identified while working through Phas
 
 | S-166 | Load the FRDM's certificates | 3 | **Code done, bench check pending** (S-166, #354) | Spec: [`S-166-frdm-certificates.md`](S-166-frdm-certificates.md). A bench script signs the board's request and packs the device certificate and the broker's CA certificate into one file for their own partition; the FRDM checks at boot that they are undamaged, name this device and match its key. Tested on `native_sim`; the real image builds but has not run on the board. Next, proposed: the MQTT over TLS connection (S-164) |
 
+| S-168 | Make the FRDM's Ethernet recover by itself | 3 | **Done** (S-168, #358) | Spec: [`S-168-frdm-ethernet-reliability.md`](S-168-frdm-ethernet-reliability.md). Carries Zephyr's own fix for its PHY driver as a patch, so the network comes back after a cable is reconnected, and gives the board one fixed MAC address. Checked on the real board. A first message that often gets stuck at startup is measured, not fixed. |
+
 Decided 26 Nov 2026 and done as their own stories: removing `gateway/` (S-055), moving the link library to `shared/link-protocol/` (S-056), blocking cppcheck and caching the Zephyr tree (S-057).
 
 ## Hardware inventory, confirmed by the EE on 20 Nov 2026
