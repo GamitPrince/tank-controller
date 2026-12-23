@@ -8,7 +8,7 @@
  *   offset 4   format version (1)
  *   offset 8   length of the device certificate
  *   offset 12  length of the broker's CA certificate
- *   offset 16  CRC-32 (IEEE) of bytes 0 to 15 and of both certificates
+ *   offset 16  CRC-32 (IEEE) of the whole image, with this field as zero
  *   offset 20  the device certificate, then the CA certificate, both DER
  *
  * Numbers are 32-bit little endian. The CRC finds damage; it is not a
@@ -26,16 +26,17 @@
 #include <zephyr/device.h>
 
 #define TANK_DEVICE_CERTS_HEADER_LEN 20U
-/* Most bytes both certificates may take together. */
-#define TANK_DEVICE_CERTS_MAX 4076U
+/* Longest image, and most bytes both certificates may take together. */
+#define TANK_DEVICE_CERTS_IMAGE_MAX 4096U
+#define TANK_DEVICE_CERTS_MAX (TANK_DEVICE_CERTS_IMAGE_MAX - TANK_DEVICE_CERTS_HEADER_LEN)
 
-/* device and ca point into data, so keep this where it is while in use. */
+/* device and ca point into image, so keep this where it is while in use. */
 struct tank_device_certs {
 	const uint8_t *device;
 	size_t device_len;
 	const uint8_t *ca;
 	size_t ca_len;
-	uint8_t data[TANK_DEVICE_CERTS_MAX];
+	uint8_t image[TANK_DEVICE_CERTS_IMAGE_MAX];
 };
 
 /*
