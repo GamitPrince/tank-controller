@@ -1,11 +1,17 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2026-12-23, after S-162, which added the logic of the FRDM's own MQTT publisher, tested with a fake broker only. S-159 (22-23 Dec 2026) brought up the FRDM's own Ethernet port: Zephyr IPv4/DHCP/DNS/SNTP on a new low-priority network thread, bench-tested on the real board with a cable at boot (link up 2.3 s, DHCP address 12.3 s, clock set 72.7 s) and with no cable (scanning continues, link correctly reported down); one known defect, a live cable reconnect after boot is not detected (upstream Zephyr `phy_mii.c` autonegotiation-timeout bug), worked around with a reset. On the strength of that bring-up, the tech lead decided (23 Dec 2026) to drop the ESP32 from Phase 1 communications entirely: the FRDM will run its own MQTT/TLS client directly over Ethernet, not route through the ESP32's Wi-Fi/4G. S-161 (docs only) amended ADR-0004 and ADR-0005 to record this; a follow-up story implements the FRDM MQTT/TLS client and certificate. The S-156 FRDM→ESP32→IoT Core bench history below is kept for the record, but that link path is no longer the Phase 1 plan.
-**Status:** Phase 1 code is built and tested locally. With Ethernet, the FRDM can reach a network and keep correct time on its own; its MQTT publisher logic exists since S-162 but is not wired into the application: the device key and certificate, and the MQTT over TLS connection, are still to be built. With the ESP32 dropped from Phase 1 comms (S-161), the ESP32 end-to-end bench work below (S-147 to S-158) stays in the repo as history and dormant code, not the path forward. No real AWS account for the project exists, nothing is deployed. ADR-0007's three cloud gates are the outstanding blocker for any cloud account.
+**Last updated:** 2026-12-23, by S-165, after S-162 merged.
+**Status:** Phase 1 code is built and tested locally; nothing is deployed. The uplink changed on 23 Dec 2026: the ESP32 is dropped from Phase 1 and the FRDM will publish over its own Ethernet port (S-161, amending ADR-0004 and ADR-0005). **No record has ever reached a broker from the FRDM, and its application does not read the real inputs yet:** the S-154 overlay describes the pins, but no application code connects them to the readers, and the 4-20 mA inputs are not in the overlay, so records from the real board carry flagged qualities, not plant values.
 
-S-160 (22 Dec 2026) applied three pending Dependabot PRs as a reviewed story rather than merging them as Dependabot opened them: seven GitHub Actions bumped (all GitHub-owned), `PyYAML` bumped in both `firmware/` and the simulator, and the simulator's `ruff` bumped. The same Dependabot group also proposed bumping `cbor2` to 6.3.0 and widening its Phase 1 ceiling — declined and reverted, since cbor2 stays pinned at 5.9.0 for all of Phase 1 (S-142). No functional change to Phase 1 itself.
+Where the FRDM's own uplink stands:
 
-S-161 (23 Dec 2026, docs only): the tech lead decided to drop the ESP32 from Phase 1 communications entirely, confirmed by the FRDM's Ethernet bring-up on bench (S-159, PR #345). The FRDM now runs its own MQTT/TLS client directly over Ethernet instead of relaying through the ESP32 over UART. ADR-0004 and ADR-0005 each gained an Amendments (23 Dec 2026) section recording this: the ESP32 role and the two-tier Wi-Fi/4G failover are void for Phase 1, the per-device key and certificate move to the FRDM, and `esp32/`, `shared/link-protocol/` and the FRDM's UART uplink thread stay in the repo dormant, not deleted; the ESP32-S3+A7672S module stays in the hardware BOM, unused. No code changed. Building the FRDM's own MQTT/TLS client and certificate is a follow-up story, not yet started.
+| Part | State |
+|---|---|
+| Ethernet, DHCP, SNTP clock | Done, bench-proven on the real board (S-159), with one open defect: a cable plugged in after boot is not noticed (section 4) |
+| MQTT publisher logic | Done (S-162), tested with a fake broker; not wired into the application |
+| Device key and certificate | Not started (S-163, proposed) |
+| MQTT over TLS connection and wiring | Not started (S-164, proposed) |
+| Run against AWS IoT Core | Not started; the tech lead's to run |
 
 This file is a short folder-level summary, refreshed as part of every story's Definition of Done (AGENTS.md section 8). The per-story status is the table in [`docs/stories/README.md`](docs/stories/README.md), which is the source of truth when the two disagree; the standing rules and the full state are in [`AGENTS.md`](AGENTS.md).
 
@@ -30,11 +36,11 @@ This file is a short folder-level summary, refreshed as part of every story's De
 
 ## 2. Repository and release state
 
-Read from GitHub on 2026-12-23, after PR #347 merged:
+Read from GitHub on 2026-12-23, after PR #349 merged:
 
-- **One issue is open, #348 (S-162); every other issue is closed.** Four were closed as *not planned*: #77 (S-037), #255 (S-125), #257 (S-126) and #274 (S-134).
-- Merged 9–10 Dec: S-147 (#310), S-148 (#312), S-149's spec (#314), S-150 (#316), S-151 (#318), S-152 (#320). Merged 11 Dec: S-153 (#323), S-154 (#325), S-149's pre-bench verification (#326), S-155 (#329). Merged 12 Dec: S-156 (#331), S-157 (#333). Since then: S-158 (#335), S-160 (#343), S-159 (#345), S-161 (#347).
-- **`develop` is 160 commits ahead of `main`, and the repository has no tags at all.** Nothing has been released and Phase 1 has never been cut to `main`. Whether to tag a `v0.1.0` is the tech lead's decision, not scheduled.
+- **No issue was open before S-165's own; every other issue is closed.** Four were closed as *not planned*: #77 (S-037), #255 (S-125), #257 (S-126) and #274 (S-134).
+- Merged 9–10 Dec: S-147 (#310), S-148 (#312), S-149's spec (#314), S-150 (#316), S-151 (#318), S-152 (#320). Merged 11 Dec: S-153 (#323), S-154 (#325), S-149's pre-bench verification (#326), S-155 (#329). Merged 12 Dec: S-156 (#331), S-157 (#333). Since then: S-158 (#335), S-160 (#343), S-159 (#345), S-161 (#347), S-162 (#349). S-163 and S-164 are the numbers the S-162 spec proposes for the next two uplink stories, so S-165 was taken for this refresh.
+- **`develop` is 161 commits ahead of `main`, and the repository has no tags at all.** Nothing has been released and Phase 1 has never been cut to `main`. Whether to tag a `v0.1.0` is the tech lead's decision, not scheduled.
 - **The story numbering collided once.** The provisioning fix was written as S-151, which the FRDM watchdog story already held, and became S-155 (#328, PR #329); S-157 renamed its spec file to match. Take the next free number from `gh issue list --state all`, never by guessing.
 - **Milestones are barely used:** Sprint 1 holds 31 closed issues and Sprint 4 holds 4; Sprint 2 and Sprint 3 are empty, though roughly a hundred stories passed through in between. Milestone hygiene has not been kept up.
 - cbor2 stays pinned at 5.9.0 across simulator and backend with `<6` ceilings; the 6.x upgrade is **deferred to Phase 2** (tech lead, PR #279, 7 Dec 2026; recorded in S-142). Do not propose it in Phase 1.
@@ -44,9 +50,10 @@ Read from GitHub on 2026-12-23, after PR #347 merged:
 ## 3. What is genuinely blocking a real deployment
 
 1. **No AWS account has been opened.** ADR-0007's three gates must pass first and have not: written Siemens/Astec hosting confirmation, the free-tier-only IoT Core proof of concept (approved, not yet run), and a Tiger Cloud eligibility and sizing check. Agents never open cloud accounts. Until those pass, the Cognito pool, IoT Core rule, SQS queue, Terraform `apply` and the S3 buckets the audit copy and raw archive target stay code and local/mocked tests only (S-113 to S-117, S-124).
-2. **The EE's remaining hardware work:** ADR-0002 is unwritten, and the ESP32's real-hardware bring-up and the FRDM-to-ESP32 end-to-end test need the boards.
-3. **The backend's own deployment login**, distinct from the `tankapi_backend` application role already granted in S-104.
-4. **The dashboard has no deployment target** while the cloud gates are closed.
+2. **The EE's remaining hardware work:** ADR-0002 is unwritten.
+3. **The FRDM's uplink is unfinished** (table at the top), and whether the pilot site provides Ethernet at the panel is not confirmed. Without it Phase 1 has no path to the cloud.
+4. **The backend's own deployment login**, distinct from the `tankapi_backend` application role already granted in S-104.
+5. **The dashboard has no deployment target** while the cloud gates are closed.
 
 ---
 
@@ -67,4 +74,4 @@ Not fixed; each needs scheduling by the tech lead.
 
 There is no approved order beyond the story in hand (AGENTS.md section 10); the tech lead chooses each one. Do not infer a roadmap or a completion percentage from this file — read `docs/stories/README.md` for what has actually merged.
 
-Next for the uplink, proposed in the S-162 spec and not yet approved: S-163 (device key and certificate on the FRDM) and S-164 (MQTT over TLS transport and wiring, against a local test broker). Other candidates, none ordered: the live cable reconnect defect found in S-159, which outage recovery over Ethernet depends on; clock-sync wiring and watchdog proof on real hardware; the dashboard's deployment; and CHORE-03. ADR-0007's gates and ADR-0002 wait on people, not on code.
+Next for the uplink, proposed in the S-162 spec and not yet approved: S-163 (device key and certificate on the FRDM) and S-164 (MQTT over TLS transport and wiring, against a local test broker). Other candidates, none ordered: the live cable reconnect defect found in S-159, which outage recovery over Ethernet depends on; the driver glue for the inputs on the real board and the 4-20 mA inputs; watchdog proof on real hardware (S-151); the dashboard's deployment; and CHORE-03. ADR-0007's gates and ADR-0002 wait on people, not on code.
