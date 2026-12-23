@@ -20,6 +20,7 @@ target_sources(app PRIVATE
   ${SRC_DIR}/record/scan_codec.c
   ${SRC_DIR}/record/flash_log.c
   ${SRC_DIR}/record/record_cbor.c
+  ${SRC_DIR}/record/record_batch.c
   ${LINK_DIR}/link_frame.c
   ${LINK_DIR}/link_receiver.c
   ${LINK_DIR}/link_sender.c

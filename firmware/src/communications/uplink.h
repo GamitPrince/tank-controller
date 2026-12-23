@@ -32,12 +32,11 @@
 #include "flash_log.h"
 #include "link_frame.h"
 #include "link_sender.h"
-#include "record_cbor.h"
+#include "record_batch.h"
 
-/* Records per frame and per MQTT message (tech lead, 26 Nov 2026). */
-#define TANK_UPLINK_BATCH_MAX 5U
-/* A CBOR array header for up to 23 elements is one byte. */
-#define TANK_UPLINK_FRAME_PAYLOAD_MAX (1U + TANK_UPLINK_BATCH_MAX * TANK_RECORD_CBOR_MAX)
+/* One frame carries one batch message. */
+#define TANK_UPLINK_BATCH_MAX TANK_RECORD_BATCH_MAX
+#define TANK_UPLINK_FRAME_PAYLOAD_MAX TANK_RECORD_BATCH_CBOR_MAX
 
 /*
  * Wait up to timeout_ms for one decoded link frame. Returns 0 with *msg

@@ -20,6 +20,7 @@ function(tank_add_app_sources target generated_dir)
     ${src}/communications/uplink.c
     ${src}/hardware/esp32_uart.c
     ${src}/record/record_cbor.c
+    ${src}/record/record_batch.c
     ${link}/link_frame.c
     ${link}/link_sender.c
     ${src}/record/scan_service.c
