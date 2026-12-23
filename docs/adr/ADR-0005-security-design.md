@@ -1,6 +1,6 @@
 # ADR-0005: Security design for devices, certificates, firmware updates and remote access
 
-- Status: **Accepted.** Confirmed by the tech lead on 17 Nov 2026; approved by prinz-assists, a collaborator other than the author, and merged on 20 Nov 2026 in PR #13.
+- Status: **Accepted.** Confirmed by the tech lead on 17 Nov 2026; approved by prinz-assists, a collaborator other than the author, and merged on 20 Nov 2026 in PR #13. **Amended on 23 Dec 2026** by the tech lead (S-161); see Amendments at the end.
 - Date: 17 Nov 2026
 - Story: P1-00 (issue S-002); shapes P1-12, P1-16 and the firmware-update work
 - Deciders: GamitPrince (project manager / tech lead)
@@ -62,3 +62,12 @@ Standing rules (added as proposals in the final step, confirmed by the tech lead
 
 - RSD v0.2: FR-COM-01, FR-COM-05, FR-SAF-01, NFR-03, NFR-05
 - ADR-0001, ADR-0002, ADR-0003, ADR-0004
+
+## Amendments (tech lead, 23 Dec 2026, S-161)
+
+ADR-0004 was amended the same day to drop the ESP32 from Phase 1 communications: the FRDM now runs its own MQTT/TLS client directly over Ethernet. Where this amendment and the text above disagree, this amendment wins.
+
+1. **Decision 1, device key:** the per-device key pair is created on, and never leaves, the FRDM, not the ESP32. Nothing here changes how the key is made or stored; only which board holds it.
+2. **Decision 6, "ESP32 as a network path" is void for Phase 1.** There is one identity per DAQ in Phase 1 (the FRDM), not two. The ESP32 holds no certificate and makes no connection while it stays unused (ADR-0004 amendment, S-161). If a future phase reactivates the ESP32 as a network path, this decision is revisited and the ESP32 gets its own certificate from the same CA again.
+3. **Decisions 2, 3, 4, 5, 7, 8 and the standing rules (9, 10) are unchanged**, read as applying to the FRDM alone: the QR claim, the private CA, firmware signing and its pipeline safeguards, certificate lifetime, debug lock, secrets-in-a-public-repository rule and the per-device broker topic rule all apply exactly as written, with the FRDM as the device that holds the certificate and connects to the broker.
+4. **Follow-up work:** building the FRDM's MQTT/TLS client and provisioning it with its own key and certificate is a follow-up story; this amendment records the decision only.

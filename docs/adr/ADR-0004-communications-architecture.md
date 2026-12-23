@@ -1,6 +1,6 @@
 # ADR-0004: Communications architecture, data format and simulator
 
-- Status: **Accepted.** Confirmed by the tech lead on 17 Nov 2026; approved by prinz-assists, a collaborator other than the author, and merged on 20 Nov 2026 in PR #12. **Amended on 26 Nov 2026** by the tech lead (S-054); see Amendments at the end.
+- Status: **Accepted.** Confirmed by the tech lead on 17 Nov 2026; approved by prinz-assists, a collaborator other than the author, and merged on 20 Nov 2026 in PR #12. **Amended on 26 Nov 2026** by the tech lead (S-054) and **again on 23 Dec 2026** (S-161); see Amendments at the end.
 - Date: 2 Nov 2026
 - Story: P1-00 (issue S-002); shapes P1-02, P1-03, P1-04, P1-11 to P1-17
 - Deciders: GamitPrince (project manager / tech lead)
@@ -71,3 +71,13 @@ The decision record is `docs/stories/S-053-record-26-nov-decisions.md`. Where an
 4. **Topic and batching** (was "Not decided here"): devices publish to `tank/{device_id}/records`. A message carries five one-second records, sent every 5 s. Buffered records are replayed oldest first with their sequence numbers, CRC and delivery confirmation; unacknowledged records are kept and resumed after reconnect. Each device may publish only to its own topic (ADR-0005).
 5. **Startup:** the FRDM and the ESP32 start independently. The FRDM logs from boot; the ESP32 connects when it can, and the backlog goes out once it is connected.
 6. **`gateway/`** is removed from the repository (S-055).
+
+## Amendments (tech lead, 23 Dec 2026, S-161)
+
+Confirmed on bench, 22-23 Dec 2026: the FRDM's Ethernet link-up and DHCP work correctly and continuously (S-159). The tech lead has decided the ESP32 is dropped from Phase 1 communications entirely. Where this amendment and the text above (including the 26 Nov 2026 amendments) disagree, this amendment wins.
+
+1. **Decision 2 and 3, ESP32 role removed:** there is no ESP32 in Phase 1. The FRDM is the one device that connects to the network and to the cloud; it runs its own MQTT/TLS client directly over Ethernet (ADR-0005 amended to match: the per-device key and certificate move to the FRDM). The FRDM-to-ESP32 UART link (decision 4) and the shared link protocol (decision 5, amendment 3) are not used in Phase 1.
+2. **Decision 8, failover replaced:** the two-tier Wi-Fi/4G failover via the ESP32 and A7672S is void for Phase 1. Phase 1 is Ethernet-only. On an outage, the FRDM keeps scanning and buffers records in its existing delta-encoded flash log (decision 12; S-039 to S-041); when the connection re-establishes, the backlog sends from where it left off, oldest first, as amendment 4 already describes. There is no cellular path in Phase 1.
+3. **Code kept, not deleted:** `esp32/` and `shared/link-protocol/`, and the FRDM's UART uplink thread and link-protocol integration, stay in the repository dormant and unused, in case a future phase or site needs them again.
+4. **Hardware BOM unchanged:** the ESP32-S3 + A7672S module stays in the hardware bill of materials, unused and not wired in Phase 1, kept for a possible future phase.
+5. **Follow-up work:** implementing the FRDM's own MQTT/TLS client and device certificate, and confirming the outage-buffering path covers the no-4G case, are follow-up stories; this amendment records the decision only.
