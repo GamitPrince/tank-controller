@@ -66,6 +66,11 @@ function(tank_add_app_sources target generated_dir)
                                gen_health_signals.py --story P1-15)
   endif()
 
+  # The device's own key (S-163), only on a board that can store it.
+  if(CONFIG_TANK_DEVICE_KEY)
+    target_sources(${target} PRIVATE ${src}/communications/device_key.c)
+  endif()
+
   # pt100.c uses sqrtf(); native_sim's toolchain does not always pull libm in.
   target_link_libraries(${target} PRIVATE m)
 endfunction()

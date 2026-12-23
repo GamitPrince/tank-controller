@@ -14,6 +14,9 @@
 #include <zephyr/storage/flash_map.h>
 
 #include "device_id.h"
+#ifdef CONFIG_TANK_DEVICE_KEY
+#include "device_key.h"
+#endif
 #include "tank_app.h"
 
 LOG_MODULE_REGISTER(tank_main);
@@ -47,6 +50,38 @@ LOG_MODULE_REGISTER(tank_main);
 
 static struct tank_app app;
 static char device_id[TANK_DEVICE_ID_BUF_LEN];
+
+#ifdef CONFIG_TANK_PROVISIONING_CSR
+static void print_csr(void)
+{
+	static char pem[TANK_DEVICE_KEY_CSR_MAX];
+	int err = tank_device_key_csr(device_id, pem, sizeof(pem));
+
+	if (err != 0) {
+		LOG_ERR("no certificate request (%d)", err);
+		return;
+	}
+	printk("%s\n", pem);
+}
+#endif
+
+#ifdef CONFIG_TANK_DEVICE_KEY
+/* A failure here leaves scanning and logging as they are. */
+static void prepare_device_key(void)
+{
+	bool made;
+	int err = tank_device_key_prepare(&made);
+
+	if (err != 0) {
+		LOG_ERR("device key not usable (%d); no new one was made", err);
+		return;
+	}
+	LOG_INF("device key %s", made ? "made" : "found");
+#ifdef CONFIG_TANK_PROVISIONING_CSR
+	print_csr();
+#endif
+}
+#endif
 
 int main(void)
 {
@@ -91,6 +126,9 @@ int main(void)
 		return err;
 	}
 	LOG_INF("application running");
+#ifdef CONFIG_TANK_DEVICE_KEY
+	prepare_device_key();
+#endif
 	while (true) {
 		k_sleep(K_MSEC(PROGRESS_INTERVAL_MS));
 		tank_app_log_progress(&app);
