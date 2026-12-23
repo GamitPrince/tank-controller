@@ -117,7 +117,7 @@ On the FRDM-MCXN947 with the present cable and port. "Patched" means with the fi
 
 - It is much more common than the first 11 startups suggested, and it exists without the patch. Whether the patch makes it more frequent is not settled.
 - It comes 0.2 seconds after the PHY reports the link up, with no link drop in between, so the transmit watchdog causes it: the first frame is never sent. A second frame is often abandoned 3 to 5 seconds later.
-- The board then gets its address after about 12 seconds instead of 2 to 3. In the startups recorded long enough it did recover.
+- The board then gets its address after about 12 seconds or more, instead of 2 to 3. Of 10 affected unpatched startups recorded for 14 seconds, 5 had an address by then; the recordings are too short to say when, or whether, the others got one. The one startup followed for six minutes did recover.
 - Driver debug logging hides it, so it depends on timing. A 1 ms pause between enabling the transmitter and announcing the link did not help (12 of 20, against 14 of 20 without), so that is not the cause.
 
 **Fault C, link drops:** none in a 25-minute recording. In 4 of the 40 debug startups the PHY itself reported the link down for 2 to 3 seconds, within 16 seconds of the start, on both images. The PHY sees the physical link, so the transmit driver is not the cause; cable, port, power and PHY remain.
