@@ -124,7 +124,11 @@ On the FRDM-MCXN947 with the present cable and port. "Patched" means with the fi
 
 **Clock sync:** in the same 25 minutes, 5 of about 25 time requests timed out, each recovering within two minutes. A PC got 40 of 40 answers from the same time server later that day.
 
-**Still to do:** the cable tests (criteria 1 and 2), and the other cable, port and power supply.
+**First cable test (patched image, 3 unplug and reconnect rounds):** the link came back by itself 3 of 3 times, 16 to 20 seconds after it was lost, the time the cable was out. Once it dropped again for about a second. No reset, no scan errors. **This is not a pass:** the board had no network address before the test and never got one in 14 minutes, so recovery of the address and clock was not tested.
+
+**No address after many restarts:** in 5 further startups the board got no address within 22 seconds, 3 of them without the driver error. Its Ethernet registers, read by debugger, show frames leaving the transmit DMA and frames being received. The likely cause is the bench itself, not proven: the board takes a new random MAC address at every start (S-159, open question 1), so about 140 restarts in one day asked the router for about 140 addresses on a network with at most 254. The address times measured late that day may be affected too, so the 12 seconds above is not reliable; the counts of the driver error do not depend on the router.
+
+**Still to do:** find out whether the router is out of addresses, repeat the cable tests with an address (criteria 1 and 2), and try the other cable, port and power supply.
 
 ---
 
