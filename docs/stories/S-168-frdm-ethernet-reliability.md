@@ -51,6 +51,7 @@ Scanning and logging were unaffected in every case. The bench firmware was S-166
 3. **Faults B and C are measured before anything is changed**, in the order of the test plan: cable and port first, driver last.
 4. If B or C needs more than a setting or this patch, the finding is recorded and the fix is its own story. No driver is rewritten here.
 5. Driver debug logging is used in bench builds only, never by default.
+6. **The board gets one fixed MAC address, made from the chip's own ID** (tech lead, 23 Dec 2026; answers S-159's open question 1). Zephyr's `nxp,unique-mac` does it in the board overlay. The address is marked as locally administered: unique on a site's network in practice, not guaranteed worldwide.
 
 ---
 
@@ -62,7 +63,8 @@ Scanning and logging were unaffected in every case. The bench firmware was S-166
 | `firmware/scripts/apply_zephyr_patches.sh` | New: apply the patches to a Zephyr tree; safe to run twice |
 | `firmware/ci.sh` | Run it after fetching Zephyr, also when the tree comes from the cache |
 | `firmware/app/CMakeLists.txt` | Refuse to build a board image without the patches |
-| `docs/stories/S-159-frdm-ethernet-bringup.md` | Note that the known defect is handled here |
+| `firmware/app/boards/frdm_mcxn947_mcxn947_cpu0.overlay` | Fixed MAC address instead of a random one |
+| `docs/stories/S-159-frdm-ethernet-bringup.md` | Note that the known defect and the MAC question are handled here |
 | `CHANGELOG.md`, `PROJECT-STATUS.md`, `docs/stories/README.md` | Updated in the same PR |
 
 `.github/workflows/` is not changed.
@@ -84,6 +86,7 @@ None. No change to `interfaces/`.
 5. The spec ends with a finding for B and C: cause and remedy, or what is ruled out and what to try next.
 6. Scanning and logging show no errors or skipped scans in any test.
 7. A second `firmware/ci.sh` run on an already patched tree passes. CI passes with the 80 % coverage gate, and the FRDM image builds.
+8. Bench: the MAC address is the same after a reset, and the board gets an address with it.
 
 ---
 
