@@ -168,6 +168,8 @@ Not on the story card. Repo infrastructure identified while working through Phas
 
 | S-162 | FRDM MQTT publisher logic | 3 | **Done** (S-162, #348) | Spec: [`S-162-frdm-mqtt-publisher.md`](S-162-frdm-mqtt-publisher.md). First of three stories replacing the ESP32's role. Publishes the flash log as QoS 1 batches on `tank/{device_id}/records` and marks records delivered only after the PUBACK, behind an injected transport tested with a fake broker. Not wired into the application; no TLS, no real broker. Batch packing is now shared with the dormant UART path. Next, both proposed: the device key and certificate (S-163), then the MQTT over TLS transport and wiring (S-164) |
 
+| S-163 | FRDM device key and certificate request | 3 | **Code done, bench check pending** (S-163, #352) | Spec: [`S-163-frdm-device-key.md`](S-163-frdm-device-key.md). The FRDM makes its own signing key once, keeps it in internal flash, never exports it, and in a provisioning build prints a certificate request. Tested on `native_sim`; the real image builds but has not run on the board. Standard storage only, so bench units only: hardware protection is required before any unit goes to a site. Next, proposed: loading the certificates (S-166), then the MQTT over TLS connection (S-164) |
+
 Decided 26 Nov 2026 and done as their own stories: removing `gateway/` (S-055), moving the link library to `shared/link-protocol/` (S-056), blocking cppcheck and caching the Zephyr tree (S-057).
 
 ## Hardware inventory, confirmed by the EE on 20 Nov 2026
