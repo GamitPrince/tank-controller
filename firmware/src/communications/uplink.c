@@ -10,9 +10,6 @@
 _Static_assert(TANK_UPLINK_FRAME_PAYLOAD_MAX <= TANK_LINK_PAYLOAD_MAX,
 	       "a batch of records must fit in one RECORD frame");
 
-/* CBOR major type 4 (array) with the count in the initial byte. */
-#define CBOR_ARRAY_HEAD 0x80U
-
 int tank_uplink_init(struct tank_uplink *up, const char *dev_id,
 		     const struct tank_link_sender_config *link_cfg,
 		     const struct tank_uplink_io *io)
@@ -55,39 +52,17 @@ static int await_confirmation(struct tank_uplink *up)
 	}
 }
 
-/*
- * Pack up to max leading items into up->frame as a batch. Returns how many
- * were packed (0 when the first cannot be encoded) and sets *len.
- */
-static size_t pack_frame(struct tank_uplink *up, const struct tank_log_item *items, size_t max,
-			 size_t *len)
-{
-	size_t used = 1U;
-	size_t n = 0U;
-
-	while (n < max) {
-		size_t rec = tank_record_cbor_encode_item(up->dev_id, &items[n], &up->frame[used],
-							  sizeof(up->frame) - used);
-
-		if (rec == 0U) {
-			up->stats.encode_failures++;
-			break;
-		}
-		used += rec;
-		n++;
-	}
-	up->frame[0] = (uint8_t)(CBOR_ARRAY_HEAD | n);
-	*len = used;
-	return n;
-}
-
 /* Send one frame of up to max items. Returns how many it carried, or < 0. */
 static int send_frame(struct tank_uplink *up, const struct tank_log_item *items, size_t max)
 {
-	size_t len;
-	size_t n = pack_frame(up, items, max, &len);
+	size_t len = 0U;
+	size_t n =
+	    tank_record_batch_pack(up->dev_id, items, max, up->frame, sizeof(up->frame), &len);
 	int rc;
 
+	if (n < max) {
+		up->stats.encode_failures++;
+	}
 	if (n == 0U) {
 		return -EINVAL;
 	}
