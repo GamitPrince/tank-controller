@@ -7,8 +7,12 @@
 
 #include <errno.h>
 
-/* Room for the forwarder, the uplink's CBOR encoder and the link sender. */
+/* Room for the forwarder, the CBOR encoder and the link sender or TLS. */
+#ifdef CONFIG_TANK_UPLINK_STACK_SIZE
+#define SERVICE_STACK_SIZE CONFIG_TANK_UPLINK_STACK_SIZE
+#else
 #define SERVICE_STACK_SIZE 4096
+#endif
 /* Below the scan thread's priority-to-be: forwarding can always wait. */
 #define SERVICE_PRIORITY K_PRIO_PREEMPT(10)
 

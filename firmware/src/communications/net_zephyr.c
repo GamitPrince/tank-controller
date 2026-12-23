@@ -4,11 +4,13 @@
 
 #include <errno.h>
 #include <stddef.h>
+#include <time.h>
 
 /* net_if.h first: dhcpv4.h does not declare struct net_if itself. */
 #include <zephyr/net/net_if.h>
 
 #include <zephyr/net/dhcpv4.h>
+#include <zephyr/sys/clock.h>
 
 #include "sntp_client.h"
 
@@ -38,8 +40,19 @@ static bool has_address(void *ctx)
 
 static int sync(void *ctx, uint64_t *epoch_ms_out)
 {
+	const int err =
+	    tank_sntp_sync(CONFIG_TANK_SNTP_SERVER, CONFIG_TANK_SNTP_TIMEOUT_MS, epoch_ms_out);
+
 	ARG_UNUSED(ctx);
-	return tank_sntp_sync(CONFIG_TANK_SNTP_SERVER, CONFIG_TANK_SNTP_TIMEOUT_MS, epoch_ms_out);
+	if (err == 0) {
+		/* TLS checks certificate dates against the system clock (S-164). */
+		const struct timespec now = {.tv_sec = (time_t)(*epoch_ms_out / MSEC_PER_SEC),
+					     .tv_nsec = (long)(*epoch_ms_out % MSEC_PER_SEC) *
+							NSEC_PER_MSEC};
+
+		(void)sys_clock_settime(SYS_CLOCK_REALTIME, &now);
+	}
+	return err;
 }
 
 static uint32_t now_ms(void *ctx)
