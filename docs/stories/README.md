@@ -170,6 +170,8 @@ Not on the story card. Repo infrastructure identified while working through Phas
 
 | S-163 | FRDM device key and certificate request | 3 | **Code done, bench check pending** (S-163, #352) | Spec: [`S-163-frdm-device-key.md`](S-163-frdm-device-key.md). The FRDM makes its own signing key once, keeps it in internal flash, never exports it, and in a provisioning build prints a certificate request. Tested on `native_sim`; the real image builds but has not run on the board. Standard storage only, so bench units only: hardware protection is required before any unit goes to a site. Next, proposed: loading the certificates (S-166), then the MQTT over TLS connection (S-164) |
 
+| S-165 | Refresh AGENTS.md and PROJECT-STATUS.md after S-162 | 1 | **Done** (S-165, #350) | No spec file: the issue carries the acceptance criteria. Docs only. `AGENTS.md` still described the ESP32 as the active uplink and its state stopped at S-140; both files now match S-141 to S-162: the ESP32 dropped from Phase 1 (S-161), the FRDM's own Ethernet (S-159) and its MQTT publisher logic (S-162). No rule or decision changes. S-163 and S-164 are held for the two uplink stories the S-162 spec proposes |
+
 Decided 26 Nov 2026 and done as their own stories: removing `gateway/` (S-055), moving the link library to `shared/link-protocol/` (S-056), blocking cppcheck and caching the Zephyr tree (S-057).
 
 ## Hardware inventory, confirmed by the EE on 20 Nov 2026
