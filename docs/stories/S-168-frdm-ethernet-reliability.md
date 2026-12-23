@@ -1,0 +1,123 @@
+# S-168: Make the FRDM's Ethernet recover by itself
+
+**Story ID:** S-168
+**GitHub issue:** #358 (labels `story`, `firmware`)
+**Component:** firmware (title scope `firmware`)
+**Phase check:** Phase 1. Reliability of the outbound connection only: no control, no actuation, no new signal. Nothing under `firmware/src/safety/` is touched.
+**Review flags:** one approval from a non-author collaborator. No `safety` label. If the cause turns out to be power or wiring, the EE decides the remedy.
+
+---
+
+## Goal
+
+After a cable is reconnected or the link drops, the FRDM is back on the network without a reset. The other Ethernet faults seen on the bench are explained, or measured well enough to decide on.
+
+Ethernet is the FRDM's only way to send data in Phase 1 (S-161), so this comes before the MQTT over TLS connection (S-164).
+
+---
+
+## Background
+
+### Fault A: a reconnected cable is not detected (S-159)
+
+- Cause, found in S-159: Zephyr's `phy_mii.c` marks the link as up before auto-negotiation is confirmed. If that check then fails, the driver believes the link is up, never checks again and never tells the network stack.
+- **Zephyr has fixed this.** Commit `b11cb0df`, "fix link recovery after failed auto-negotiation" (upstream PR 129710, merged 18 December 2026), removes that one early assignment. Its description matches our defect.
+- The fix is on Zephyr's main branch only. On 23 December 2026 the 4.5 release branch did not have it, and we pin 4.5.0 (ADR-0003).
+
+### Fault B: `transmit DMA did not stop`
+
+- Seen in 4 of 11 recorded startups on 23 December 2026, seconds after boot. After one, the clock was set normally. After another, clock sync failed at first and the board recovered without a reset.
+- The driver prints it while it abandons a frame that was never sent. It does that in two cases: the link went down, or its transmit watchdog found a stuck frame. The log does not say which.
+
+### Fault C: the link drops by itself
+
+- Seen once on 23 December 2026, about 3 minutes after a power cycle: down for about 2 seconds, then up. Nobody touched the cable.
+- Possible causes: cable, switch port, board power, or the driver. B and C may have the same cause.
+
+Scanning and logging were unaffected in every case. The bench firmware was S-166 with the S-167 fix; older firmware was not checked for B or C.
+
+---
+
+## Decisions already made
+
+1. Zephyr 4.5.0 is pinned (ADR-0003).
+2. The FRDM scans and logs whether or not a network is up. Nothing here may delay that.
+3. Phase 1 has no backup path beside Ethernet (S-161).
+
+## Decisions made in this story
+
+1. **Fix for fault A:** carry the upstream one-line fix as a patch file in our repository, applied to the pinned Zephyr tree by `firmware/ci.sh` (tech lead, 23 Dec 2026, over waiting for a Zephyr release or working around it in our code).
+2. The patch step does nothing if the fix is already there, and **fails the build** if the patch no longer applies. The patch is removed when we move to a Zephyr release that has the fix. The board image is built outside `ci.sh`, so its build also stops with a clear message if the Zephyr it uses lacks the patch.
+3. **Faults B and C are measured before anything is changed**, in the order of the test plan: cable and port first, driver last.
+4. If B or C needs more than a setting or this patch, the finding is recorded and the fix is its own story. No driver is rewritten here.
+5. Driver debug logging is used in bench builds only, never by default.
+
+---
+
+## Files to create or change
+
+| Path | Change |
+|---|---|
+| `firmware/patches/` | New: the upstream patch, with its commit and author, and a short note on when to remove it |
+| `firmware/scripts/apply_zephyr_patches.sh` | New: apply the patches to a Zephyr tree; safe to run twice |
+| `firmware/ci.sh` | Run it after fetching Zephyr, also when the tree comes from the cache |
+| `firmware/app/CMakeLists.txt` | Refuse to build a board image without the patches |
+| `docs/stories/S-159-frdm-ethernet-bringup.md` | Note that the known defect is handled here |
+| `CHANGELOG.md`, `PROJECT-STATUS.md`, `docs/stories/README.md` | Updated in the same PR |
+
+`.github/workflows/` is not changed.
+
+---
+
+## Interfaces touched
+
+None. No change to `interfaces/`.
+
+---
+
+## Acceptance criteria
+
+1. Bench: with the board running, the cable is unplugged for at least 10 seconds and reconnected, 10 times. Each time the link, address and clock come back within 2 minutes without a reset.
+2. Bench: a board started with no cable gets its link, address and clock within 2 minutes of the cable being connected.
+3. Fault B: the count over 20 startups is recorded, together with whether the watchdog or a link drop caused each one, and whether the network recovered.
+4. Fault C: drops per hour are recorded for the present cable and port, and for a different cable and port.
+5. The spec ends with a finding for B and C: cause and remedy, or what is ruled out and what to try next.
+6. Scanning and logging show no errors or skipped scans in any test.
+7. A second `firmware/ci.sh` run on an already patched tree passes. CI passes with the 80 % coverage gate, and the FRDM image builds.
+
+---
+
+## Test plan
+
+Each step decides the next. No network addresses or identifiers go into the repository.
+
+1. **Baseline:** record the console with the present cable and port, untouched, for at least one hour.
+2. **Cable and port:** the same with another cable and another port. If the drops stop, C is not a firmware fault.
+3. **Power:** if they continue, the same from another USB supply. If that changes the result, it goes to the EE.
+4. **Startups:** 20 resets with driver debug logging on, for criterion 3.
+5. **Patch:** build with it, then criteria 1 and 2. The same 20 startups again, to see whether it changes B.
+6. If B remains, compare our pinned driver with newer upstream changes and record the finding.
+
+The tech lead moves cables and power. The rest can be done over USB. There is no unit test: the fault is in Zephyr's driver for hardware that `native_sim` does not have.
+
+---
+
+## Out of scope
+
+- MQTT, TLS and any broker (S-164).
+- Moving to a newer Zephyr version.
+- A fixed MAC address. The board makes a random one at every start (S-159, open question 1); it still needs a decision before a client site.
+- A second network path (Wi-Fi, 4G).
+
+---
+
+## Open questions
+
+None.
+
+---
+
+## PR checklist notes
+
+- Title: `fix(firmware): recover Ethernet after a dropped link (S-168)`
+- Branch: `feature/S-168-frdm-ethernet-reliability` from `develop`.
