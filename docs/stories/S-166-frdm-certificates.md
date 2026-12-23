@@ -115,7 +115,7 @@ On the FRDM-MCXN947, on USB, with a throwaway development CA:
 - The key made on the first boot is the same after a reset and after reflashing the firmware (S-163), and `openssl` accepts the request.
 - Flashing the certificate file with LinkServer writes one 8 KB sector and leaves the key alone.
 - A file made for another device is refused with `for another device`; the board's own is `usable`, also after a reset, a firmware reflash and a power cycle, so the key survives all three too.
-- Seen on the way, not part of this story: in 4 of 11 recorded startups the Ethernet driver logged `transmit DMA did not stop`, and in some of them the clock was not set. Not investigated.
+- Seen on the way, not part of this story: in 4 of 11 recorded startups the Ethernet driver logged `transmit DMA did not stop`, and the clock could take longer to be set. The one followed for six minutes had a failed clock sync and a two-second link drop, then recovered without a reset. The cause is not investigated.
 - **Not done:** a comparison of the flash log before and after.
 
 ---
