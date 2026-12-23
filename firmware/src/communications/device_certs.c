@@ -39,29 +39,36 @@ static bool lengths_fit(size_t device_len, size_t ca_len, size_t size)
 static int read_image(const struct device *flash, off_t offset, size_t size,
 		      struct tank_device_certs *certs)
 {
-	uint8_t header[TANK_DEVICE_CERTS_HEADER_LEN];
+	uint8_t *image = certs->image;
+	size_t body_len;
 	uint32_t crc;
 
-	if (size < sizeof(header) || flash_read(flash, offset, header, sizeof(header)) != 0) {
+	if (size < TANK_DEVICE_CERTS_HEADER_LEN ||
+	    flash_read(flash, offset, image, TANK_DEVICE_CERTS_HEADER_LEN) != 0) {
 		return -EIO;
 	}
-	if (memcmp(header, erased, sizeof(erased)) == 0) {
+	if (memcmp(image, erased, sizeof(erased)) == 0) {
 		return -ENOENT;
 	}
-	certs->device_len = sys_get_le32(&header[DEVICE_LEN_OFFSET]);
-	certs->ca_len = sys_get_le32(&header[CA_LEN_OFFSET]);
-	if (memcmp(header, marker, sizeof(marker)) != 0 ||
-	    sys_get_le32(&header[VERSION_OFFSET]) != FORMAT_VERSION ||
+	certs->device_len = sys_get_le32(&image[DEVICE_LEN_OFFSET]);
+	certs->ca_len = sys_get_le32(&image[CA_LEN_OFFSET]);
+	if (memcmp(image, marker, sizeof(marker)) != 0 ||
+	    sys_get_le32(&image[VERSION_OFFSET]) != FORMAT_VERSION ||
 	    !lengths_fit(certs->device_len, certs->ca_len, size)) {
 		return -EBADMSG;
 	}
-	if (flash_read(flash, offset + (off_t)sizeof(header), certs->data,
-		       certs->device_len + certs->ca_len) != 0) {
+	body_len = certs->device_len + certs->ca_len;
+	if (flash_read(flash, offset + (off_t)TANK_DEVICE_CERTS_HEADER_LEN,
+		       &image[TANK_DEVICE_CERTS_HEADER_LEN], body_len) != 0) {
 		return -EIO;
 	}
-	crc = crc32_ieee(header, CRC_OFFSET);
-	crc = crc32_ieee_update(crc, certs->data, certs->device_len + certs->ca_len);
-	return (crc == sys_get_le32(&header[CRC_OFFSET])) ? 0 : -EBADMSG;
+	/*
+	 * One call for the whole image. The FRDM's hardware CRC driver gives a
+	 * wrong result when crc32_ieee_update() continues an earlier CRC.
+	 */
+	crc = sys_get_le32(&image[CRC_OFFSET]);
+	sys_put_le32(0U, &image[CRC_OFFSET]);
+	return (crc == crc32_ieee(image, TANK_DEVICE_CERTS_HEADER_LEN + body_len)) ? 0 : -EBADMSG;
 }
 
 static int check_name(const mbedtls_x509_crt *crt, const char *dev_id)
@@ -131,6 +138,8 @@ static int check_ca_cert(const uint8_t *der, size_t len)
 int tank_device_certs_load(const struct device *flash, off_t offset, size_t size,
 			   const char *dev_id, struct tank_device_certs *certs)
 {
+	const uint8_t *device;
+	const uint8_t *ca;
 	int err;
 
 	if (flash == NULL || dev_id == NULL || certs == NULL) {
@@ -139,15 +148,18 @@ int tank_device_certs_load(const struct device *flash, off_t offset, size_t size
 	certs->device = NULL;
 	certs->ca = NULL;
 	err = read_image(flash, offset, size, certs);
+	if (err != 0) {
+		return err;
+	}
+	device = &certs->image[TANK_DEVICE_CERTS_HEADER_LEN];
+	ca = &device[certs->device_len];
+	err = check_device_cert(device, certs->device_len, dev_id);
 	if (err == 0) {
-		err = check_device_cert(certs->data, certs->device_len, dev_id);
+		err = check_ca_cert(ca, certs->ca_len);
 	}
 	if (err == 0) {
-		err = check_ca_cert(&certs->data[certs->device_len], certs->ca_len);
-	}
-	if (err == 0) {
-		certs->device = certs->data;
-		certs->ca = &certs->data[certs->device_len];
+		certs->device = device;
+		certs->ca = ca;
 	}
 	return err;
 }

@@ -105,9 +105,11 @@ def intel_hex(data, address):
 def build_image(device_der, ca_der):
     if len(device_der) + len(ca_der) > CERTS_MAX:
         raise ProvisionError(f"the certificates take more than {CERTS_MAX} bytes")
-    header = MARKER + struct.pack("<III", FORMAT_VERSION, len(device_der), len(ca_der))
+    fields = MARKER + struct.pack("<III", FORMAT_VERSION, len(device_der), len(ca_der))
     body = device_der + ca_der
-    return header + struct.pack("<I", zlib.crc32(header + body)) + body
+    # The CRC covers the whole image, with its own field as zero.
+    crc = zlib.crc32(fields + bytes(4) + body)
+    return fields + struct.pack("<I", crc) + body
 
 
 def make_dev_ca(args):
