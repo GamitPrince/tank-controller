@@ -15,7 +15,7 @@ A bench script signs the board's certificate request and packs the certificates 
 | Story | Content |
 |---|---|
 | S-162 | MQTT publisher logic. Done |
-| S-163 | The device key and the certificate request. Merged; bench-checked with this story, except the power cycle |
+| S-163 | The device key and the certificate request. Merged; bench-checked with this story |
 | **S-166 (this one)** | Load the device certificate and the broker's CA certificate |
 | S-164 (proposed) | MQTT over TLS connection and wiring into the application, against a local test broker |
 
@@ -114,8 +114,9 @@ On the FRDM-MCXN947, on USB, with a throwaway development CA:
 - With an empty certificate partition the board boots, reports `none loaded` and keeps scanning.
 - The key made on the first boot is the same after a reset and after reflashing the firmware (S-163), and `openssl` accepts the request.
 - Flashing the certificate file with LinkServer writes one 8 KB sector and leaves the key alone.
-- A file made for another device is refused with `for another device`; the board's own is `usable`, also after a reset and a firmware reflash.
-- **Not done yet:** the power cycle, and a comparison of the flash log before and after.
+- A file made for another device is refused with `for another device`; the board's own is `usable`, also after a reset, a firmware reflash and a power cycle, so the key survives all three too.
+- Seen on the way, not part of this story: in 4 of 11 recorded startups the Ethernet driver logged `transmit DMA did not stop`, and in some of them the clock was not set. Not investigated.
+- **Not done:** a comparison of the flash log before and after.
 
 ---
 
@@ -131,7 +132,7 @@ On the FRDM-MCXN947, on USB, with a throwaway development CA:
 
 ## Open questions
 
-1. `[Confirm]` The key and the certificates survive a power cycle. The other three questions were answered on the bench (below).
+None. All were answered on the bench (below).
 
 Later, locked debug ports (ADR-0005 decision 8) will make renewing a certificate harder. That is for the locking story to solve.
 
