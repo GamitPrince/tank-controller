@@ -76,6 +76,14 @@ function(tank_add_app_sources target generated_dir)
     target_sources(${target} PRIVATE ${src}/communications/device_certs.c)
   endif()
 
+  # The connection to the broker (S-164).
+  if(CONFIG_TANK_MQTT_UPLINK)
+    target_sources(${target} PRIVATE
+      ${src}/communications/mqtt_publisher.c
+      ${src}/communications/mqtt_tls.c
+    )
+  endif()
+
   # pt100.c uses sqrtf(); native_sim's toolchain does not always pull libm in.
   target_link_libraries(${target} PRIVATE m)
 endfunction()
