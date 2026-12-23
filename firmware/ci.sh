@@ -155,6 +155,8 @@ main() {
 	fetch_zephyr "$py"
 
 	export ZEPHYR_BASE="$WORKSPACE_DIR/zephyr"
+	log "Applying our patches to Zephyr"
+	bash scripts/apply_zephyr_patches.sh "$ZEPHYR_BASE"
 	export ZEPHYR_TOOLCHAIN_VARIANT="${ZEPHYR_TOOLCHAIN_VARIANT:-host}"
 
 	install_zephyr_requirements "$py"

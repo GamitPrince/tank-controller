@@ -1,0 +1,38 @@
+From b11cb0df097c888213c663321e6cfb64b45876e3 Mon Sep 17 00:00:00 2001
+From: Bing Li <bing.li@processmission.com>
+Date: Tue, 15 Dec 2026 23:43:47 +0800
+Subject: [PATCH] drivers: ethernet: phy: fix link recovery after failed
+ auto-negotiation
+
+update_link_state() sets is_up = true before calling
+check_autonegotiation_completion(). The check can fail with -EAGAIN,
+-ETIMEDOUT or -EIO; the monitor then calls update_link_state() again on
+the next poll. Since is_up is already true, the driver returns -EAGAIN
+from then on and never runs the auto-negotiation check again, so the link
+stays down for the Ethernet driver even after the PHY has recovered.
+
+check_autonegotiation_completion() already sets is_up when negotiation
+succeeds, so drop the optimistic assignment.
+
+Build tested with CONFIG_PHY_GENERIC_MII on arduino_opta (STM32H747),
+which has an ethernet-phy node. The recovery path was also validated on
+hardware with the generic MII PHY driver.
+
+Signed-off-by: Bing Li <bing.li@processmission.com>
+---
+ drivers/ethernet/phy/phy_mii.c | 2 --
+ 1 file changed, 2 deletions(-)
+
+diff --git a/drivers/ethernet/phy/phy_mii.c b/drivers/ethernet/phy/phy_mii.c
+index a8f26b575a477..7b8d74a2b7f77 100644
+--- a/drivers/ethernet/phy/phy_mii.c
++++ b/drivers/ethernet/phy/phy_mii.c
+@@ -230,8 +230,6 @@ static int update_link_state(const struct device *dev)
+ 		return -EAGAIN;
+ 	}
+ 
+-	data->state.is_up = true;
+-
+ 	LOG_DBG("PHY (%d) Starting MII PHY auto-negotiate sequence", cfg->phy_addr);
+ 
+ 	data->autoneg_timeout = sys_timepoint_calc(K_MSEC(CONFIG_PHY_AUTONEG_TIMEOUT_MS));
