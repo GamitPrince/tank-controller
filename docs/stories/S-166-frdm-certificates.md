@@ -15,7 +15,7 @@ A bench script signs the board's certificate request and packs the certificates 
 | Story | Content |
 |---|---|
 | S-162 | MQTT publisher logic. Done |
-| S-163 | The device key and the certificate request. Merged; its bench check is not recorded yet |
+| S-163 | The device key and the certificate request. Merged; bench-checked with this story, except the power cycle |
 | **S-166 (this one)** | Load the device certificate and the broker's CA certificate |
 | S-164 (proposed) | MQTT over TLS connection and wiring into the application, against a local test broker |
 
@@ -35,6 +35,7 @@ Read from the Zephyr 4.5.0 source and this repository. **None of it has been tri
 Found while building it:
 
 - **The broker's CA certificate must use P-256**, because that is the only public key type the firmware is built to read. An RSA certificate is reported as unreadable. Amazon publishes both kinds; which one the broker needs is for S-164.
+- **The FRDM's hardware CRC driver cannot continue a CRC.** Zephyr 4.5.0 uses the chip's CRC unit on this board, and there `crc32_ieee_update()` gives a wrong result when it continues an earlier CRC, so the first bench run called good certificates "damaged". `native_sim` uses the software version and cannot show this. The image's CRC is now one call over the whole image. The flash log already makes one call per frame and the link library has its own CRC code, so neither is affected.
 
 ---
 
@@ -48,7 +49,7 @@ Found while building it:
 
 1. **Loading:** the script writes one Intel HEX file that holds only the certificate partition, and the bench flashes it with the debug probe. The firmware image stays the same for every board, and new firmware does not need new certificates (tech lead, 23 Dec 2026, over building them into each board's firmware).
 2. **Partition:** 16 KB of internal flash just below the key partition. Each firmware slot gives up 8 KB (968 KB to 960 KB, still equal). **The key partition does not move**, so a key already on a board is kept.
-3. **Format:** a header with a marker, a version, both lengths and a CRC-32, then the two certificates in DER. The CRC finds damage; it is not a security check.
+3. **Format:** a header with a marker, a version, both lengths and a CRC-32, then the two certificates in DER. The CRC covers the whole image with its own field as zero. It finds damage; it is not a security check.
 4. **Checks at boot**, each with its own error: nothing loaded, damaged data, unreadable certificate, common name is not this device's ID, certificate does not match this device's key.
 5. The device does not check the device certificate against a CA (see Background); the script does that before it writes the file. It does not check dates either, because the clock may not be set at boot. Date checks belong to S-164.
 6. The log says only that the certificates are usable, or which check failed. No certificate is printed.
@@ -106,6 +107,18 @@ None. No change to `interfaces/`.
 
 ---
 
+## Bench results, 23 Dec 2026
+
+On the FRDM-MCXN947, on USB, with a throwaway development CA:
+
+- With an empty certificate partition the board boots, reports `none loaded` and keeps scanning.
+- The key made on the first boot is the same after a reset and after reflashing the firmware (S-163), and `openssl` accepts the request.
+- Flashing the certificate file with LinkServer writes one 8 KB sector and leaves the key alone.
+- A file made for another device is refused with `for another device`; the board's own is `usable`, also after a reset and a firmware reflash.
+- **Not done yet:** the power cycle, and a comparison of the flash log before and after.
+
+---
+
 ## Out of scope
 
 - TLS, MQTT, any broker, and checking certificate dates (S-164).
@@ -118,9 +131,7 @@ None. No change to `interfaces/`.
 
 ## Open questions
 
-1. `[Confirm]` That flashing the certificate file with LinkServer erases only its own sectors and leaves the key alone. To be checked on the bench.
-2. `[Confirm]` S-163's bench check: the key survives a normal reflash. If it does not, this design has to change.
-3. `[Confirm]` That a board with an empty certificate partition boots. Zephyr warns that some chips crash when erased flash is read, and turns its guard on by default only for another chip family. To be checked on the bench.
+1. `[Confirm]` The key and the certificates survive a power cycle. The other three questions were answered on the bench (below).
 
 Later, locked debug ports (ADR-0005 decision 8) will make renewing a certificate harder. That is for the locking story to solve.
 
