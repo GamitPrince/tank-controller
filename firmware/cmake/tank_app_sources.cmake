@@ -71,6 +71,11 @@ function(tank_add_app_sources target generated_dir)
     target_sources(${target} PRIVATE ${src}/communications/device_key.c)
   endif()
 
+  # The certificates that go with it (S-166).
+  if(CONFIG_TANK_DEVICE_CERTS)
+    target_sources(${target} PRIVATE ${src}/communications/device_certs.c)
+  endif()
+
   # pt100.c uses sqrtf(); native_sim's toolchain does not always pull libm in.
   target_link_libraries(${target} PRIVATE m)
 endfunction()

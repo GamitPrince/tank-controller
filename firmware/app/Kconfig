@@ -31,4 +31,8 @@ config TANK_PROVISIONING_CSR
 	  For the provisioning bench step only. The request holds the public
 	  key and the device ID, never the private key.
 
+config TANK_DEVICE_CERTS
+	bool "Read and check the device's certificates at boot (S-166)"
+	depends on TANK_DEVICE_KEY && MBEDTLS_X509_CRT_PARSE_C
+
 source "Kconfig.zephyr"
