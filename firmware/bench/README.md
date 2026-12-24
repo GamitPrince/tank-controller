@@ -62,3 +62,13 @@ Read what arrives in a second window. The option `-F "%t %x"` writes the topic a
 | A broker certificate from another CA, expired, or for another address | The board logs `TLS handshake error: -0x2700` and sends nothing |
 
 The board checks the dates only once its clock is set, so it does not connect before that.
+
+## 5. Outages (S-169)
+
+Save what the reader prints, then:
+
+1. Stop the broker for 5 minutes and start it again.
+2. Unplug the board's Ethernet cable for 5 minutes and plug it in again.
+3. Stop the broker, reset the board, and start the broker.
+
+Each time the board must connect again by itself. Decode the saved messages (`backend/tankapi/records.py`) and check that no sequence number is missing within a boot ID. Repeats are allowed after a reset. Start the reader with `-i bench-check -c` and before the board sends, or the broker accepts messages that nobody saves.
