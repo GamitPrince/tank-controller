@@ -135,7 +135,8 @@ static int start_scanning(struct tank_app *app, const struct tank_app_config *cf
 						    .bt = &app->bt,
 						    .lock = &app->inputs_lock,
 						    .log = &app->log,
-						    .on_change = send_now,
+						    .on_change =
+							(cfg->esp32_uart != NULL) ? send_now : NULL,
 						    .change_ctx = &app->forwarding};
 	const struct tank_scan_service_config scan_cfg = {.period_ms = cfg->scan_period_ms,
 							  .sl = TANK_SIGNAL_LIST_VERSION,
@@ -146,26 +147,7 @@ static int start_scanning(struct tank_app *app, const struct tank_app_config *cf
 	return tank_scan_service_start(&app->scan, &in, &scan_cfg);
 }
 
-int tank_app_start_uplink(struct tank_app *app, tank_log_send_fn send_fn, void *ctx,
-			  const struct tank_uplink_service_config *cfg)
-{
-	int err = -EINVAL;
-
-	if ((app != NULL) && (app->scan.tid != NULL) && (send_fn != NULL) && (cfg != NULL)) {
-		if (app->forwarding.tid != NULL) {
-			return -EALREADY;
-		}
-		app->fw = (struct tank_log_forwarder){.log = &app->log,
-						      .send_fn = send_fn,
-						      .ctx = ctx,
-						      .batch = app->batch,
-						      .batch_cap = TANK_APP_UPLINK_BATCH};
-		err = tank_uplink_service_start(&app->forwarding, &app->fw, cfg);
-	}
-	return boot_step("uplink thread", err);
-}
-
-static int start_esp32_uplink(struct tank_app *app, const struct tank_app_config *cfg)
+static int start_forwarding(struct tank_app *app, const struct tank_app_config *cfg)
 {
 	const struct tank_link_sender_config link_cfg = tank_link_sender_default_config();
 	const struct tank_uplink_io io = {.write_fn = tank_esp32_uart_write,
@@ -177,10 +159,25 @@ static int start_esp32_uplink(struct tank_app *app, const struct tank_app_config
 	if (err == 0) {
 		err = tank_uplink_init(&app->up, cfg->device_id, &link_cfg, &io);
 	}
-	if (err != 0) {
-		return boot_step("ESP32 link", err);
+	if (err == 0) {
+		app->fw = (struct tank_log_forwarder){.log = &app->log,
+						      .send_fn = tank_uplink_send,
+						      .ctx = &app->up,
+						      .batch = app->batch,
+						      .batch_cap = TANK_APP_UPLINK_BATCH};
+		err = tank_uplink_service_start(&app->forwarding, &app->fw, &cfg->uplink);
 	}
-	return tank_app_start_uplink(app, tank_uplink_send, &app->up, &cfg->uplink);
+	return err;
+}
+
+/* The uplink, on a board with a UART to the ESP32. */
+static int start_uplink(struct tank_app *app, const struct tank_app_config *cfg)
+{
+	if (cfg->esp32_uart == NULL) {
+		LOG_WRN("no ESP32 UART: records are logged to flash, none forwarded");
+		return 0;
+	}
+	return boot_step("uplink thread", start_forwarding(app, cfg));
 }
 
 #ifdef CONFIG_NETWORKING
@@ -229,9 +226,7 @@ int tank_app_start(struct tank_app *app, const struct tank_app_config *cfg)
 	if (err != 0) {
 		return err;
 	}
-	if (cfg->esp32_uart != NULL) {
-		err = start_esp32_uplink(app, cfg);
-	}
+	err = start_uplink(app, cfg);
 #ifdef CONFIG_NETWORKING
 	/* A failed uplink does not stop the network, nor the reverse. */
 	const int net_err = start_network(app);

@@ -52,7 +52,7 @@ struct tank_app_config {
 	uint32_t scan_period_ms;
 	/* Largest disagreement between two clock syncs before the warning. */
 	uint32_t clock_agreement_limit_ms;
-	/* The UART to the ESP32 (dormant in Phase 1, S-161), or NULL without one. */
+	/* The UART to the ESP32, or NULL to log without forwarding. */
 	const struct device *esp32_uart;
 	/* The ID records are sent with (device_id.h); needed with esp32_uart. */
 	const char *device_id;
@@ -90,14 +90,6 @@ struct tank_app {
  * step that failed. Scanning keeps running when only the uplink failed.
  */
 int tank_app_start(struct tank_app *app, const struct tank_app_config *cfg);
-
-/*
- * Start sending the log through send_fn, for a path other than the ESP32's
- * (S-164). app must be running without an uplink; ctx must stay valid until
- * it stops. Returns 0, -EINVAL, or -EALREADY when an uplink is running.
- */
-int tank_app_start_uplink(struct tank_app *app, tank_log_send_fn send_fn, void *ctx,
-			  const struct tank_uplink_service_config *cfg);
 
 /* Stop the uplink and the scan service. Returns 0, or -EINVAL when app is
  * not running.
