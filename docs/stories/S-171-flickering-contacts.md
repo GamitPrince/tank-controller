@@ -52,11 +52,11 @@ In the same way, a contact that changes every 0.25 s can read healthy in every r
 
 **Equipment contacts (channels 3 to 9)**
 
-4. A sample refreshes the state only after the state has held for the 5 s debounce. A contact that flickers keeps its last state, and its records say `stale` after 9 s.
+4. A sample refreshes the state only after the state has held for the 5 s debounce. A contact that flickers keeps its last state, and its records say `stale` after 9 s. One pulse of 4 to 5 s can also make one record `stale`; the state itself stays right.
 
 **What it costs:** a contact that is only loose, or that vibrates, gives an alarm. An alarm clears 2 s after the contact closes.
 
-**Simulated with this rule:** 4,020 flicker patterns with breaks less than 2 s apart all gave the alarm in time, and no later record read healthy. No alarm of 0.3 s or longer was missing. Single breaks of up to 0.2 s, 2 s apart, gave no false alarm.
+**Simulated with this rule:** 4,020 flicker patterns with breaks less than 2 s apart all gave the alarm in time, and no later record read healthy. The same held when the flicker began with the first sample after a start. No alarm of 0.21 s or longer was missing. Single breaks of up to 0.2 s, 2 s apart, gave no false alarm.
 
 ---
 
@@ -69,7 +69,7 @@ In the same way, a contact that changes every 0.25 s can read healthy in every r
 | `firmware/tests/equipment_status/` | New test for the flickering equipment contact |
 | `firmware/tests/app_tank_app/` | A short alarm between two records is in the flash log |
 | `firmware/bench/README.md` | The short-alarm check |
-| `AGENTS.md` sections 5 and 10, `CHANGELOG.md`, `PROJECT-STATUS.md`, `docs/stories/README.md` | Updated in the same PR |
+| `AGENTS.md` sections 5 and 10, `CHANGELOG.md`, `PROJECT-STATUS.md`, `docs/stories/README.md` | Updated in the same PR. The story table in the last one is split by blank lines since S-158, so GitHub shows those rows as plain text; they are joined again |
 
 About 300 changed lines, in one pull request.
 
@@ -86,7 +86,7 @@ None. The signal list keeps its 200 ms and 5 s. The 2 s is a constant in the fir
 1. A contact that opens and stays open reads alarm after 0.2 s, at most one sample late, as today.
 2. Breaks less than 2 s apart read as alarm once they add up to 0.2 s. The alarm stays, and stays live, until the contact has been closed for 2 s. This also holds from the first sample after a start.
 3. A single break shorter than 0.2 s, with at least 2 s closed before and after it, changes nothing.
-4. Every alarm of 0.2 s or longer is in at least one record, at whatever moment of the second it starts.
+4. Every alarm longer than 0.2 s by one sample (10 ms) or more is in at least one record, at whatever moment of the second it starts.
 5. A flickering equipment contact keeps its state and turns `stale` after 9 s. It is live again after 5 s without a change.
 6. When samples stop, contacts turn `stale` as before: after 0.4 s and 9 s.
 7. CI passes with the 80 % coverage gate, and the FRDM image builds.
