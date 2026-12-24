@@ -1,6 +1,6 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2026-12-23, by S-168.
+**Last updated:** 2026-12-24, by S-164.
 **Status:** Phase 1 code is built and tested locally; nothing is deployed. The uplink changed on 23 Dec 2026: the ESP32 is dropped from Phase 1 and the FRDM will publish over its own Ethernet port (S-161, amending ADR-0004 and ADR-0005). **No record has ever reached a broker from the FRDM, and its application does not read the real inputs yet:** the S-154 overlay describes the pins, but no application code connects them to the readers, and the 4-20 mA inputs are not in the overlay, so records from the real board carry flagged qualities, not plant values.
 
 Where the FRDM's own uplink stands:
@@ -11,7 +11,8 @@ Where the FRDM's own uplink stands:
 | MQTT publisher logic | Done (S-162), tested with a fake broker; not wired into the application |
 | Device key and certificate request | Bench-checked on the real board; bench units only (S-163) |
 | Loading the device and CA certificates | Bench-checked on the real board (S-166) |
-| MQTT over TLS connection and wiring | Not started (S-164, proposed) |
+| MQTT over TLS connection | Bench-checked on the real board against a test broker (S-164) |
+| Sending the flash log from the application | In progress (S-169) |
 | Run against AWS IoT Core | Not started; the tech lead's to run |
 
 This file is a short folder-level summary, refreshed as part of every story's Definition of Done (AGENTS.md section 8). The per-story status is the table in [`docs/stories/README.md`](docs/stories/README.md), which is the source of truth when the two disagree; the standing rules and the full state are in [`AGENTS.md`](AGENTS.md).
@@ -76,4 +77,4 @@ Not fixed; each needs scheduling by the tech lead.
 
 There is no approved order beyond the story in hand (AGENTS.md section 10); the tech lead chooses each one. Do not infer a roadmap or a completion percentage from this file — read `docs/stories/README.md` for what has actually merged.
 
-Next for the uplink, proposed and not yet approved: S-164 (MQTT over TLS transport and wiring, against a local test broker). Other candidates, none ordered: the first Ethernet message that gets stuck at startup (S-168); the driver glue for the inputs on the real board and the 4-20 mA inputs; watchdog proof on real hardware (S-151); the dashboard's deployment; and CHORE-03. ADR-0007's gates and ADR-0002 wait on people, not on code.
+In hand for the uplink: S-169 (the application sends the flash log over the S-164 connection), split from S-164 by the tech lead. Other candidates, none ordered: the first Ethernet message that gets stuck at startup (S-168); the driver glue for the inputs on the real board and the 4-20 mA inputs; watchdog proof on real hardware (S-151); the dashboard's deployment; and CHORE-03. ADR-0007's gates and ADR-0002 wait on people, not on code.
