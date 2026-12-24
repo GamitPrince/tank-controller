@@ -46,7 +46,9 @@ After every start the contacts are `fault` until their debounce has passed: abou
 | `firmware/src/safety/digital_inputs.c`, `.h` | New. Sets the pins up as inputs, samples one contact |
 | `firmware/src/app/contact_sampler.c`, `.h` | New. The 10 ms thread and its counters |
 | `firmware/src/app/tank_app.c`, `.h` | Starts and stops the thread |
-| `firmware/app/src/main.c`, `prj.conf`, `firmware/cmake/tank_app_sources.cmake` | Use both |
+| `firmware/app/src/main.c`, `Kconfig`, `firmware/cmake/tank_app_sources.cmake` | Use both |
+| `firmware/src/record/scan_service.c` and its test | Added during the work, see "Result" |
+| `firmware/app/dts/bindings/vendor-prefixes.txt` | New. Names our `tank` prefix, which Zephyr's test runner requires |
 | `firmware/tests/safety_digital_inputs/`, `firmware/tests/app_contact_sampler/` | New tests |
 | `firmware/tests/app_tank_app/` | One test from a contact to the flash log |
 | `firmware/bench/README.md` | The ground-wire check |
@@ -80,6 +82,26 @@ None. The signal IDs, channels, contact senses and debounce times are read from 
 1. `native_sim` with ztest and Zephyr's simulated pins: criteria 1 to 4, and a contact change that appears in the logged records.
 2. Bench on the real board with USB power, a ground wire in place of the optocoupler board, and the test broker of S-164. Wired: channels 1, 2, 12 and 15 (safety and alarm), 5 and 7 (equipment).
 3. **Still needed afterwards:** the EE's test with 24 V through the optocoupler board (P1-05, P1-09). The ground wire does not replace it. Its record stays private.
+
+---
+
+## Result (24 Dec 2026)
+
+**Bench**, on the real board with USB power and a ground wire in place of the optocoupler board:
+
+| Criterion | Result |
+|---|---|
+| 5. Nothing connected | The eight safety and alarm contacts read alarm and the seven equipment contacts not running, all `good` |
+| 6. Six wires | Each wire changed its own contact both ways, and no other: A2 (channel 1), A3 (2), D2 (12), D3 (15), mikroBUS PWM (7) and RX (5). The slowest change reached the broker after 1.2 s (safety and alarm) and 5.9 s (equipment) |
+| 7. While sending | 35 minutes: longest gap between two samples 11 ms, no late sample, no skipped scan, no errors. None of the 2,137 records since the start is missing, although the broker was stopped twice |
+
+The other nine pins have only been seen open. The EE's 24 V test covers them.
+
+**Tests:** all 292 tests pass on `native_sim`, 16 of them new. Broken versions of the pin reader (inverted level, wrong channel, ignored read error, pin not set up, pin also an output) each fail a test. The FRDM image uses 472,032 bytes of flash and 144,536 bytes of RAM (44 %).
+
+**Added during the work:** `scan_service.c` reads the scan's time after it gets the input lock. Before, a contact sampled while the scan waited for the lock was newer than the scan, so its age wrapped around and the record called it `stale`. This could not happen until now, because nothing sampled the inputs.
+
+**Size:** larger than planned, because of the tests.
 
 ---
 
