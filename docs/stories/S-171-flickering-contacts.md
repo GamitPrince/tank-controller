@@ -1,0 +1,120 @@
+# S-171: A flickering alarm contact reads as alarm
+
+**Story ID:** S-171
+**GitHub issue:** #366 (labels `bug`, `firmware`, `safety`, `sev-critical`)
+**Component:** firmware (title scope `firmware`)
+**Phase check:** Phase 1, read-only. Only the way a contact's samples are judged changes. Nothing is driven and there is no new signal. The hardwired safety chain works by itself and does not depend on this code.
+**Review flags:** `safety` label. **The EE (@gamitriyan-del) must approve**: the change is in `firmware/src/safety/` (CODEOWNERS). `interfaces/` is not changed.
+
+---
+
+## Goal
+
+A safety or alarm contact that is not steadily closed reads as alarm, and every alarm is in the records.
+
+---
+
+## What is wrong today
+
+Both errors were measured by running the current code with a sample every 10 ms and a record every second.
+
+**1. A flickering contact reads healthy.** A contact that was open for 140 ms of every 150 ms read healthy in all 60 records of a minute. Every sample that matches the last confirmed state refreshes it, although `level_switch.h` promises the opposite. A loose terminal can behave like this, or a float switch right at its limit.
+
+**2. A short alarm can be missing.** A record shows the state at one moment of each second. An alarm that starts and ends between two records is lost:
+
+| Contact open for | Alarm missing from the records |
+|---|---|
+| 0.3 s | 70 of 100 cases |
+| 0.5 s | 50 of 100 cases |
+| 0.9 s | 10 of 100 cases |
+| 1 s or longer | never |
+
+In the same way, a contact that changes every 0.25 s can read healthy in every record.
+
+---
+
+## Decisions already made
+
+| Decision | Source |
+|---|---|
+| A flickering alarm contact reads as alarm | Tech lead, 24 Dec 2026. The EE confirms it by approving the pull request |
+| Channels 1, 2 and 10 to 15 are normally closed with 200 ms debounce, 3 to 9 normally open with 5 s. The two are not harmonised | EE and tech lead, 20 Nov 2026 |
+| One record per second | ADR-0003 amendment 4 |
+| Stale data is never shown as live | AGENTS.md section 7 |
+
+## Decisions proposed here
+
+**Safety and alarm contacts (channels 1, 2 and 10 to 15)**
+
+1. **Alarm: once the contact has been open for 0.2 s in total.** Today it must be 0.2 s in one piece. Short breaks now add up until the contact has been closed for 2 s without a break. A contact that opens and stays open gives its alarm after 0.2 s, as today.
+2. **Healthy again: once the contact has been closed for 2 s without a break.** Today it is 0.2 s. 2 s is longer than the time between two records, so every alarm is in at least one.
+3. After a start, 0.2 s closed is enough for the first healthy state, as today.
+
+**Equipment contacts (channels 3 to 9)**
+
+4. A sample refreshes the state only after the state has held for the 5 s debounce. A contact that flickers keeps its last state, and its records say `stale` after 9 s.
+
+**What it costs:** a contact that is only loose, or that vibrates, gives an alarm. An alarm clears 2 s after the contact closes.
+
+**Simulated with this rule:** 4,020 flicker patterns with breaks less than 2 s apart all gave the alarm in time, and no later record read healthy. No alarm of 0.3 s or longer was missing. Single breaks of up to 0.2 s, 2 s apart, gave no false alarm.
+
+---
+
+## Files to create or change
+
+| Path | Change |
+|---|---|
+| `firmware/src/safety/level_switch.c`, `.h` | The rule, the 2 s as a named constant, and the description |
+| `firmware/tests/safety/`, `firmware/tests/safety_alarm/` | New tests. Two old tests expect "no state" from a contact that flickers from the start; they will expect alarm |
+| `firmware/tests/equipment_status/` | New test for the flickering equipment contact |
+| `firmware/tests/app_tank_app/` | A short alarm between two records is in the flash log |
+| `firmware/bench/README.md` | The short-alarm check |
+| `AGENTS.md` sections 5 and 10, `CHANGELOG.md`, `PROJECT-STATUS.md`, `docs/stories/README.md` | Updated in the same PR |
+
+About 300 changed lines, in one pull request.
+
+---
+
+## Interfaces touched
+
+None. The signal list keeps its 200 ms and 5 s. The 2 s is a constant in the firmware.
+
+---
+
+## Acceptance criteria
+
+1. A contact that opens and stays open reads alarm after 0.2 s, at most one sample late, as today.
+2. Breaks less than 2 s apart read as alarm once they add up to 0.2 s. The alarm stays, and stays live, until the contact has been closed for 2 s. This also holds from the first sample after a start.
+3. A single break shorter than 0.2 s, with at least 2 s closed before and after it, changes nothing.
+4. Every alarm of 0.2 s or longer is in at least one record, at whatever moment of the second it starts.
+5. A flickering equipment contact keeps its state and turns `stale` after 9 s. It is live again after 5 s without a change.
+6. When samples stop, contacts turn `stale` as before: after 0.4 s and 9 s.
+7. CI passes with the 80 % coverage gate, and the FRDM image builds.
+8. **Bench:** the new image runs for 10 minutes with steady contacts and no false change. A wire lifted from ground for about half a second gives an alarm in the records, 10 times out of 10.
+
+---
+
+## Test plan
+
+1. `native_sim` with ztest: criteria 1 to 6, with the ids and times from the signal list. Broken versions of the rule must each fail a test.
+2. Bench on the real board with USB power, a ground wire in place of the optocoupler board, and the test broker: criterion 8.
+3. The EE's 24 V test through the optocoupler board (P1-05, P1-09) then covers this rule too.
+
+---
+
+## Out of scope
+
+The debounce times in the signal list. An alarm that stays until someone resets it. Alarm rules and alarm history in the backend. The PT100s and the 4-20 mA inputs.
+
+---
+
+## Open questions `[Confirm]`
+
+1. EE: is 2 s without a break right for clearing an alarm? It must be longer than 1 s.
+2. EE: is it right that short breaks add up? Vibration can then raise an alarm.
+
+---
+
+## PR checklist notes
+
+Title `fix(firmware): read a flickering alarm contact as alarm (S-171)`, branch `bugfix/S-171-flickering-contacts`, `Closes #366`, `safety` label.
