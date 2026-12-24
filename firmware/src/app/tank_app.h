@@ -12,9 +12,10 @@
  * With CONFIG_NETWORKING it then starts the network service (S-159), which
  * sets the clock over Ethernet. No record is sent that way yet.
  *
- * Until the acquisition stories feed the inputs from the pins, no input is
- * ever sampled, so every reading goes out as unconfigured or fault: honest,
- * never a made-up value.
+ * Given a sample_contact function, it also samples the contacts on a thread of
+ * their own (S-170, contact_sampler.h). The PT100s and the 4-20 mA inputs are
+ * not read yet. An input that is never sampled goes out as unconfigured or
+ * fault: honest, never a made-up value.
  *
  * Read only: no input is driven and nothing is written to the safety chain.
  */
@@ -27,6 +28,7 @@
 #include <zephyr/kernel.h>
 
 #include "boot_time.h"
+#include "contact_sampler.h"
 #include "esp32_uart.h"
 #include "flash_log.h"
 #include "log_forwarder.h"
@@ -52,6 +54,9 @@ struct tank_app_config {
 	uint32_t scan_period_ms;
 	/* Largest disagreement between two clock syncs before the warning. */
 	uint32_t clock_agreement_limit_ms;
+	/* Reads one contact's pin (S-170), or NULL: no contact is sampled. */
+	tank_contact_sample_fn sample_contact;
+	uint32_t contact_period_ms;
 	/* The UART to the ESP32 (dormant in Phase 1, S-161), or NULL without one. */
 	const struct device *esp32_uart;
 	/* The ID records are sent with (device_id.h); needed with esp32_uart. */
@@ -68,9 +73,10 @@ struct tank_app {
 	/* Level switches, then alarm contacts, then equipment status. */
 	struct tank_level_switch contacts[TANK_APP_MAX_CONTACTS];
 	struct tank_scan_sources sources;
-	/* Shared with the threads that will update the inputs and the clock. */
+	/* Shared with the threads that update the inputs and the clock. */
 	struct k_mutex inputs_lock;
 	struct tank_scan_service scan;
+	struct tank_contact_sampler sampling;
 	struct tank_esp32_uart uart;
 	struct tank_uplink up;
 	struct tank_log_item batch[TANK_APP_UPLINK_BATCH];
@@ -83,11 +89,12 @@ struct tank_app {
 
 /*
  * Set up the inputs and the boot time, mount the flash log and start the scan
- * service, then the uplink when esp32_uart is set. app must be zeroed (a
- * static object is) or stopped. Returns 0; -EINVAL for a NULL argument or an
- * esp32_uart without a device_id; -EALREADY while app is running; -ENOSPC if
- * the signal list has more inputs than TANK_APP_MAX_*; or the error of the
- * step that failed. Scanning keeps running when only the uplink failed.
+ * service, then the contact sampler when sample_contact is set and the uplink
+ * when esp32_uart is set. app must be zeroed (a static object is) or stopped.
+ * Returns 0; -EINVAL for a NULL argument or an esp32_uart without a device_id;
+ * -EALREADY while app is running; -ENOSPC if the signal list has more inputs
+ * than TANK_APP_MAX_*; or the error of the step that failed. Scanning keeps
+ * running when only the sampler or the uplink failed.
  */
 int tank_app_start(struct tank_app *app, const struct tank_app_config *cfg);
 
@@ -99,16 +106,17 @@ int tank_app_start(struct tank_app *app, const struct tank_app_config *cfg);
 int tank_app_start_uplink(struct tank_app *app, tank_log_send_fn send_fn, void *ctx,
 			  const struct tank_uplink_service_config *cfg);
 
-/* Stop the uplink and the scan service. Returns 0, or -EINVAL when app is
- * not running.
+/* Stop the uplink, the contact sampler and the scan service. Returns 0, or
+ * -EINVAL when app is not running.
  */
 int tank_app_stop(struct tank_app *app);
 
 /*
- * Log one progress line for the scan thread and, when the uplink is running,
- * one for the uplink: how much was produced and how much was delivered
- * (S-158). Observability only; nothing is changed. Called from the
- * application's own thread at an interval a person can read, not per scan.
+ * Log one progress line for the scan thread and, when they are running, one
+ * for the contact sampler and one for the uplink: how much was sampled,
+ * produced and delivered (S-158, S-170). Observability only; nothing is
+ * changed. Called from the application's own thread at an interval a person
+ * can read, not per scan.
  */
 void tank_app_log_progress(const struct tank_app *app);
 

@@ -14,6 +14,7 @@ function(tank_add_app_sources target generated_dir)
 
   target_sources(${target} PRIVATE
     ${src}/app/tank_app.c
+    ${src}/app/contact_sampler.c
     ${src}/app/device_id.c
     ${src}/communications/uplink_service.c
     ${src}/communications/log_forwarder.c
@@ -53,6 +54,11 @@ function(tank_add_app_sources target generated_dir)
     ${link}
   )
   tank_generate_signal_tables(${target} ${generated_dir})
+
+  # The pins of the contacts (S-170), only on a board that describes them.
+  if(CONFIG_TANK_DIGITAL_INPUTS)
+    target_sources(${target} PRIVATE ${src}/safety/digital_inputs.c)
+  endif()
 
   # The Ethernet uplink's clock (S-159), only on a board that enables it.
   if(CONFIG_NETWORKING)

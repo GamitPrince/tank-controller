@@ -2,7 +2,8 @@
  * ztest suite for the application boot (S-060) on native_sim's flash
  * simulator: every Phase 1 input is set up from the signal-list tables in
  * scan order, scans start without any network, an unsampled input is never
- * given a value, and bad configuration is refused.
+ * given a value, a change of the contacts reaches the log (S-170), and bad
+ * configuration is refused.
  */
 
 #include <errno.h>
@@ -20,6 +21,11 @@
 #define PHASE1_LEVELS 2U
 #define PHASE1_TEMPERATURES 6U
 #define PHASE1_CONTACTS 15U
+#define FIRST_CONTACT (PHASE1_LEVELS + PHASE1_TEMPERATURES)
+#define FIRST_EQUIPMENT_ID 3021U
+#define CONTACT_PERIOD_MS 10U
+/* Longer than the equipment contacts' 5 s debounce. */
+#define CONTACTS_SETTLE_MS 5500U
 
 static const uint16_t scan_order[] = {1001, 1002, 2001, 2002, 2003, 2004, 2005, 2006,
 				      3001, 3002, 3011, 3012, 3013, 3014, 3015, 3016,
@@ -91,6 +97,60 @@ ZTEST(app_tank_app, test_scans_start_with_no_network_and_carry_no_made_up_value)
 		scans++;
 	}
 	zassert_true(scans >= RUN_MS / PERIOD_MS, "only %u scans", scans);
+}
+
+static bool contacts_closed;
+
+static int sample_test_contact(struct tank_level_switch *sw, uint32_t now_ms)
+{
+	return tank_level_switch_sample(sw, contacts_closed, now_ms);
+}
+
+/* Closed contacts mean running equipment and quiet alarms, open ones the reverse. */
+static void check_newest_logged_contacts(bool closed)
+{
+	static struct tank_log_item newest;
+
+	newest.scan.count = 0U;
+	while (tank_flash_log_read_next(&app.log, &item) == 0) {
+		newest = item;
+	}
+	zassert_equal(newest.scan.count, ARRAY_SIZE(scan_order));
+	for (size_t i = FIRST_CONTACT; i < newest.scan.count; i++) {
+		const struct tank_scan_reading *r = &newest.scan.r[i];
+
+		zassert_equal(r->q, TANK_QUALITY_GOOD, "signal %u", r->id);
+		zassert_equal(r->val, ((r->id >= FIRST_EQUIPMENT_ID) == closed) ? 1 : 0,
+			      "signal %u", r->id);
+	}
+}
+
+ZTEST(app_tank_app, test_a_change_of_the_contacts_reaches_the_log)
+{
+	struct tank_app_config cfg = config();
+
+	cfg.sample_contact = sample_test_contact;
+	cfg.contact_period_ms = CONTACT_PERIOD_MS;
+	contacts_closed = false;
+	zassert_ok(tank_app_start(&app, &cfg));
+	k_msleep(CONTACTS_SETTLE_MS);
+	check_newest_logged_contacts(false);
+
+	contacts_closed = true;
+	k_msleep(CONTACTS_SETTLE_MS);
+	tank_app_log_progress(&app);
+	zassert_ok(tank_app_stop(&app));
+	check_newest_logged_contacts(true);
+}
+
+ZTEST(app_tank_app, test_scanning_goes_on_without_the_sampler)
+{
+	struct tank_app_config cfg = config();
+
+	cfg.sample_contact = sample_test_contact;
+	cfg.contact_period_ms = 0U;
+	zassert_equal(tank_app_start(&app, &cfg), -EINVAL, "contact sampler");
+	zassert_ok(tank_app_stop(&app), "the scan thread was running");
 }
 
 ZTEST(app_tank_app, test_a_running_app_is_not_restarted)

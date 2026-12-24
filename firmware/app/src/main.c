@@ -2,7 +2,8 @@
  * Tank-AI FRDM-MCXN947 firmware entry point (S-060, S-061).
  *
  * Starts acquisition and logging after hardware initialisation, with or
- * without a network (decided 26 Nov 2026), then sends the log to the broker
+ * without a network (decided 26 Nov 2026), reads the contacts from the board's
+ * pins where it describes them (S-170), then sends the log to the broker
  * over MQTT and TLS (S-164), or on a board without that to the ESP32 over the
  * devicetree's chosen tank,esp32-uart; see tank_app.h. The flash log's
  * partition is the chosen tank,log-partition. Without a device ID, a broker or
@@ -15,6 +16,9 @@
 #include <zephyr/storage/flash_map.h>
 
 #include "device_id.h"
+#ifdef CONFIG_TANK_DIGITAL_INPUTS
+#include "digital_inputs.h"
+#endif
 #ifdef CONFIG_TANK_DEVICE_KEY
 #include "device_key.h"
 #endif
@@ -42,8 +46,17 @@ LOG_MODULE_REGISTER(tank_main);
 		    (NULL))
 #endif
 
+/* Reads a contact's pin, or NULL on a board that has none. */
+#ifdef CONFIG_TANK_DIGITAL_INPUTS
+#define SAMPLE_CONTACT tank_digital_inputs_sample
+#else
+#define SAMPLE_CONTACT NULL
+#endif
+
 /* One consolidated record per second (decided 26 Nov 2026). */
 #define SCAN_PERIOD_MS 1000U
+/* The response target of the digital inputs (decided 26 Nov 2026). */
+#define CONTACT_PERIOD_MS 10U
 /* Two clock syncs further apart than this raise the warning (P1-15). */
 #define CLOCK_AGREEMENT_LIMIT_MS 1000U
 /* Erase sector of the W25Q64 and of native_sim's simulated flash. */
@@ -155,6 +168,17 @@ static void prepare_device_key(void)
 }
 #endif
 
+static void prepare_contacts(void)
+{
+#ifdef CONFIG_TANK_DIGITAL_INPUTS
+	int err = tank_digital_inputs_init();
+
+	if (err != 0) {
+		LOG_ERR("not every contact has a usable pin (%d)", err);
+	}
+#endif
+}
+
 int main(void)
 {
 	uint8_t boot_id[TANK_BOOT_ID_LEN];
@@ -172,6 +196,8 @@ int main(void)
 		},
 	    .scan_period_ms = SCAN_PERIOD_MS,
 	    .clock_agreement_limit_ms = CLOCK_AGREEMENT_LIMIT_MS,
+	    .sample_contact = SAMPLE_CONTACT,
+	    .contact_period_ms = CONTACT_PERIOD_MS,
 	    .esp32_uart = have_id ? ESP32_UART : NULL,
 	    .device_id = have_id ? device_id : NULL,
 	    .uplink = uplink_cfg,
@@ -190,6 +216,7 @@ int main(void)
 	}
 	LOG_INF("log partition %s, scan period %u ms", DT_NODE_FULL_NAME(LOG_PARTITION),
 		SCAN_PERIOD_MS);
+	prepare_contacts();
 	err = tank_app_start(&app, &cfg);
 	if (err != 0) {
 		LOG_ERR("application did not start (%d)", err);

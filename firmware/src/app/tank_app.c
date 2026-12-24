@@ -142,8 +142,19 @@ static int start_scanning(struct tank_app *app, const struct tank_app_config *cf
 							  .watchdog_timeout_ms =
 							      TANK_WATCHDOG_DEFAULT_TIMEOUT_MS};
 
-	k_mutex_init(&app->inputs_lock);
 	return tank_scan_service_start(&app->scan, &in, &scan_cfg);
+}
+
+static int start_sampling(struct tank_app *app, const struct tank_app_config *cfg)
+{
+	const struct tank_contact_sampler_config sampler_cfg = {.contacts = app->contacts,
+								.count = app->sources.contact_count,
+								.lock = &app->inputs_lock,
+								.sample = cfg->sample_contact,
+								.period_ms =
+								    cfg->contact_period_ms};
+
+	return tank_contact_sampler_start(&app->sampling, &sampler_cfg);
 }
 
 int tank_app_start_uplink(struct tank_app *app, tank_log_send_fn send_fn, void *ctx,
@@ -198,6 +209,11 @@ static int start_network(struct tank_app *app)
 }
 #endif
 
+static int first_error(int first, int second)
+{
+	return (first != 0) ? first : second;
+}
+
 int tank_app_start(struct tank_app *app, const struct tank_app_config *cfg)
 {
 	const struct tank_boot_time_config bt_cfg = {
@@ -213,6 +229,7 @@ int tank_app_start(struct tank_app *app, const struct tank_app_config *cfg)
 		return -EALREADY;
 	}
 	*app = (struct tank_app){0};
+	k_mutex_init(&app->inputs_lock);
 	err = boot_step("inputs", init_inputs(app));
 	if (err == 0) {
 		err = boot_step("boot time", tank_boot_time_init(&app->bt, cfg->boot_id, &bt_cfg));
@@ -229,16 +246,15 @@ int tank_app_start(struct tank_app *app, const struct tank_app_config *cfg)
 	if (err != 0) {
 		return err;
 	}
+	/* From here on, a step that fails does not stop the next one. */
+	if (cfg->sample_contact != NULL) {
+		err = boot_step("contact sampler", start_sampling(app, cfg));
+	}
 	if (cfg->esp32_uart != NULL) {
-		err = start_esp32_uplink(app, cfg);
+		err = first_error(err, start_esp32_uplink(app, cfg));
 	}
 #ifdef CONFIG_NETWORKING
-	/* A failed uplink does not stop the network, nor the reverse. */
-	const int net_err = start_network(app);
-
-	if (err == 0) {
-		err = net_err;
-	}
+	err = first_error(err, start_network(app));
 #endif
 	return err;
 }
@@ -246,6 +262,7 @@ int tank_app_start(struct tank_app *app, const struct tank_app_config *cfg)
 void tank_app_log_progress(const struct tank_app *app)
 {
 	const struct tank_scan_service_stats *s;
+	const struct tank_contact_sampler_stats *c;
 	const struct tank_uplink_service_stats *u;
 
 	if (app == NULL) {
@@ -254,6 +271,11 @@ void tank_app_log_progress(const struct tank_app *app)
 	s = tank_scan_service_stats(&app->scan);
 	LOG_INF("scans: %u logged, %u changed, %u skipped, %u build err, %u append err (last %d)",
 		s->scans, s->changes, s->skipped, s->build_errors, s->append_errors, s->last_error);
+	if (app->sampling.tid != NULL) {
+		c = tank_contact_sampler_stats(&app->sampling);
+		LOG_INF("contacts: %u rounds, %u late, longest gap %u ms, %u errors", c->rounds,
+			c->late, c->longest_gap_ms, c->errors);
+	}
 	if (app->forwarding.tid == NULL) {
 		return;
 	}
@@ -274,6 +296,9 @@ int tank_app_stop(struct tank_app *app)
 #endif
 	if (app->forwarding.tid != NULL) {
 		(void)tank_uplink_service_stop(&app->forwarding);
+	}
+	if (app->sampling.tid != NULL) {
+		(void)tank_contact_sampler_stop(&app->sampling);
 	}
 	return tank_scan_service_stop(&app->scan);
 }
