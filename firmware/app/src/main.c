@@ -34,10 +34,12 @@ LOG_MODULE_REGISTER(tank_main);
 #define LOG_PARTITION DT_CHOSEN(tank_log_partition)
 
 /* The ESP32 UART, or NULL on a board that has none or sends over MQTT itself. */
-#if DT_HAS_CHOSEN(tank_esp32_uart) && !defined(CONFIG_TANK_MQTT_UPLINK)
-#define ESP32_UART DEVICE_DT_GET(DT_CHOSEN(tank_esp32_uart))
-#else
+#ifdef CONFIG_TANK_MQTT_UPLINK
 #define ESP32_UART NULL
+#else
+#define ESP32_UART                                                                                 \
+	COND_CODE_1(DT_HAS_CHOSEN(tank_esp32_uart), (DEVICE_DT_GET(DT_CHOSEN(tank_esp32_uart))),   \
+		    (NULL))
 #endif
 
 /* One consolidated record per second (decided 26 Nov 2026). */
