@@ -1,0 +1,6 @@
+# A device may only publish, and only on its own topic (ADR-0005 decision 9).
+pattern write tank/%u/records
+
+# The PC's checking script may only read.
+user bench-reader
+topic read tank/#
