@@ -62,15 +62,18 @@ static void note_logged(struct tank_scan_service *svc)
 	svc->have_last = true;
 }
 
-static void take_scan(struct tank_scan_service *svc, uint32_t now_ms)
+static void take_scan(struct tank_scan_service *svc)
 {
 	int err;
 
 	if (svc->in.lock != NULL) {
 		(void)k_mutex_lock(svc->in.lock, K_FOREVER);
 	}
-	err =
-	    tank_scan_build(svc->in.sources, svc->in.bt, svc->cfg.sl, svc->seq, now_ms, &svc->scan);
+	/* The time is read under the lock. Read before it, it could be older than
+	 * a sample taken while this thread waited, and that sample would look stale.
+	 */
+	err = tank_scan_build(svc->in.sources, svc->in.bt, svc->cfg.sl, svc->seq, k_uptime_get_32(),
+			      &svc->scan);
 	if (svc->in.lock != NULL) {
 		(void)k_mutex_unlock(svc->in.lock);
 	}
@@ -106,7 +109,7 @@ static void service_main(void *p1, void *p2, void *p3)
 			(void)k_sem_take(&svc->wake, K_MSEC(wait));
 			continue;
 		}
-		take_scan(svc, k_uptime_get_32());
+		take_scan(svc);
 		(void)tank_watchdog_feed(&svc->wd, k_uptime_get());
 		deadline = tank_scan_service_next_deadline(deadline, k_uptime_get(),
 							   svc->cfg.period_ms, &skipped);
