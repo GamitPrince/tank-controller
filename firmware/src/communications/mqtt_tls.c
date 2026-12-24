@@ -127,7 +127,8 @@ static int set_up_socket(int sock)
 	const struct zsock_timeval limit = {.tv_sec = SEND_TIMEOUT_S};
 	const int on = 1;
 
-	if (zsock_setsockopt(sock, ZSOCK_SOL_SOCKET, ZSOCK_SO_SNDTIMEO, &limit, sizeof(limit)) != 0 ||
+	if (zsock_setsockopt(sock, ZSOCK_SOL_SOCKET, ZSOCK_SO_SNDTIMEO, &limit, sizeof(limit)) !=
+		0 ||
 	    zsock_setsockopt(sock, NET_IPPROTO_TCP, ZSOCK_TCP_NODELAY, &on, sizeof(on)) != 0) {
 		return -errno;
 	}
