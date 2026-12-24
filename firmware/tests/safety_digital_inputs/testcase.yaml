@@ -1,0 +1,7 @@
+tests:
+  safety.digital_inputs:
+    tags:
+      - safety
+    platform_allow:
+      - native_sim
+      - native_sim/native/64

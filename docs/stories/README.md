@@ -182,6 +182,8 @@ Not on the story card. Repo infrastructure identified while working through Phas
 
 | S-169 | Send the flash log to the broker from the application | 3 | **Done** (S-169, #361) | Spec: [`S-169-frdm-mqtt-wiring.md`](S-169-frdm-mqtt-wiring.md). Split from S-164. The application sends the flash log over the S-164 connection and catches up after an outage. On the real board a broker outage, an unplugged cable and a reset lost no record. |
 
+| S-170 | Read the contacts on the real board | 3 | **Done** (S-170, #364) | Spec: [`S-170-frdm-contacts.md`](S-170-frdm-contacts.md). The records of the real FRDM carry the true state of the 15 contacts, read from their pins every 10 ms. Checked on the bench with ground wires; the EE's 24 V test is still to be done. Found: an alarm contact that flickers can read as healthy (S-171). |
+
 Decided 26 Nov 2026 and done as their own stories: removing `gateway/` (S-055), moving the link library to `shared/link-protocol/` (S-056), blocking cppcheck and caching the Zephyr tree (S-057).
 
 ## Hardware inventory, confirmed by the EE on 20 Nov 2026

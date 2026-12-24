@@ -1,5 +1,10 @@
 mainmenu "Tank-AI FRDM firmware"
 
+config TANK_DIGITAL_INPUTS
+	bool "Read the contacts from the pins of the digital-inputs node (S-170)"
+	default y
+	depends on GPIO && DT_HAS_TANK_DIGITAL_INPUTS_ENABLED
+
 if NETWORKING
 
 config TANK_SNTP_SERVER

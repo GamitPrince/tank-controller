@@ -2,7 +2,8 @@
  * ztest suite for the scan service (S-059) on native_sim's flash simulator:
  * the grid policy, one scan per period stored in seq order without drift, a
  * held input lock delaying a scan and skipping the grid points it missed, a
- * prompt stop, and build and append errors being counted, not hidden.
+ * sample taken during that wait still being fresh (S-170), a prompt stop, and
+ * build and append errors being counted, not hidden.
  */
 
 #include <errno.h>
@@ -130,6 +131,32 @@ ZTEST(scan_service, test_held_lock_delays_the_scan_and_skips_missed_points)
 	zassert_equal(during, 0U, "no scan while the inputs were locked");
 	zassert_true(st->scans >= 1U);
 	zassert_true(st->skipped >= LOCK_HOLD_MS / PERIOD_MS - 1U, "skipped %u", st->skipped);
+}
+
+ZTEST(scan_service, test_a_sample_taken_while_the_scan_waits_is_fresh)
+{
+	static const struct tank_level_switch_config contact_cfg = {
+	    .signal_id = 3001U,
+	    .channel = 1U,
+	    .sense = TANK_CONTACT_NORMALLY_CLOSED,
+	    .debounce_ms = 0U,
+	    .scan_interval_ms = PERIOD_MS};
+	static struct tank_level_switch contact;
+	static const struct tank_scan_sources contact_src = {.contacts = &contact,
+							     .contact_count = 1U};
+
+	zassert_ok(tank_level_switch_init(&contact, &contact_cfg));
+	zassert_ok(k_mutex_lock(&inputs_lock, K_FOREVER));
+	start(LONG_MS, &contact_src, &log);
+	/* The first scan is due now, and waits for the lock. */
+	k_msleep(LOCK_HOLD_MS);
+	zassert_ok(tank_level_switch_sample(&contact, true, k_uptime_get_32()));
+	zassert_ok(k_mutex_unlock(&inputs_lock));
+	k_msleep(SETTLE_MS);
+
+	zassert_ok(tank_flash_log_read_next(&log, &item));
+	zassert_equal(item.scan.r[0].q, TANK_QUALITY_GOOD);
+	zassert_true(item.scan.r[0].age_ms <= SETTLE_MS, "age %u ms", item.scan.r[0].age_ms);
 }
 
 ZTEST(scan_service, test_stop_is_prompt_and_arguments_are_checked)

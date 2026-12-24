@@ -1,0 +1,78 @@
+/*
+ * The 15 digital inputs on simulated ports (S-170), written as on the board:
+ * active low with a pull-up. The channels are on pins with other numbers, so a
+ * mix-up shows. Channels 9 and 15 are on a port that the test can make fail.
+ */
+/ {
+	flaky_gpio: gpio@f0000000 {
+		compatible = "vnd,gpio-device";
+		reg = <0xf0000000 0x1000>;
+		gpio-controller;
+		#gpio-cells = <2>;
+	};
+
+	digital-inputs {
+		compatible = "tank,digital-inputs";
+
+		di1 {
+			channel = <1>;
+			gpios = <&gpio0 14 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di2 {
+			channel = <2>;
+			gpios = <&gpio0 22 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di3 {
+			channel = <3>;
+			gpios = <&gpio0 0 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di4 {
+			channel = <4>;
+			gpios = <&gpio0 1 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di5 {
+			channel = <5>;
+			gpios = <&gpio0 16 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di6 {
+			channel = <6>;
+			gpios = <&gpio0 17 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di7 {
+			channel = <7>;
+			gpios = <&gpio0 19 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di8 {
+			channel = <8>;
+			gpios = <&gpio0 20 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di9 {
+			channel = <9>;
+			gpios = <&flaky_gpio 21 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di10 {
+			channel = <10>;
+			gpios = <&gpio0 15 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di11 {
+			channel = <11>;
+			gpios = <&gpio0 28 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di12 {
+			channel = <12>;
+			gpios = <&gpio0 29 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di13 {
+			channel = <13>;
+			gpios = <&gpio0 30 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di14 {
+			channel = <14>;
+			gpios = <&gpio0 31 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+		di15 {
+			channel = <15>;
+			gpios = <&flaky_gpio 23 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+	};
+};
