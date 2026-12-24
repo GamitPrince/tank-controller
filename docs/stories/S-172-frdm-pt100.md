@@ -1,0 +1,117 @@
+# S-172: Read the PT100 temperatures on the real board
+
+**Story ID:** S-172
+**GitHub issue:** #368 (labels `story`, `firmware`)
+**Component:** firmware (title scope `firmware`)
+**Phase check:** Phase 1, read-only. The six chip selects talk to the temperature converters and nothing else. Comparing the two sensors of a pair stays Phase 2. No new signal.
+**Review flags:** one approval from a collaborator other than the author. No `safety` label: these temperatures are not part of the hardwired safety chain, and nothing in `firmware/src/safety/` changes. The EE is asked to confirm the electrical values under "Open questions".
+
+---
+
+## Goal
+
+The records of the real FRDM carry the true product temperatures, read once a second from the six PT100s through their MAX31865 converters.
+
+Today the application sets up the six sensors but never reads a converter, so every record says `unconfigured` for signals 2001 to 2006. S-154 described the pins. S-032 wrote the code that turns a converter's raw answer into a temperature or a fault. This story connects the two.
+
+---
+
+## Decisions already made
+
+| Decision | Source |
+|---|---|
+| Six 3-wire PT100s, each with its own MAX31865 and chip select on one shared SPI bus | EE, 20 Nov 2026; `interfaces/signals-v1.yaml` |
+| The pins, and a reference resistor of 430 ohm | S-154, checked on the bench |
+| One reading per second | ADR-0003 amendment 4 |
+| Valid range 0 to 200 °C. Outside it, the value is sent and flagged `out-of-range` | Tech lead, 26 Nov 2026 |
+| A failed sensor is `fault` and sends no value. It is never replaced by another one | S-032; `AGENTS.md` section 7 |
+
+## Checked on the real board first (24 Dec 2026)
+
+One converter with a PT100 was connected to CS1. A throwaway test program, not in the repository, showed:
+
+| Question | Answer |
+|---|---|
+| Does the sensor work? | Yes: 109.2 ohm, 23.7 °C, steady within 0.1 °C |
+| Do all six chip selects work? | Yes, but only with the chip-select pin given directly. Zephyr's SPI driver refuses numbers 5 and 6, because the board's SPI unit has only four of its own |
+| Are short transfers reliable? | Not with DMA, which Zephyr uses by default here: settings came back wrong and the board crashed. Without DMA, 100 of 100 were right |
+| How long does a measurement take? | 63 ms with the 50 Hz filter, 52.5 ms with the 60 Hz filter. A round with all six takes 83 ms |
+| What if a measurement did not run? | **The converter gives its old value again.** Its settings register shows whether one is still running |
+| What does an empty chip select read? | Zeros |
+
+---
+
+## Decisions proposed here
+
+1. **Our own small SPI reader instead of Zephyr's MAX31865 driver.** ADR-0003 expected to use the ready-made one. It cannot use chip selects 5 and 6 on this board, does not check for broken wires, does not say what is wrong, would report an old value as new, and with our settings calculates about 6 °C too little at 200 °C. The code of S-032 needs the raw answer anyway.
+2. **One round per second reads all six at the same time:** switch the sensor current on, look for broken wires, measure, read, switch the current off. The current is on for 8 % of the time, so it hardly warms the sensor. Left on, it added about 0.2 °C within 12 seconds in air.
+3. **A value counts only when the converter proves it is new.** The measurement was seen to start and to end, and the converter still has our settings. Otherwise the sensor is `fault`. A converter that lost its settings, for example after a short power loss, gets them again in the next round.
+4. **Below -50 °C or above 300 °C is `fault`,** because no product temperature can be there. Between these limits and the valid range the value is sent as `out-of-range`.
+5. **50 Hz filter,** for the mains frequency in India.
+6. **SPI without DMA** on this board.
+7. **A thread of its own,** below the contacts and the scan in priority, so a slow converter delays neither. A sensor that changes between good and faulty is logged once on the console, with the reason.
+
+---
+
+## Files to create or change
+
+| Path | Change |
+|---|---|
+| `firmware/src/hardware/max31865_spi.c`, `.h` | New. One round with all converters over SPI |
+| `firmware/src/app/temperature_sampler.c`, `.h` | New. The one-second thread and its counters |
+| `firmware/src/app/tank_app.c`, `.h` | Starts and stops the thread |
+| `firmware/app/src/main.c`, `Kconfig`, `firmware/cmake/tank_app_sources.cmake` | Use both |
+| `firmware/app/boards/frdm_mcxn947_mcxn947_cpu0.overlay`, `.conf` | Filter and limits of the six converters. SPI on, its DMA off |
+| `firmware/tests/hardware_max31865_spi/`, `firmware/tests/app_temperature_sampler/` | New tests, the first with a simulated converter |
+| `firmware/tests/app_tank_app/` | One test from a sensor to the flash log |
+| `firmware/bench/README.md` | The PT100 check |
+| `AGENTS.md` section 10, `CHANGELOG.md`, `PROJECT-STATUS.md`, `docs/stories/README.md` | Updated in the same PR |
+
+One pull request, about 700 to 900 lines with tests and documents.
+
+---
+
+## Interfaces touched
+
+None. Signal IDs, chip selects, ranges and rates are read from `interfaces/signals-v1.yaml` as before.
+
+---
+
+## Acceptance criteria
+
+1. Each chip select feeds its own signal (CS1 is 2001, CS6 is 2006) and no other.
+2. A connected sensor is in every record with its temperature and quality `good`, at most 1.1 s old.
+3. A missing converter, or one that stops answering, is `fault` without a value. The others go on, and it recovers by itself.
+4. A measurement that did not run or did not finish is never reported as a new value.
+5. **Bench:** each of the three wires of the PT100, taken out one at a time, gives `fault`. No record shows a wrong temperature as `good`. After reconnecting, the sensor is `good` again.
+6. **Bench:** the converter's chip-select wire, moved from CS1 to CS2 to CS6, gives the temperature in the right signal each time.
+7. **Bench, 10 minutes while sending:** no false fault, no skipped scan, and the contacts still have no late sample.
+8. CI passes with the 80 % coverage gate, and the FRDM image builds.
+
+---
+
+## Test plan
+
+1. `native_sim` with ztest and a simulated converter on a simulated SPI bus: criteria 1 to 4, all fault flags, and a temperature that appears in the logged records. Broken versions of the reader must each fail a test.
+2. Bench on the real board with USB power, one converter with a PT100, and the test broker: criteria 2, 3 and 5 to 7.
+3. The accuracy of ±2.0 °C is not proven here. That needs a reference thermometer (P1-25).
+
+---
+
+## Out of scope
+
+The 4-20 mA inputs (the EE's pins are still missing). Comparing or averaging sensors. Calibration. Any output. Changes to the pins or the signal list.
+
+---
+
+## Open questions `[Confirm]`
+
+1. EE: is 50 Hz right for the site's mains?
+2. EE: are -50 °C and 300 °C right as the limits for `fault`?
+3. EE: do all six modules at the site have the 430 ohm resistor and the 3-wire setting of the tested one?
+
+---
+
+## PR checklist notes
+
+Title `feat(firmware): read the PT100 temperatures on the real board (S-172)`, branch `feature/S-172-pt100-temperatures`, `Closes #368`. S-171 (PR #367) changes some of the same documents, so `develop` is merged into this branch once #367 is in.
