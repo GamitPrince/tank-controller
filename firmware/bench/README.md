@@ -2,6 +2,8 @@
 
 How to test the FRDM's connection against Mosquitto on a PC. For the bench only: a site uses its own broker, certificates and hardware-protected keys.
 
+The application starts the connection from S-169 on.
+
 Keep the certificates, the keys, the board's request and every address **outside the repository**.
 
 ## 1. Set up the PC once
