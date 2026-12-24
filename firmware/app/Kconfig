@@ -35,4 +35,32 @@ config TANK_DEVICE_CERTS
 	bool "Read and check the device's certificates at boot (S-166)"
 	depends on TANK_DEVICE_KEY && MBEDTLS_X509_CRT_PARSE_C
 
+config TANK_MQTT_UPLINK
+	bool "Send the records to a broker over MQTT and TLS (S-164)"
+	depends on TANK_DEVICE_CERTS && MQTT_LIB_TLS && MBEDTLS_HAVE_TIME_DATE
+	help
+	  Replaces the UART link to the ESP32, which is not used in Phase 1.
+
+if TANK_MQTT_UPLINK
+
+config TANK_MQTT_BROKER_HOST
+	string "Broker's name or IP address"
+	help
+	  The broker's certificate must be for this name. While it is empty,
+	  records are logged and not sent. Give a bench address on the build
+	  command line; never commit one.
+
+config TANK_MQTT_BROKER_PORT
+	int "Broker's TLS port"
+	default 8883
+
+endif # TANK_MQTT_UPLINK
+
+config TANK_UPLINK_STACK_SIZE
+	int "Stack of the uplink thread, bytes"
+	default 8192 if TANK_MQTT_UPLINK
+	default 4096
+	help
+	  The TLS handshake runs on this thread.
+
 source "Kconfig.zephyr"
