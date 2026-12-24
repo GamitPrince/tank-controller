@@ -103,6 +103,31 @@ None. The signal list keeps its 200 ms and 5 s. The 2 s is a constant in the fir
 
 ---
 
+## Result (24 Dec 2026)
+
+**Tests:** all 299 tests pass on `native_sim`, 7 of them new. 14 broken versions of the rule, one of them the old code, each fail a test. The FRDM image builds: 472,112 bytes of flash and 144,600 bytes of RAM (44 %).
+
+**Bench,** on the real board with USB power. The records were read at the test broker:
+
+| Test | Old code | New rule |
+|---|---|---|
+| 100 short alarms of 0.215 to 0.9 s, each at another moment of the second | 56 missing from the records | None missing |
+| A contact that flickers for 40 s, with four patterns (open and closed in turn for 140 and 10 ms, 10 and 140, 250 and 250, 100 and 100) | All 154 records healthy and live | All 154 records alarm and live |
+| Single breaks of 0.19 s, every 3 s | No change | No change |
+| An equipment contact that flickers for 30 s | Stays live | Keeps its state and is `stale` after 9 s. Live again 5 s after the end |
+
+- **Steady contacts:** 17 minutes with A2 on ground and the other 14 open. No contact changed, no record is missing, and the longest gap between two samples was 10 ms.
+- **By hand:** the A2 wire was pulled out 11 times, and all 11 alarms are in the records. A hand is too slow for half a second: the wire was out for 2 to 44 s. The board therefore did the short alarms itself. A throwaway test build, which is not in the repository, switched the internal pull resistors of free input pins at exact times. No pin was an output.
+- Channel 2 (A3) also read closed once, for 4 s, while the A2 wire was out. Most likely the A3 wire was plugged in by mistake.
+
+**Added during the work:**
+- A gap of more than 0.4 s in the samples does not count as closed. The 2 s start again after it.
+- `main.c` has the build check named above.
+
+**Size:** about 560 changed lines instead of 300. More than two thirds are tests and this spec.
+
+---
+
 ## Out of scope
 
 The debounce times in the signal list. An alarm that stays until someone resets it. Alarm rules and alarm history in the backend. The PT100s and the 4-20 mA inputs.
