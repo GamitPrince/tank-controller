@@ -57,6 +57,8 @@ LOG_MODULE_REGISTER(tank_main);
 #define SCAN_PERIOD_MS 1000U
 /* The response target of the digital inputs (decided 26 Nov 2026). */
 #define CONTACT_PERIOD_MS 10U
+_Static_assert(TANK_LEVEL_SWITCH_CLEAR_HOLD_MS > SCAN_PERIOD_MS,
+	       "a short alarm would be missing from the records (S-171)");
 /* Two clock syncs further apart than this raise the warning (P1-15). */
 #define CLOCK_AGREEMENT_LIMIT_MS 1000U
 /* Erase sector of the W25Q64 and of native_sim's simulated flash. */

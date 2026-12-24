@@ -218,17 +218,23 @@ ZTEST(safety_alarm_input, test_chatter_shorter_than_the_debounce_window_confirms
 	}
 }
 
-ZTEST(safety_alarm_input, test_chatter_longer_than_the_debounce_window_still_confirms_nothing)
+/* S-171: a contact that is not steadily closed is an alarm, until it is. */
+ZTEST(safety_alarm_input, test_chatter_longer_than_the_debounce_window_reads_as_alarm)
 {
 	for (size_t i = 0; i < tank_alarm_input_config_count(); i++) {
 		struct tank_level_switch sw = reader_for(i);
-		const uint32_t now = chatter(&sw, 0U, SCANS_PER_HOLD);
-		const struct tank_level_switch_status status = status_at(&sw, now);
+		const uint32_t interval = sw.config.scan_interval_ms;
+		uint32_t now = hold(&sw, false, 0U, sw.config.debounce_ms);
 
-		zassert_equal(status.state, TANK_SWITCH_UNKNOWN,
-			      "signal %u confirmed a state from sustained chatter",
-			      status.signal_id);
-		zassert_false(status.live, "a chattering channel has no live state");
+		zassert_equal(status_at(&sw, now).state, TANK_SWITCH_CLEAR);
+		now = chatter(&sw, now + interval, SCANS_PER_HOLD);
+		zassert_equal(status_at(&sw, now).state, TANK_SWITCH_ASSERTED,
+			      "signal %u flickers and shows no alarm", sw.config.signal_id);
+		zassert_true(status_at(&sw, now).live, "a flickering contact is a live alarm");
+
+		now = hold(&sw, false, now + interval, TANK_LEVEL_SWITCH_CLEAR_HOLD_MS);
+		zassert_equal(status_at(&sw, now).state, TANK_SWITCH_CLEAR,
+			      "signal %u: the alarm did not end by itself", sw.config.signal_id);
 	}
 }
 

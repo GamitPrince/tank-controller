@@ -20,9 +20,18 @@
  * does not smooth that away: a channel stuck in the asserted state is reported
  * as asserted.
  *
+ * A normally closed contact that flickers also reads as asserted (S-171), like
+ * a loose terminal that opens and closes again and again. Its breaks add up:
+ * once they reach the debounce window together, the contact is asserted. It is
+ * clear again only after it has stayed closed for
+ * TANK_LEVEL_SWITCH_CLEAR_HOLD_MS. Nothing latches: that end comes by itself.
+ *
+ * A normally open contact, which is how equipment status is wired
+ * (equipment_status.h), keeps its last confirmed state while it flickers, but
+ * that state stops being live.
+ *
  * A state is only reported as live while fresh samples keep confirming it. A
- * channel that stops being sampled, or that chatters so fast that no state ever
- * survives the debounce window, reports its last confirmed state with
+ * channel that stops being sampled reports its last confirmed state with
  * `live == false` instead of presenting it as current, because stale data must
  * never be shown as live (AGENTS.md section 7).
  */
@@ -62,6 +71,15 @@ enum tank_switch_state {
  */
 #define TANK_LEVEL_SWITCH_MISSED_SCANS_ALLOWED 4U
 
+/*
+ * How long a normally closed contact must stay closed, without a break, before
+ * it reads as clear again (S-171). This is longer than the second between two
+ * records, so every alarm is in at least one of them, however short it was.
+ *
+ * [Confirm] with the EE.
+ */
+#define TANK_LEVEL_SWITCH_CLEAR_HOLD_MS 2000U
+
 /* One channel's contract, taken from the signal list. Read-only by nature. */
 struct tank_level_switch_config {
 	/* Signal id the record carries for this switch. */
@@ -77,10 +95,15 @@ struct tank_level_switch_config {
 struct tank_level_switch {
 	struct tank_level_switch_config config;
 	enum tank_switch_state confirmed;
+	/* What the last sample showed, and since when every sample has shown it. */
 	enum tank_switch_state candidate;
 	uint32_t candidate_since_ms;
 	uint32_t confirmed_at_ms;
-	bool have_sample;
+	uint32_t last_sample_ms;
+	/* Normally closed contacts: how long the breaks lasted together. It is only
+	 * used while there is no alarm yet, so it may wrap during a long one.
+	 */
+	uint32_t asserted_ms;
 };
 
 /* What a caller may report for a channel. */
@@ -105,9 +128,18 @@ int tank_level_switch_init(struct tank_level_switch *sw,
  * Feed one sample of the optocoupler input, taken at now_ms.
  *
  * input_energised is the raw electrical state of the input, not an alarm: the
- * channel's contact sense decides what it means. A state becomes the confirmed
- * state once it has held for the channel's debounce window; a sample agreeing
- * with the confirmed state refreshes its liveness.
+ * channel's contact sense decides what it means and which rule applies.
+ *
+ * Normally closed: asserted once the breaks since the contact was last steady
+ * add up to the debounce window. Clear once it has stayed closed for
+ * TANK_LEVEL_SWITCH_CLEAR_HOLD_MS; the first state after a start needs only the
+ * debounce window. Every sample keeps an alarm live.
+ *
+ * Normally open: a state is confirmed, and kept live, by samples that have
+ * shown nothing else for the debounce window.
+ *
+ * A gap in the samples longer than the live window does not count as steady:
+ * the waiting starts again after it.
  *
  * now_ms is a free-running millisecond count; differences are computed so that
  * wrap-around is harmless.
