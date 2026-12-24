@@ -180,7 +180,7 @@ Not on the story card. Repo infrastructure identified while working through Phas
 
 | S-164 | Connect the FRDM to a broker over MQTT and TLS | 3 | **Done** (S-164, #360) | Spec: [`S-164-frdm-mqtt-tls.md`](S-164-frdm-mqtt-tls.md). The FRDM connects with its own key and certificate, and both sides refuse a stranger. Checked on the real board against a test broker on a PC. The application starts it in S-169. |
 
-| S-169 | Send the flash log to the broker from the application | 3 | In progress (S-169, #361) | Spec: [`S-169-frdm-mqtt-wiring.md`](S-169-frdm-mqtt-wiring.md). Split from S-164. Sending, and catching up after an outage. |
+| S-169 | Send the flash log to the broker from the application | 3 | **Done** (S-169, #361) | Spec: [`S-169-frdm-mqtt-wiring.md`](S-169-frdm-mqtt-wiring.md). Split from S-164. The application sends the flash log over the S-164 connection and catches up after an outage. On the real board a broker outage, an unplugged cable and a reset lost no record. |
 
 Decided 26 Nov 2026 and done as their own stories: removing `gateway/` (S-055), moving the link library to `shared/link-protocol/` (S-056), blocking cppcheck and caching the Zephyr tree (S-057).
 

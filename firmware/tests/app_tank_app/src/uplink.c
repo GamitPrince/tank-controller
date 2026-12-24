@@ -181,3 +181,63 @@ ZTEST(app_uplink, test_a_quality_change_is_sent_at_once)
 	zassert_true(esp.records > before, "the change waited for the long idle poll");
 	zassert_true(tank_scan_service_stats(&app.scan)->changes >= 1U);
 }
+
+/* Another path than the ESP32's (S-164): counts what it is given. */
+static int take_all(void *ctx, const struct tank_log_item *items, size_t count)
+{
+	ARG_UNUSED(items);
+	*(uint32_t *)ctx += (uint32_t)count;
+	return (int)count;
+}
+
+static int no_broker(void *ctx, const struct tank_log_item *items, size_t count)
+{
+	ARG_UNUSED(items);
+	ARG_UNUSED(count);
+	*(uint32_t *)ctx += 1U;
+	return -ENODATA;
+}
+
+ZTEST(app_uplink, test_another_path_gets_what_was_logged_before_it_started)
+{
+	struct tank_app_config cfg = config();
+	uint32_t taken = 0U;
+
+	cfg.esp32_uart = NULL;
+	zassert_ok(tank_app_start(&app, &cfg));
+	k_msleep(RUN_MS);
+	zassert_ok(tank_app_start_uplink(&app, take_all, &taken, &cfg.uplink));
+	k_msleep(RUN_MS);
+	zassert_ok(tank_app_stop(&app));
+	zassert_true(taken + 2U >= tank_scan_service_stats(&app.scan)->scans, "only %u", taken);
+}
+
+ZTEST(app_uplink, test_scans_go_on_while_another_path_fails)
+{
+	struct tank_app_config cfg = config();
+	uint32_t tries = 0U;
+
+	cfg.esp32_uart = NULL;
+	zassert_ok(tank_app_start(&app, &cfg));
+	zassert_ok(tank_app_start_uplink(&app, no_broker, &tries, &cfg.uplink));
+	k_msleep(RUN_MS);
+	zassert_true(tries >= 1U);
+	zassert_equal(tank_uplink_service_stats(&app.forwarding)->delivered, 0U);
+	zassert_true(tank_scan_service_stats(&app.scan)->scans >= RUN_MS / PERIOD_MS);
+}
+
+ZTEST(app_uplink, test_an_uplink_is_started_once_and_only_on_a_running_app)
+{
+	struct tank_app_config cfg = config();
+	uint32_t taken = 0U;
+
+	cfg.esp32_uart = NULL;
+	zassert_equal(tank_app_start_uplink(NULL, take_all, &taken, &cfg.uplink), -EINVAL);
+	zassert_equal(tank_app_start_uplink(&app, take_all, &taken, &cfg.uplink), -EINVAL,
+		      "not running");
+	zassert_ok(tank_app_start(&app, &cfg));
+	zassert_equal(tank_app_start_uplink(&app, NULL, &taken, &cfg.uplink), -EINVAL);
+	zassert_equal(tank_app_start_uplink(&app, take_all, &taken, NULL), -EINVAL);
+	zassert_ok(tank_app_start_uplink(&app, take_all, &taken, &cfg.uplink));
+	zassert_equal(tank_app_start_uplink(&app, take_all, &taken, &cfg.uplink), -EALREADY);
+}
