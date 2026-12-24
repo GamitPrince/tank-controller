@@ -120,9 +120,22 @@ static void set_up_client(struct tank_mqtt_tls *tls)
 	sec->hostname = tls->cfg.host;
 }
 
-static int open_session(struct tank_mqtt_tls *tls)
+/* A message is sent in several small writes, and only one is under way at a
+ * time. Without TCP_NODELAY each waits for the broker's delayed TCP reply. */
+static int set_up_socket(int sock)
 {
 	const struct zsock_timeval limit = {.tv_sec = SEND_TIMEOUT_S};
+	const int on = 1;
+
+	if (zsock_setsockopt(sock, ZSOCK_SOL_SOCKET, ZSOCK_SO_SNDTIMEO, &limit, sizeof(limit)) != 0 ||
+	    zsock_setsockopt(sock, NET_IPPROTO_TCP, ZSOCK_TCP_NODELAY, &on, sizeof(on)) != 0) {
+		return -errno;
+	}
+	return 0;
+}
+
+static int open_session(struct tank_mqtt_tls *tls)
+{
 	const k_timepoint_t end = sys_timepoint_calc(K_MSEC(CONNACK_TIMEOUT_MS));
 	int err;
 
@@ -134,10 +147,7 @@ static int open_session(struct tank_mqtt_tls *tls)
 	if (err != 0) {
 		return err;
 	}
-	if (zsock_setsockopt(tls->client.transport.tls.sock, ZSOCK_SOL_SOCKET, ZSOCK_SO_SNDTIMEO,
-			     &limit, sizeof(limit)) != 0) {
-		err = -errno;
-	}
+	err = set_up_socket(tls->client.transport.tls.sock);
 	while (err == 0 && !tls->answered) {
 		err = receive(tls, end);
 	}
