@@ -178,6 +178,10 @@ Not on the story card. Repo infrastructure identified while working through Phas
 
 | S-168 | Make the FRDM's Ethernet recover by itself | 3 | **Done** (S-168, #358) | Spec: [`S-168-frdm-ethernet-reliability.md`](S-168-frdm-ethernet-reliability.md). Carries Zephyr's own fix for its PHY driver as a patch, so the network comes back after a cable is reconnected, and gives the board one fixed MAC address. Checked on the real board. A first message that often gets stuck at startup is measured, not fixed. |
 
+| S-164 | Connect the FRDM to a broker over MQTT and TLS | 3 | **Done** (S-164, #360) | Spec: [`S-164-frdm-mqtt-tls.md`](S-164-frdm-mqtt-tls.md). The FRDM connects with its own key and certificate, and both sides refuse a stranger. Checked on the real board against a test broker on a PC. The application starts it in S-169. |
+
+| S-169 | Send the flash log to the broker from the application | 3 | In progress (S-169, #361) | Spec: [`S-169-frdm-mqtt-wiring.md`](S-169-frdm-mqtt-wiring.md). Split from S-164. Sending, and catching up after an outage. |
+
 Decided 26 Nov 2026 and done as their own stories: removing `gateway/` (S-055), moving the link library to `shared/link-protocol/` (S-056), blocking cppcheck and caching the Zephyr tree (S-057).
 
 ## Hardware inventory, confirmed by the EE on 20 Nov 2026

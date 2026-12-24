@@ -80,6 +80,28 @@ Seen on the bench in S-168: about 9 of 23 clock requests got no answer in 24 min
 
 **Lost messages (criterion 1), 23 Dec 2026:** none. The board answered 660 of 660 pings from the PC: 300 of 32 bytes, 300 of 1200 bytes, and 60 without a pause. The unanswered clock requests are therefore not a general loss on the bench network; the public time servers are the likelier cause, not proven.
 
+The results below are from 23 and 24 Dec 2026, with Mosquitto 2.1.4 on a PC on the same network and the wiring of S-169 in the image.
+
+**Connection (criterion 2):** the FRDM connected with TLS 1.2 and its own certificate, and its messages arrived on its own topic.
+
+**Refused by the device (criterion 3):** a broker certificate from another CA, an expired one, and one for another address. Each time the board logged `TLS handshake error: -0x2700`, sent nothing, and the broker never saw a client.
+
+**Refused by the broker (criterion 4):** a client without a certificate and one with a certificate from another CA. A message on another device's topic was denied and did not reach the reader.
+
+**Memory (criterion 5):**
+
+| | Used | Of |
+|---|---|---|
+| Flash | 470,592 B | 2 MB (22 %), in a 960 KB slot |
+| RAM | 142,216 B | 320 KB (43 %), so 57 % is free |
+| Uplink thread's stack, most used | 4,228 B | 8,192 B |
+| TLS heap, most used, handshake included | 9,688 B | 24,576 B |
+
+**Found on the bench and fixed here:**
+
+- The TLS 1.2 key derivation (`CONFIG_PSA_WANT_ALG_TLS12_PRF`) was off, and the handshake failed with -0x7F80.
+- Each message waited for the PC's delayed TCP reply: 142 ms on the first day, 490 ms after the PC was restarted. With `TCP_NODELAY` it takes about 4 ms.
+
 ---
 
 ## Interfaces touched
@@ -102,7 +124,7 @@ None in `interfaces/`. The message is the S-062 batch, unchanged.
 ## Test plan
 
 1. Measure lost pings (decision 1).
-2. Build the FRDM image with TLS and MQTT on, before writing the transport fully, to see whether it fits (criterion 9).
+2. Build the FRDM image with TLS and MQTT on, before writing the transport fully, to see whether it fits (criterion 5).
 3. The transport calls the real network, so like `net_zephyr.c` (S-159) it is not built for the unit tests and is proven on the bench, together with the wiring of S-169. The publisher logic has its tests from S-162.
 4. Bench: criteria 2 to 5.
 
