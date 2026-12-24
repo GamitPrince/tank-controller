@@ -117,7 +117,7 @@ None. The signal list keeps its 200 ms and 5 s. The 2 s is a constant in the fir
 | An equipment contact that flickers for 30 s | Stays live | Keeps its state and is `stale` after 9 s. Live again 5 s after the end |
 
 - **Steady contacts:** 17 minutes with A2 on ground and the other 14 open. No contact changed, no record is missing, and the longest gap between two samples was 10 ms.
-- **By hand:** the A2 wire was pulled out 11 times, and all 11 alarms are in the records. A hand is too slow for half a second: the wire was out for 2 to 44 s. The board therefore did the short alarms itself. A throwaway test build, which is not in the repository, switched the internal pull resistors of free input pins at exact times. No pin was an output.
+- **By hand:** the A2 wire was pulled out 11 times, and all 11 alarms are in the records. A hand is too slow for half a second: the wire was out for 2 to 43 s. The board therefore did the short alarms itself. A throwaway test build, which is not in the repository, switched the internal pull resistors of free input pins at exact times. No pin was an output.
 - Channel 2 (A3) also read closed once, for 4 s, while the A2 wire was out. Most likely the A3 wire was plugged in by mistake.
 
 **Added during the work:**
