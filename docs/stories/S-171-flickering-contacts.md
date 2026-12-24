@@ -68,6 +68,7 @@ In the same way, a contact that changes every 0.25 s can read healthy in every r
 | `firmware/tests/safety/`, `firmware/tests/safety_alarm/` | New tests. Two old tests expect "no state" from a contact that flickers from the start; they will expect alarm |
 | `firmware/tests/equipment_status/` | New test for the flickering equipment contact |
 | `firmware/tests/app_tank_app/` | A short alarm between two records is in the flash log |
+| `firmware/app/src/main.c` | A build check that the 2 s stay longer than the time between two records (added during the work) |
 | `firmware/bench/README.md` | The short-alarm check |
 | `AGENTS.md` sections 5 and 10, `CHANGELOG.md`, `PROJECT-STATUS.md`, `docs/stories/README.md` | Updated in the same PR. The story table in the last one is split by blank lines since S-158, so GitHub shows those rows as plain text; they are joined again |
 

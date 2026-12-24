@@ -1,4 +1,4 @@
-# FRDM bench tests (S-164, S-169, S-170)
+# FRDM bench tests (S-164, S-169, S-170, S-171)
 
 How to test the FRDM's connection against Mosquitto on a PC, and its contact inputs (section 6). For the bench only: a site uses its own broker, certificates and hardware-protected keys.
 
@@ -71,13 +71,14 @@ Save what the reader prints, then:
 
 Each time the board must connect again by itself. Decode the saved messages (`backend/tankapi/records.py`) and check that no sequence number is missing within a boot ID. Repeats are allowed after a reset. Start the reader with `-i bench-check -c` and before the board sends, or the broker accepts messages that nobody saves.
 
-## 6. Contacts (S-170)
+## 6. Contacts (S-170, S-171)
 
 Checks that the board reads its contact pins, with a ground wire in place of the optocoupler board. It does not replace the EE's 24 V test. The pins are in the overlay, `firmware/app/boards/frdm_mcxn947_mcxn947_cpu0.overlay`.
 
 1. Unplug the USB cable, the 24 V supply and the optocoupler board.
 2. Take the ground wire from the GND next to D13. The other GND pins are beside 5 V, which can damage an input.
 3. Start the board with every contact pin open. Within 6 seconds the console shows `contact 3001 is 1`, and the same for 3002 and 3011 to 3016 (alarm). It shows `is 0` for 3021 to 3027 (not running).
-4. Hold the ground wire on one contact pin. An alarm contact goes to 0 after 0.2 s, an equipment contact to 1 after 5 s. No other contact may change. Let go, and it goes back.
+4. Hold the ground wire on one contact pin. An alarm contact goes to 0 after 2 s, an equipment contact to 1 after 5 s. No other contact may change. Let go, and it goes back: an alarm contact after 0.2 s, an equipment contact after 5 s.
+5. Hold the ground wire on an alarm contact until it is 0. Lift it for about half a second, ten times, at least 5 seconds apart. Each lift must be in the records as a 1, and the contact goes back to 0 after 2 s.
 
 The line `contacts:` comes every 30 seconds. Its longest gap between two samples must stay below 50 ms, and its errors at 0.
