@@ -2,12 +2,13 @@
  * ztest suite for the application boot (S-060) on native_sim's flash
  * simulator: every Phase 1 input is set up from the signal-list tables in
  * scan order, scans start without any network, an unsampled input is never
- * given a value, a change of the contacts reaches the log (S-170), so does an
- * alarm that comes and goes between two records (S-171), and bad configuration
- * is refused.
+ * given a value, a change of the contacts (S-170), an alarm that comes and goes
+ * between two records (S-171) and the measured temperatures (S-172) reach the
+ * log, and bad configuration is refused.
  */
 
 #include <errno.h>
+#include <string.h>
 
 #include <zephyr/kernel.h>
 #include <zephyr/ztest.h>
@@ -34,6 +35,10 @@
 /* Alarms start at this many moments, spread evenly over a second. */
 #define MOMENTS 10U
 #define ALARM_EVERY_MS 3000U
+/* The signal list's one second, after the first round at half of it. */
+#define TEMPERATURES_SETTLE_MS 1100U
+#define MISSING_CHIP_SELECT 3U
+#define CENTI_DEGC_TOLERANCE 2
 
 static const uint16_t scan_order[] = {1001, 1002, 2001, 2002, 2003, 2004, 2005, 2006,
 				      3001, 3002, 3011, 3012, 3013, 3014, 3015, 3016,
@@ -114,8 +119,7 @@ static int sample_test_contact(struct tank_level_switch *sw, uint32_t now_ms)
 	return tank_level_switch_sample(sw, contacts_closed, now_ms);
 }
 
-/* Closed contacts mean running equipment and quiet alarms, open ones the reverse. */
-static void check_newest_logged_contacts(bool closed)
+static const struct tank_scan *newest_logged_scan(void)
 {
 	static struct tank_log_item newest;
 
@@ -124,8 +128,16 @@ static void check_newest_logged_contacts(bool closed)
 		newest = item;
 	}
 	zassert_equal(newest.scan.count, ARRAY_SIZE(scan_order));
-	for (size_t i = FIRST_CONTACT; i < newest.scan.count; i++) {
-		const struct tank_scan_reading *r = &newest.scan.r[i];
+	return &newest.scan;
+}
+
+/* Closed contacts mean running equipment and quiet alarms, open ones the reverse. */
+static void check_newest_logged_contacts(bool closed)
+{
+	const struct tank_scan *newest = newest_logged_scan();
+
+	for (size_t i = FIRST_CONTACT; i < newest->count; i++) {
+		const struct tank_scan_reading *r = &newest->r[i];
 
 		zassert_equal(r->q, TANK_QUALITY_GOOD, "signal %u", r->id);
 		zassert_equal(r->val, ((r->id >= FIRST_EQUIPMENT_ID) == closed) ? 1 : 0,
@@ -195,6 +207,52 @@ ZTEST(app_tank_app, test_a_short_alarm_is_in_the_log_whenever_it_starts)
 	}
 	for (size_t i = 0U; i < MOMENTS; i++) {
 		zassert_within(records[i], 2U, 1U, "alarm %zu is in %u records", i, records[i]);
+	}
+}
+
+/* What CS1 to CS6 measure: 10, 40, 70, 100, 130 and 160 degC. */
+static const float test_ohms[] = {103.9025f, 115.5408f, 127.0751f, 138.5055f, 149.8319f, 161.0544f};
+static const int32_t test_centi_degc[] = {1000, 4000, 7000, 10000, 13000, 16000};
+static uint32_t rounds_measured;
+
+static void measure_test_temperatures(struct tank_max31865_result *by_chip_select)
+{
+	rounds_measured++;
+	memset(by_chip_select, 0, TANK_MAX31865_RESULTS * sizeof(*by_chip_select));
+	for (size_t i = 0U; i < ARRAY_SIZE(test_ohms); i++) {
+		by_chip_select[i + 1U].reading = (struct tank_max31865_reading){
+		    .resistance_ohms = test_ohms[i], .raw_code15 = 10000U};
+	}
+	by_chip_select[MISSING_CHIP_SELECT] =
+	    (struct tank_max31865_result){.err = -EIO, .reading = {.fault_bit = true}};
+}
+
+ZTEST(app_tank_app, test_the_measured_temperatures_reach_the_log)
+{
+	struct tank_app_config cfg = config();
+	const struct tank_scan *newest;
+
+	cfg.measure_temperatures = measure_test_temperatures;
+	zassert_ok(tank_app_start(&app, &cfg));
+	k_msleep(TEMPERATURES_SETTLE_MS);
+	tank_app_log_progress(&app);
+	zassert_ok(tank_app_stop(&app));
+	rounds_measured = 0U;
+	k_msleep(TEMPERATURES_SETTLE_MS);
+	zassert_equal(rounds_measured, 0U, "stopped with the application");
+
+	newest = newest_logged_scan();
+	for (size_t i = 0U; i < PHASE1_TEMPERATURES; i++) {
+		const struct tank_scan_reading *r = &newest->r[PHASE1_LEVELS + i];
+
+		if (i + 1U == MISSING_CHIP_SELECT) {
+			zassert_equal(r->q, TANK_QUALITY_FAULT, "signal %u", r->id);
+			zassert_false(r->has_val, "signal %u", r->id);
+			continue;
+		}
+		zassert_equal(r->q, TANK_QUALITY_GOOD, "signal %u", r->id);
+		zassert_within(r->val, test_centi_degc[i], CENTI_DEGC_TOLERANCE, "signal %u",
+			       r->id);
 	}
 }
 

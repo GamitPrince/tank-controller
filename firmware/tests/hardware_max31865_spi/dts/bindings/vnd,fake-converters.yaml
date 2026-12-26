@@ -1,0 +1,7 @@
+description: |
+  Simulated SPI bus with six simulated MAX31865 converters (S-172, tests only).
+  Zephyr defines a device for every "vnd,spi" node itself, so it cannot be used.
+
+compatible: "vnd,fake-converters"
+
+include: spi-controller.yaml
