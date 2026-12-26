@@ -24,7 +24,7 @@ static bool level_is_known(enum tank_product_level level)
  * Any set fault flag counts, even when the chip's own fault bit is clear: a
  * fault register still showing an open RTD, a short, a threshold crossing or
  * an over-voltage is reason enough to withhold the value. Reporting a fault
- * that has just cleared costs one update period, while reporting a bad
+ * that has just cleared costs some seconds, while reporting a bad
  * temperature as live is the failure AGENTS.md section 7 forbids. The ADC code
  * is checked too, so a saturated or dead channel is caught even if the fault
  * register was never read.
@@ -77,6 +77,8 @@ int tank_product_temperature_init(struct tank_product_temperature *sensor,
 	sensor->temperature_degc = 0.0f;
 	sensor->sampled_at_ms = 0U;
 	sensor->have_reading = false;
+	sensor->in_fault = false;
+	sensor->last_fault_ms = 0U;
 
 	return 0;
 }
@@ -92,6 +94,14 @@ int tank_product_temperature_update(struct tank_product_temperature *sensor,
 
 	if (reading_is_faulty(reading) ||
 	    (tank_pt100_temperature(reading->resistance_ohms, &temperature_degc) != 0)) {
+		sensor->in_fault = true;
+		sensor->last_fault_ms = now_ms;
+	} else if (elapsed_ms(now_ms, sensor->last_fault_ms) >=
+		   TANK_PRODUCT_TEMPERATURE_FAULT_HOLD_MS) {
+		sensor->in_fault = false;
+	}
+
+	if (sensor->in_fault) {
 		sensor->quality = TANK_QUALITY_FAULT;
 		sensor->temperature_degc = 0.0f;
 	} else {

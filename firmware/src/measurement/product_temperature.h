@@ -20,6 +20,8 @@
  * Quality, in the words of interfaces/records.cddl (see reading_quality.h):
  *   - a chip fault bit, an open circuit or a short is `fault`, and no
  *     temperature is reported: a failed sensor is never silently replaced;
+ *   - a sensor stays `fault` until it has gone without one for the hold time
+ *     below, because a loose wire reads healthy but wrong in between (S-172);
  *   - a reading outside the signal's valid range is `out-of-range`, and the
  *     temperature is still reported so a consumer can see how far out it sits;
  *   - a reading that is no longer being refreshed becomes `stale`, so stale
@@ -68,6 +70,13 @@ enum tank_product_level {
  */
 #define TANK_PRODUCT_TEMPERATURE_FAULT_DEADLINE_MS 60000U
 
+/*
+ * How long a sensor must go without a fault before its value counts again
+ * (S-172). With a loose wire on the bench, healthy-looking readings up to 9 degC
+ * too high came at most 3 s after a fault.
+ */
+#define TANK_PRODUCT_TEMPERATURE_FAULT_HOLD_MS 10000U
+
 /* One sensor's contract, taken from the signal list. Read-only by nature. */
 struct tank_product_temperature_config {
 	/* Signal id the record carries for this sensor. */
@@ -89,6 +98,9 @@ struct tank_product_temperature {
 	float temperature_degc;
 	uint32_t sampled_at_ms;
 	bool have_reading;
+	/* There was a fault, and the hold time after the last one is not over. */
+	bool in_fault;
+	uint32_t last_fault_ms;
 };
 
 /* What a caller may report for a sensor. */

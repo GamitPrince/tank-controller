@@ -23,6 +23,7 @@
 
 #define RREF_OHMS 400.0f
 #define TOLERANCE_DEGC 0.01f
+#define SECOND_MS 1000U
 
 /* A healthy decoded reading for the given RTD resistance. */
 static struct tank_max31865_reading reading_for(float resistance_ohms)
@@ -259,6 +260,62 @@ ZTEST(product_temperature, test_chip_select_addressing_keeps_each_sensors_readin
 		zassert_within(status.temperature_degc, expected_degc[i], 0.1f,
 			       "sensor %zu reported another channel's temperature", i);
 	}
+}
+
+ZTEST(product_temperature, test_a_sensor_counts_again_only_after_the_hold_time)
+{
+	const uint32_t hold_ms = TANK_PRODUCT_TEMPERATURE_FAULT_HOLD_MS;
+	/* The millisecond count wraps around during the hold time. */
+	const uint32_t fault_at = UINT32_MAX - hold_ms / 2U;
+	const struct tank_max31865_reading healthy = reading_for(138.5055f);
+	struct tank_max31865_reading broken = healthy;
+	struct tank_product_temperature sensor = reader_for(0);
+
+	broken.fault_bit = true;
+	zassert_ok(tank_product_temperature_update(&sensor, &broken, fault_at));
+	for (uint32_t ms = SECOND_MS; ms < hold_ms; ms += SECOND_MS) {
+		zassert_ok(tank_product_temperature_update(&sensor, &healthy, fault_at + ms));
+		zassert_equal(status_at(&sensor, fault_at + ms).quality, TANK_QUALITY_FAULT,
+			      "%u ms after the fault", ms);
+	}
+	zassert_ok(tank_product_temperature_update(&sensor, &healthy, fault_at + hold_ms));
+	zassert_equal(status_at(&sensor, fault_at + hold_ms).quality, TANK_QUALITY_GOOD);
+}
+
+/*
+ * What the converter gave, once a second, while a wire was taken out on the
+ * bench (S-172, 26 Dec 2026). The sensor was at 23.5 to 24 degC all the time.
+ */
+static const struct {
+	uint16_t code;
+	uint8_t flags;
+} loose_wire[] = {{8320U, 0x00U},  {8325U, 0x00U},  {17962U, 0x80U}, {8371U, 0x00U},
+		  {8381U, 0x00U},  {8509U, 0x00U},  {23268U, 0xA8U}, {8586U, 0x00U},
+		  {32767U, 0xA8U}, {32767U, 0xA8U}, {8338U, 0x00U},  {8337U, 0x00U},
+		  {32767U, 0xA8U}, {8417U, 0x00U},  {0U, 0x40U},     {0U, 0x40U},
+		  {8335U, 0x00U},  {8334U, 0x00U}};
+
+ZTEST(product_temperature, test_a_loose_wire_never_gives_a_wrong_value_as_good)
+{
+	struct tank_product_temperature sensor = reader_for(0);
+	uint32_t good = 0U;
+
+	for (uint32_t i = 0U; i < ARRAY_SIZE(loose_wire); i++) {
+		const uint16_t raw =
+		    (uint16_t)(loose_wire[i].code << 1) | ((loose_wire[i].flags != 0U) ? 1U : 0U);
+		struct tank_product_temperature_status status;
+		struct tank_max31865_reading reading;
+
+		zassert_ok(tank_max31865_decode((uint8_t)(raw >> 8), (uint8_t)raw,
+						loose_wire[i].flags, 430.0f, &reading));
+		zassert_ok(tank_product_temperature_update(&sensor, &reading, i * SECOND_MS));
+		status = status_at(&sensor, i * SECOND_MS);
+		if (status.quality == TANK_QUALITY_GOOD) {
+			zassert_within(status.temperature_degc, 23.7f, 0.5f, "reading %u", i);
+			good++;
+		}
+	}
+	zassert_equal(good, 2U, "only the two readings before the first fault");
 }
 
 ZTEST(product_temperature, test_a_reading_that_stops_being_refreshed_goes_stale)
