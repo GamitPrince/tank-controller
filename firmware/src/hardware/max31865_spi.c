@@ -62,16 +62,11 @@ struct converter {
  * The SPI peripheral number stays 0: the FRDM's SPI unit refuses the numbers of
  * chip selects 5 and 6, and the chip select is a GPIO whatever the number is.
  */
-#define SPI_SPEC(node_id)                                                                          \
-	{                                                                                          \
-		.bus = DEVICE_DT_GET(DT_BUS(node_id)),                                             \
-		.config = {.frequency = DT_PROP(node_id, spi_max_frequency),                       \
-			   .operation = SPI_MODE_CPHA | SPI_WORD_SET(8),                           \
-			   .cs = SPI_CS_CONTROL_INIT(node_id)}                                     \
-	}
-
 #define CONVERTER(node_id)                                                                         \
-	[CHIP_SELECT(node_id)] = {.spi = SPI_SPEC(node_id),                                        \
+	[CHIP_SELECT(node_id)] = {.spi.bus = DEVICE_DT_GET(DT_BUS(node_id)),                       \
+				  .spi.config.frequency = DT_PROP(node_id, spi_max_frequency),     \
+				  .spi.config.operation = SPI_MODE_CPHA | SPI_WORD_SET(8),         \
+				  .spi.config.cs = SPI_CS_CONTROL_INIT(node_id),                   \
 				  .rref_ohms = (float)DT_PROP(node_id, resistance_reference),      \
 				  .settings = SETTINGS(node_id),                                   \
 				  .limits = {CODE_BYTES(DT_PROP(node_id, high_threshold)),         \
