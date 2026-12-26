@@ -1,0 +1,90 @@
+/*
+ * Six converters on a simulated SPI bus (S-172), written as on the board. The
+ * chip selects are on pins with other numbers, so a mix-up shows.
+ */
+/ {
+	test_spi: spi@f1000000 {
+		compatible = "vnd,fake-converters";
+		reg = <0xf1000000 0x1000>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		cs-gpios = <&gpio0 27 GPIO_ACTIVE_LOW>,
+			   <&gpio0 4 GPIO_ACTIVE_LOW>,
+			   <&gpio0 14 GPIO_ACTIVE_LOW>,
+			   <&gpio0 3 GPIO_ACTIVE_LOW>,
+			   <&gpio0 22 GPIO_ACTIVE_LOW>,
+			   <&gpio0 23 GPIO_ACTIVE_LOW>;
+
+		max31865@0 {
+			compatible = "maxim,max31865";
+			reg = <0>;
+			spi-max-frequency = <1000000>;
+			resistance-at-zero = <100>;
+			resistance-reference = <430>;
+			maxim,3-wire;
+			filter-50hz;
+			low-threshold = <6120>;
+			high-threshold = <16159>;
+		};
+
+		max31865@1 {
+			compatible = "maxim,max31865";
+			reg = <1>;
+			spi-max-frequency = <1000000>;
+			resistance-at-zero = <100>;
+			resistance-reference = <430>;
+			maxim,3-wire;
+			filter-50hz;
+			low-threshold = <6120>;
+			high-threshold = <16159>;
+		};
+
+		max31865@2 {
+			compatible = "maxim,max31865";
+			reg = <2>;
+			spi-max-frequency = <1000000>;
+			resistance-at-zero = <100>;
+			resistance-reference = <430>;
+			maxim,3-wire;
+			filter-50hz;
+			low-threshold = <6120>;
+			high-threshold = <16159>;
+		};
+
+		max31865@3 {
+			compatible = "maxim,max31865";
+			reg = <3>;
+			spi-max-frequency = <1000000>;
+			resistance-at-zero = <100>;
+			resistance-reference = <430>;
+			maxim,3-wire;
+			filter-50hz;
+			low-threshold = <6120>;
+			high-threshold = <16159>;
+		};
+
+		max31865@4 {
+			compatible = "maxim,max31865";
+			reg = <4>;
+			spi-max-frequency = <1000000>;
+			resistance-at-zero = <100>;
+			resistance-reference = <430>;
+			maxim,3-wire;
+			filter-50hz;
+			low-threshold = <6120>;
+			high-threshold = <16159>;
+		};
+
+		max31865@5 {
+			compatible = "maxim,max31865";
+			reg = <5>;
+			spi-max-frequency = <1000000>;
+			resistance-at-zero = <100>;
+			resistance-reference = <430>;
+			maxim,3-wire;
+			filter-50hz;
+			low-threshold = <6120>;
+			high-threshold = <16159>;
+		};
+	};
+};
