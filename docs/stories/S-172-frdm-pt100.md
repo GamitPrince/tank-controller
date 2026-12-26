@@ -26,7 +26,7 @@ Today the application sets up the six sensors but never reads a converter, so ev
 | Valid range 0 to 200 °C. Outside it, the value is sent and flagged `out-of-range` | Tech lead, 26 Nov 2026 |
 | A failed sensor is `fault` and sends no value. It is never replaced by another one | S-032; `AGENTS.md` section 7 |
 
-## Checked on the real board first (24 Dec 2026)
+## Checked on the real board first (24 and 26 Dec 2026)
 
 One converter with a PT100 was connected to CS1. A throwaway test program, not in the repository, showed:
 
@@ -38,6 +38,8 @@ One converter with a PT100 was connected to CS1. A throwaway test program, not i
 | How long does a measurement take? | 63 ms with the 50 Hz filter, 52.5 ms with the 60 Hz filter. A round with all six takes 83 ms |
 | What if a measurement did not run? | **The converter gives its old value again.** Its settings register shows whether one is still running |
 | What does an empty chip select read? | Zeros |
+| What does a broken wire do? | First wire (F+ and RTD+): an open circuit, flagged in every reading. Second wire (RTD-): the reading falls to -247 °C and only the limits of decision 4 catch it. Third wire (F-): not in the recording of 26 Dec, so criterion 5 has to show it |
+| What does a loose wire do? | **It can look healthy.** While a wire was being moved, five readings between the faults had no fault flag but were 2 to 9 °C too high. Each came within 3 seconds after a fault |
 
 ---
 
@@ -47,9 +49,12 @@ One converter with a PT100 was connected to CS1. A throwaway test program, not i
 2. **One round per second reads all six at the same time:** switch the sensor current on, look for broken wires, measure, read, switch the current off. The current is on for 8 % of the time, so it hardly warms the sensor. Left on, it added about 0.2 °C within 12 seconds in air.
 3. **A value counts only when the converter proves it is new.** The measurement was seen to start and to end, and the converter still has our settings. Otherwise the sensor is `fault`. A converter that lost its settings, for example after a short power loss, gets them again in the next round.
 4. **Below -50 °C or above 300 °C is `fault`,** because no product temperature can be there. Between these limits and the valid range the value is sent as `out-of-range`.
-5. **50 Hz filter,** for the mains frequency in India.
-6. **SPI without DMA** on this board.
-7. **A thread of its own,** below the contacts and the scan in priority, so a slow converter delays neither. A sensor that changes between good and faulty is logged once on the console, with the reason.
+5. **After a fault, a sensor stays `fault` until it has been without one for 10 seconds.** This covers the wrong readings of a loose wire, as S-171 does for a flickering contact.
+6. **50 Hz filter,** for the mains frequency in India.
+7. **SPI without DMA** on this board.
+8. **A thread of its own,** below the contacts and the scan in priority, so a slow converter delays neither. A sensor that changes between good and faulty is logged once on the console, with the reason.
+
+**What stays open:** a loose wire that never quite opens adds its resistance to the sensor's, and 0.4 ohm reads 1 °C too high. With three wires no converter can tell this from a warmer sensor. Only comparing the two sensors of a pair would show it, and that is Phase 2.
 
 ---
 
@@ -58,6 +63,7 @@ One converter with a PT100 was connected to CS1. A throwaway test program, not i
 | Path | Change |
 |---|---|
 | `firmware/src/hardware/max31865_spi.c`, `.h` | New. One round with all converters over SPI |
+| `firmware/src/measurement/product_temperature.c`, `.h`, `firmware/tests/product_temperature/` | The 10 seconds after a fault, and tests |
 | `firmware/src/app/temperature_sampler.c`, `.h` | New. The one-second thread and its counters |
 | `firmware/src/app/tank_app.c`, `.h` | Starts and stops the thread |
 | `firmware/app/src/main.c`, `Kconfig`, `firmware/cmake/tank_app_sources.cmake` | Use both |
@@ -83,7 +89,7 @@ None. Signal IDs, chip selects, ranges and rates are read from `interfaces/signa
 2. A connected sensor is in every record with its temperature and quality `good`, at most 1.1 s old.
 3. A missing converter, or one that stops answering, is `fault` without a value. The others go on, and it recovers by itself.
 4. A measurement that did not run or did not finish is never reported as a new value.
-5. **Bench:** each of the three wires of the PT100, taken out one at a time, gives `fault`. No record shows a wrong temperature as `good`. After reconnecting, the sensor is `good` again.
+5. **Bench:** each of the three wires of the PT100, taken out one at a time, gives `fault`. No record between the first fault and 10 seconds after the last one shows this sensor as `good`. Then it is `good` again.
 6. **Bench:** the converter's chip-select wire, moved from CS1 to CS2 to CS6, gives the temperature in the right signal each time.
 7. **Bench, 10 minutes while sending:** no false fault, no skipped scan, and the contacts still have no late sample.
 8. CI passes with the 80 % coverage gate, and the FRDM image builds.
@@ -92,7 +98,7 @@ None. Signal IDs, chip selects, ranges and rates are read from `interfaces/signa
 
 ## Test plan
 
-1. `native_sim` with ztest and a simulated converter on a simulated SPI bus: criteria 1 to 4, all fault flags, and a temperature that appears in the logged records. Broken versions of the reader must each fail a test.
+1. `native_sim` with ztest and a simulated converter on a simulated SPI bus: criteria 1 to 4, all fault flags, the 10 seconds after a fault, and a temperature that appears in the logged records. Broken versions of the reader must each fail a test.
 2. Bench on the real board with USB power, one converter with a PT100, and the test broker: criteria 2, 3 and 5 to 7.
 3. The accuracy of ±2.0 °C is not proven here. That needs a reference thermometer (P1-25).
 
