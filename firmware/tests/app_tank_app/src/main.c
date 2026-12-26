@@ -158,9 +158,11 @@ ZTEST(app_tank_app, test_a_change_of_the_contacts_reaches_the_log)
 /* What CS1 to CS6 measure: 10, 40, 70, 100, 130 and 160 degC. */
 static const float test_ohms[] = {103.9025f, 115.5408f, 127.0751f, 138.5055f, 149.8319f, 161.0544f};
 static const int32_t test_centi_degc[] = {1000, 4000, 7000, 10000, 13000, 16000};
+static uint32_t rounds_measured;
 
 static void measure_test_temperatures(struct tank_max31865_result *by_chip_select)
 {
+	rounds_measured++;
 	memset(by_chip_select, 0, TANK_MAX31865_RESULTS * sizeof(*by_chip_select));
 	for (size_t i = 0U; i < ARRAY_SIZE(test_ohms); i++) {
 		by_chip_select[i + 1U].reading = (struct tank_max31865_reading){
@@ -180,6 +182,9 @@ ZTEST(app_tank_app, test_the_measured_temperatures_reach_the_log)
 	k_msleep(TEMPERATURES_SETTLE_MS);
 	tank_app_log_progress(&app);
 	zassert_ok(tank_app_stop(&app));
+	rounds_measured = 0U;
+	k_msleep(TEMPERATURES_SETTLE_MS);
+	zassert_equal(rounds_measured, 0U, "stopped with the application");
 
 	newest = newest_logged_scan();
 	for (size_t i = 0U; i < PHASE1_TEMPERATURES; i++) {

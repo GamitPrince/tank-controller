@@ -17,6 +17,7 @@
 
 #define CONFIG_CURRENT BIT(7)
 #define CONFIG_ONE_SHOT BIT(5)
+#define CONFIG_3_WIRE BIT(4)
 #define CONFIG_CYCLE (BIT(3) | BIT(2))
 #define CONFIG_CYCLE_AUTO BIT(2)
 #define CONFIG_CLEAR BIT(1)
@@ -200,6 +201,9 @@ static int fake_transceive(const struct device *dev, const struct spi_config *co
 		return 0;
 	default:
 		exchange(c, bytes, rx->buffers[0].len);
+		if ((c->state == FAKE_GARBLES_RESULTS) && (rx->buffers[0].len > REGS)) {
+			bytes[1U + CONFIG] ^= CONFIG_3_WIRE;
+		}
 		return 0;
 	}
 }
@@ -238,9 +242,9 @@ void fake_converter_lose_power_in(uint32_t cs, uint32_t delay_ms)
 	chips[cs - 1U].power_lost_at_us = now_us() + (int64_t)delay_ms * USEC_PER_MSEC;
 }
 
-bool fake_converter_current_is_on(uint32_t cs)
+uint8_t fake_converter_config(uint32_t cs)
 {
-	return (chips[cs - 1U].regs[CONFIG] & CONFIG_CURRENT) != 0U;
+	return chips[cs - 1U].regs[CONFIG];
 }
 
 uint32_t fake_converter_current_on_ms(uint32_t cs)

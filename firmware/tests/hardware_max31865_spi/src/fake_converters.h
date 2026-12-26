@@ -24,6 +24,7 @@ enum fake_state {
 	FAKE_MISSING_HIGH,	 /* no converter, the bus reads ones */
 	FAKE_DOES_NOT_START,	 /* a measurement never starts */
 	FAKE_DOES_NOT_END,	 /* a measurement never ends */
+	FAKE_GARBLES_RESULTS,	 /* one bit is wrong when all registers are read */
 	FAKE_TRANSFER_FAILS,
 };
 
@@ -37,8 +38,8 @@ void fake_converter_set_ohms(uint32_t cs, float ohms);
 /* Take the power away for a moment, delay_ms from now. */
 void fake_converter_lose_power_in(uint32_t cs, uint32_t delay_ms);
 
-/* Whether the sensor current is on, and for how long it was on in total. */
-bool fake_converter_current_is_on(uint32_t cs);
+/* The configuration register, and how long the sensor current was on in total. */
+uint8_t fake_converter_config(uint32_t cs);
 uint32_t fake_converter_current_on_ms(uint32_t cs);
 
 const struct device *fake_converters_bus(void);

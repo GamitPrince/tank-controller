@@ -22,6 +22,8 @@
 #define TOLERANCE_OHMS 0.02f
 #define ROUND_MAX_MS 100
 #define FAILED 3U
+/* Three wires and the 50 Hz filter, as in the overlay, and the current off. */
+#define CONFIG_AFTER_A_ROUND 0x11U
 
 static struct tank_max31865_result results[TANK_MAX31865_RESULTS];
 
@@ -83,7 +85,7 @@ ZTEST(max31865_spi, test_a_round_is_short_and_leaves_the_currents_off)
 	measure();
 	zassert_true(k_uptime_get() - started <= ROUND_MAX_MS);
 	for (uint32_t cs = FIRST; cs <= LAST; cs++) {
-		zassert_false(fake_converter_current_is_on(cs), "CS%u", cs);
+		zassert_equal(fake_converter_config(cs), CONFIG_AFTER_A_ROUND, "CS%u", cs);
 		zassert_true(fake_converter_current_on_ms(cs) > 0U, "CS%u", cs);
 		zassert_true(fake_converter_current_on_ms(cs) <= ROUND_MAX_MS, "CS%u", cs);
 	}
@@ -151,7 +153,7 @@ ZTEST(max31865_spi, test_an_old_value_is_never_given_again)
 	measure();
 	check_no_measurement(FAILED, -ETIMEDOUT);
 	check_the_others(FAILED);
-	zassert_false(fake_converter_current_is_on(FAILED), "off after an error too");
+	zassert_equal(fake_converter_config(FAILED), CONFIG_AFTER_A_ROUND, "after an error too");
 
 	fake_converter_set(FAILED, FAKE_OK);
 	measure();
@@ -176,6 +178,14 @@ ZTEST(max31865_spi, test_a_converter_that_lost_its_power_gives_no_value_in_that_
 	k_msleep(10);
 	measure();
 	check_measured(FAILED, OHMS);
+}
+
+ZTEST(max31865_spi, test_a_garbled_answer_is_not_a_value)
+{
+	fake_converter_set(FAILED, FAKE_GARBLES_RESULTS);
+	measure();
+	check_no_measurement(FAILED, -EIO);
+	check_the_others(FAILED);
 }
 
 ZTEST(max31865_spi, test_a_transfer_error_stays_with_its_converter)
