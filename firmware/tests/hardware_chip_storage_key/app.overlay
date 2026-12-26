@@ -1,0 +1,5 @@
+/ {
+	chosen {
+		zephyr,secure-storage-its-partition = &storage_partition;
+	};
+};

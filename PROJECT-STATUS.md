@@ -1,6 +1,6 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2026-12-26, by S-173.
+**Last updated:** 2026-12-26, by S-174.
 **Status:** Phase 1 code is built and tested locally; nothing is deployed. The uplink changed on 23 Dec 2026: the ESP32 is dropped from Phase 1 and the FRDM publishes over its own Ethernet port (S-161, amending ADR-0004 and ADR-0005). **The FRDM has sent records only to a test broker on the bench (S-169). Of its real inputs the application reads the 15 contacts (S-170)**, checked with ground wires and not yet with 24 V, **and the six PT100s (S-172)**, checked with one sensor on each chip select in turn and not yet with six at once. The 4-20 mA inputs are not read yet, so their records carry flagged qualities, not plant values.
 
 Where the FRDM's own uplink stands:
@@ -9,7 +9,7 @@ Where the FRDM's own uplink stands:
 |---|---|
 | Ethernet, DHCP, SNTP clock | Done, bench-proven on the real board (S-159). Comes back by itself after a cable is reconnected (S-168). The address comes within a second after the link at every start (S-173) |
 | MQTT publisher logic | Done (S-162), used by the application since S-169 |
-| Device key and certificate request | Bench-checked on the real board; bench units only (S-163) |
+| Device key and certificate request | Bench-checked on the real board (S-163). Stored encrypted with a key that only the chip itself can make, so a flash copy does not give it away (S-174). A site unit also needs signed boot and a locked debug port |
 | Loading the device and CA certificates | Bench-checked on the real board (S-166) |
 | MQTT over TLS connection | Bench-checked on the real board against a test broker (S-164) |
 | Sending the flash log from the application | Bench-checked on the real board: a broker outage, an unplugged cable and a reset lost no record (S-169) |
@@ -70,6 +70,7 @@ Not fixed; each needs scheduling by the tech lead.
 | Stale remote branches | Six survived their squash-merges: `feature/S-081-refresh-agents-md`, `feature/S-082-backend-level-volume`, `feature/S-125-main-tank-screen`, `feature/S-126-colour-code-with-text`, `feature/S-131-board-overlay`, `feature/S-134-upgrade-cbor2` (the last from closed PR #279). Harmless, but branch auto-delete is not catching everything. |
 | FRDM Ethernet: live reconnect not detected | **Fixed by S-168** with Zephyr's own patch, carried in `firmware/patches/`. A board build stops if the Zephyr it uses lacks the patch. |
 | FRDM Ethernet: first message stuck at startup | **Fixed by S-173** with our own one-line patch, because Zephyr has no fix yet. The driver switched the transmitter off and on again too fast for the hardware. Remove the patch once Zephyr has its own fix. |
+| FRDM crypto: two threads at once crash the board | **Open, found in S-174; the application does not do this.** The lock in NXP's crypto driver does nothing in Zephyr 4.5.0. Only one thread at a time may use PSA crypto or TLS. Look at it again before a second thread needs them. |
 | FRDM contacts: a flickering alarm can read as healthy | **Fixed by S-171.** A safety or alarm contact that flickers, like a loose terminal, now reads as alarm until it has been closed for 2 s without a break. An alarm shorter than a second, which could be missing from the records, is now in at least one. |
 
 ---
@@ -78,4 +79,4 @@ Not fixed; each needs scheduling by the tech lead.
 
 There is no approved order beyond the story in hand (AGENTS.md section 10); the tech lead chooses each one. Do not infer a roadmap or a completion percentage from this file — read `docs/stories/README.md` for what has actually merged.
 
-The FRDM's uplink is complete on the bench (S-162 to S-169), and the application reads the 15 contacts (S-170, S-171) and the six PT100s (S-172). Candidates, none ordered: the driver glue for the 4-20 mA inputs; watchdog proof on real hardware (S-151); the dashboard's deployment; and CHORE-03. ADR-0007's gates and ADR-0002 wait on people, not on code.
+The FRDM's uplink is complete on the bench (S-162 to S-169), and the application reads the 15 contacts (S-170, S-171) and the six PT100s (S-172). Candidates, none ordered: signed boot and the debug lock (ADR-0005 decision 8), needed before any site unit; the driver glue for the 4-20 mA inputs; watchdog proof on real hardware (S-151); the dashboard's deployment; and CHORE-03. ADR-0007's gates and ADR-0002 wait on people, not on code.

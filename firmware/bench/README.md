@@ -1,6 +1,6 @@
-# FRDM bench tests (S-164, S-169, S-170, S-171, S-172, S-173)
+# FRDM bench tests (S-164, S-169, S-170, S-171, S-172, S-173, S-174)
 
-How to test the FRDM's connection against Mosquitto on a PC, its contact inputs (section 6), its PT100s (section 7) and its network at startup (section 8). For the bench only: a site uses its own broker, certificates and hardware-protected keys.
+How to test the FRDM's connection against Mosquitto on a PC, its contact inputs (section 6), its PT100s (section 7), its network at startup (section 8) and its device key (section 9). For the bench only: a site uses its own broker and certificates, and units with signed boot and a locked debug port.
 
 Keep the certificates, the keys, the board's request and every address **outside the repository**.
 
@@ -116,3 +116,21 @@ Checks that the first network message goes out at every start. Repeat it after e
 3. The line `abandoning 1 outstanding transmit frames` must never come after `Link speed`. It means that a message got stuck.
 
 Fewer starts are not enough: the fault is a matter of timing, and with some builds it came at only one start in ten.
+
+## 9. Device key (S-174)
+
+Since S-174 the device key is encrypted with a key that only this chip can make. A key from an older image, or a flash copy from another board, cannot be opened: the console shows `device key not usable`, the records are kept in the log, and the board does not make a new key by itself.
+
+**A new key is a new identity: the old certificate no longer fits.** To replace the key on purpose:
+
+1. Power the board over USB only. Erase the certificates and the key, and nothing else. Never use a full chip erase.
+
+   ```bash
+   LinkServer flash -u none MCXN947:FRDM-MCXN947 erase-range 0x101F4000 0xC000
+   ```
+
+2. Load an image built with `-DCONFIG_TANK_PROVISIONING_CSR=y`. The console shows `device key made` and the new request.
+3. Sign it and load `certs.hex` as in S-166 (`provision_device.py pack`).
+4. Load the normal image. The console shows `device key found` and `device certificates usable`.
+
+Check after every change of the Zephyr version or of the storage key code, before the image goes onto a board with a key you need: the same key must be found after 30 restarts, after a power cycle, and after loading the new image over the old one.
