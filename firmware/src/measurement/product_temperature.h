@@ -20,6 +20,8 @@
  * Quality, in the words of interfaces/records.cddl (see reading_quality.h):
  *   - a chip fault bit, an open circuit or a short is `fault`, and no
  *     temperature is reported: a failed sensor is never silently replaced;
+ *   - a value that changes faster than the limit below is a fault too, because
+ *     a wire that is coming loose reads healthy but wrong (S-172);
  *   - a sensor stays `fault` until it has gone without one for the hold time
  *     below, because a loose wire reads healthy but wrong in between (S-172);
  *   - a reading outside the signal's valid range is `out-of-range`, and the
@@ -77,6 +79,16 @@ enum tank_product_level {
  */
 #define TANK_PRODUCT_TEMPERATURE_FAULT_HOLD_MS 10000U
 
+/*
+ * The fastest change that can be real (S-172). While a wire was loosened on the
+ * bench, healthy-looking readings jumped by up to 59 degC within a second. A
+ * sensor held in the hand changed by at most 0.34 degC.
+ *
+ * [Confirm] EE: no sensor in the tank warms faster than this, even when the tank
+ * is filled.
+ */
+#define TANK_PRODUCT_TEMPERATURE_MAX_DEGC_PER_S 2.0f
+
 /* One sensor's contract, taken from the signal list. Read-only by nature. */
 struct tank_product_temperature_config {
 	/* Signal id the record carries for this sensor. */
@@ -101,6 +113,9 @@ struct tank_product_temperature {
 	/* There was a fault, and the hold time after the last one is not over. */
 	bool in_fault;
 	uint32_t last_fault_ms;
+	/* What the last reading measured, also during the hold time. */
+	bool have_measured;
+	float measured_degc;
 };
 
 /* What a caller may report for a sensor. */

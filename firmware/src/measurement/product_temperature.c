@@ -3,8 +3,11 @@
 #include "product_temperature.h"
 
 #include <errno.h>
+#include <math.h>
 
 #include "pt100.h"
+
+#define MS_PER_S 1000U
 
 /* Wrap-safe elapsed time between two free-running millisecond counts. */
 static uint32_t elapsed_ms(uint32_t now_ms, uint32_t since_ms)
@@ -33,6 +36,37 @@ static bool reading_is_faulty(const struct tank_max31865_reading *reading)
 {
 	return reading->fault_bit || (reading->fault_flags != 0U) ||
 	       tank_max31865_reading_is_open(reading) || tank_max31865_reading_is_short(reading);
+}
+
+/* Whether the value changed faster than the product can since the last reading. */
+static bool has_jumped(const struct tank_product_temperature *sensor, float measured_degc,
+		       uint32_t now_ms)
+{
+	const uint32_t since_ms = elapsed_ms(now_ms, sensor->sampled_at_ms);
+	/* Two readings may come a little closer together than a second. */
+	const float seconds = (since_ms > MS_PER_S) ? ((float)since_ms / (float)MS_PER_S) : 1.0f;
+
+	return sensor->have_measured && (fabsf(measured_degc - sensor->measured_degc) >
+					 (TANK_PRODUCT_TEMPERATURE_MAX_DEGC_PER_S * seconds));
+}
+
+/*
+ * Keep what the reading measured. Returns false when it is not to be trusted.
+ * A failed reading measured nothing, so the next one is not compared with it:
+ * the value before may be minutes old.
+ */
+static bool take_measurement(struct tank_product_temperature *sensor,
+			     const struct tank_max31865_reading *reading, uint32_t now_ms)
+{
+	float measured_degc = 0.0f;
+	const bool measured =
+	    !reading_is_faulty(reading) &&
+	    (tank_pt100_temperature(reading->resistance_ohms, &measured_degc) == 0);
+	const bool trusted = measured && !has_jumped(sensor, measured_degc, now_ms);
+
+	sensor->have_measured = measured;
+	sensor->measured_degc = measured_degc;
+	return trusted;
 }
 
 uint32_t
@@ -79,6 +113,8 @@ int tank_product_temperature_init(struct tank_product_temperature *sensor,
 	sensor->have_reading = false;
 	sensor->in_fault = false;
 	sensor->last_fault_ms = 0U;
+	sensor->have_measured = false;
+	sensor->measured_degc = 0.0f;
 
 	return 0;
 }
@@ -90,10 +126,7 @@ int tank_product_temperature_update(struct tank_product_temperature *sensor,
 		return -EINVAL;
 	}
 
-	float temperature_degc = 0.0f;
-
-	if (reading_is_faulty(reading) ||
-	    (tank_pt100_temperature(reading->resistance_ohms, &temperature_degc) != 0)) {
+	if (!take_measurement(sensor, reading, now_ms)) {
 		sensor->in_fault = true;
 		sensor->last_fault_ms = now_ms;
 	} else if (elapsed_ms(now_ms, sensor->last_fault_ms) >=
@@ -105,11 +138,11 @@ int tank_product_temperature_update(struct tank_product_temperature *sensor,
 		sensor->quality = TANK_QUALITY_FAULT;
 		sensor->temperature_degc = 0.0f;
 	} else {
-		const bool in_range = (temperature_degc >= sensor->config.valid_low_degc) &&
-				      (temperature_degc <= sensor->config.valid_high_degc);
+		const bool in_range = (sensor->measured_degc >= sensor->config.valid_low_degc) &&
+				      (sensor->measured_degc <= sensor->config.valid_high_degc);
 
 		sensor->quality = in_range ? TANK_QUALITY_GOOD : TANK_QUALITY_OUT_OF_RANGE;
-		sensor->temperature_degc = temperature_degc;
+		sensor->temperature_degc = sensor->measured_degc;
 	}
 
 	sensor->sampled_at_ms = now_ms;
