@@ -103,6 +103,25 @@ None.
 
 ---
 
+## Bench results (26 Dec 2026)
+
+Real board, USB power, the bench image with the patch, the test broker of `firmware/bench/`.
+
+| Criterion | Result |
+|---|---|
+| 1: 40 starts in a row | The address came 0.31 to 0.61 s after the link, every time. The driver never gave up on a message |
+| 2: the network cable, moved by hand | Unplugged and plugged in again, three times: the address came 0.21, 0.14 and 0.37 s after the link. Plugged in after a start without the cable, three times: 0.11, 0.60 and 0.61 s. No message was given up |
+| 3: 10 minutes with the broker | All 644 records arrived. No scan skipped, no contact sample late (63,001 samples), no driver error |
+| 3, in addition: the whole flash log sent again during the cable test | 294,978 records of 617 starts, none missing, although the cable was out for up to 4 minutes |
+| 4: a Zephyr without this patch | The build stops: `Zephyr lacks ...0002-enet-qos-mac-write-gap.patch`. With both patches it goes through |
+| 4: applying the patches twice | The second time says `already applied` and changes nothing |
+
+**Five records seemed lost at first.** The board had sent them and the broker had confirmed them. A test reader left over from S-172 had the same name as the new one, took over its connection for a moment and swallowed one message. This was repeated with the broker's log on, which shows it. The bench guide now warns about this.
+
+The board waits for the correct time before it connects to the broker. Once in this test that took 3 minutes, because the public time server `pool.ntp.org` did not answer. It did not answer a PC on the same network either. That is not part of this story.
+
+---
+
 ## Out of scope
 
 - The driver's behaviour after a stuck message (the second loss). Nothing here gets stuck any more, and a bigger patch is harder to carry.
