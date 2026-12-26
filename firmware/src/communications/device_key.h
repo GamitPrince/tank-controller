@@ -6,8 +6,9 @@
  * read it out. What leaves the device is a certificate request (CSR), which
  * holds the public key and the device id, for our CA to sign.
  *
- * Bench units only until the stored key has hardware protection: Zephyr's
- * standard storage encrypts it with a key derived from the public device id.
+ * On the FRDM it is encrypted in flash with a key that only this chip can make
+ * (S-174, src/hardware/chip_storage_key.h). If that key ever differs, the
+ * device key cannot be opened: an error here, never a new identity.
  */
 
 #ifndef TANK_COMMUNICATIONS_DEVICE_KEY_H_

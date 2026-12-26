@@ -26,5 +26,13 @@ if(CONFIG_PHY_GENERIC_MII)
   endforeach()
 endif()
 
+# Zephyr's own storage keys come from the public device ID, or from nothing
+# secret at all: whoever copies the flash gets the device's private key (S-174).
+if(CONFIG_TANK_DEVICE_KEY AND
+   NOT CONFIG_SECURE_STORAGE_ITS_TRANSFORM_AEAD_KEY_PROVIDER_CUSTOM)
+  message(FATAL_ERROR "The device key would be stored without hardware "
+    "protection. Set CONFIG_SECURE_STORAGE_ITS_TRANSFORM_AEAD_KEY_PROVIDER_CUSTOM=y")
+endif()
+
 target_sources(app PRIVATE src/main.c)
 tank_add_app_sources(app ${CMAKE_CURRENT_BINARY_DIR}/generated)

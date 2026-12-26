@@ -83,6 +83,11 @@ function(tank_add_app_sources target generated_dir)
     target_sources(${target} PRIVATE ${src}/communications/device_key.c)
   endif()
 
+  # Its encryption in flash, with a key from the chip itself (S-174).
+  if(CONFIG_SECURE_STORAGE_ITS_TRANSFORM_AEAD_KEY_PROVIDER_CUSTOM)
+    target_sources(${target} PRIVATE ${src}/hardware/chip_storage_key.c)
+  endif()
+
   # The certificates that go with it (S-166).
   if(CONFIG_TANK_DEVICE_CERTS)
     target_sources(${target} PRIVATE ${src}/communications/device_certs.c)

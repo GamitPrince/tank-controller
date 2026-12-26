@@ -54,7 +54,7 @@ Found while building it:
 5. The CSR's common name is the device ID (S-061).
 6. The CSR is printed on the serial console only in a build with a provisioning option turned on, which is off by default. A CSR is public, but it contains the device ID. The device accepts no input.
 7. A key failure never stops scanning or logging.
-8. **Protection of the stored key** (tech lead, 23 Dec 2026): Zephyr's standard secure storage now. Anyone who can read the internal flash can recover the key, so this is for bench units only. Hardware-backed protection is its own story and is **required before any unit goes to a site**. The key is still made on the board, so ADR-0005's provisioning-PC fallback is not used.
+8. **Protection of the stored key** (tech lead, 23 Dec 2026): Zephyr's standard secure storage now. Anyone who can read the internal flash can recover the key, so this is for bench units only. Hardware-backed protection is its own story and is **required before any unit goes to a site**. The key is still made on the board, so ADR-0005's provisioning-PC fallback is not used. **Done in S-174:** the stored key is now encrypted with a key from the chip itself.
 
 ---
 
