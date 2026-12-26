@@ -3,7 +3,7 @@
  *
  * Each keeps the chip's registers, works as long as the chip does, and keeps
  * its last value until a new measurement ends. The bus refuses what the FRDM's
- * SPI unit refuses. Broken wires show the way the bench showed them.
+ * SPI unit refuses.
  */
 
 #ifndef FAKE_CONVERTERS_H_
@@ -17,9 +17,10 @@
 
 enum fake_state {
 	FAKE_OK = 0,
-	FAKE_BROKEN_FORCE_PLUS,	 /* the wire of F+ and RTD+ */
-	FAKE_BROKEN_SENSE_MINUS, /* RTD- */
-	FAKE_BROKEN_FORCE_MINUS, /* F- */
+	/* A broken or loose wire, in three ways that the bench showed (S-172). */
+	FAKE_WIRE_READS_HIGHEST, /* and every check notices it */
+	FAKE_WIRE_READS_ZERO,	 /* and only the low limit notices it */
+	FAKE_WIRE_READS_NORMAL,	 /* and only the look for broken wires notices it */
 	FAKE_MISSING_LOW,	 /* no converter, the bus reads zeros */
 	FAKE_MISSING_HIGH,	 /* no converter, the bus reads ones */
 	FAKE_DOES_NOT_START,	 /* a measurement never starts */

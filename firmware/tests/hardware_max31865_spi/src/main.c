@@ -91,10 +91,10 @@ ZTEST(max31865_spi, test_a_round_is_short_and_leaves_the_currents_off)
 	}
 }
 
-ZTEST(max31865_spi, test_every_broken_wire_is_a_fault)
+ZTEST(max31865_spi, test_a_broken_wire_is_a_fault_however_it_shows)
 {
-	static const enum fake_state wires[] = {FAKE_BROKEN_FORCE_PLUS, FAKE_BROKEN_SENSE_MINUS,
-						FAKE_BROKEN_FORCE_MINUS};
+	static const enum fake_state wires[] = {FAKE_WIRE_READS_HIGHEST, FAKE_WIRE_READS_ZERO,
+						FAKE_WIRE_READS_NORMAL};
 
 	for (size_t i = 0U; i < ARRAY_SIZE(wires); i++) {
 		fake_converter_set(FAILED, wires[i]);

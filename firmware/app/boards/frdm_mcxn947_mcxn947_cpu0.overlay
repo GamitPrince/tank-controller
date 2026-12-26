@@ -55,7 +55,7 @@
 	 *
 	 * The filter is for 50 Hz mains [Confirm]. The thresholds are the codes of
 	 * -50 and 300 degC with 430 ohm [Confirm]. Beyond them the reading is a
-	 * fault, and a broken RTD- wire shows in no other way (S-172).
+	 * fault. A loose wire sometimes shows in no other way (S-172).
 	 */
 	pt100_cs1: max31865@0 {
 		compatible = "maxim,max31865";

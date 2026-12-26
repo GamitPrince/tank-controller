@@ -73,9 +73,9 @@ static uint32_t measured_code(const struct fake_converter *c)
 		return code / 2U;
 	}
 	switch (c->state) {
-	case FAKE_BROKEN_FORCE_PLUS:
+	case FAKE_WIRE_READS_HIGHEST:
 		return CODE_MAX;
-	case FAKE_BROKEN_SENSE_MINUS:
+	case FAKE_WIRE_READS_ZERO:
 		return 0U;
 	default:
 		return code;
@@ -100,10 +100,10 @@ static void end_measurement(struct fake_converter *c)
 static void end_cycle(struct fake_converter *c)
 {
 	c->regs[CONFIG] &= (uint8_t)~CONFIG_CYCLE;
-	if (c->state == FAKE_BROKEN_FORCE_PLUS) {
+	if (c->state == FAKE_WIRE_READS_HIGHEST) {
 		c->regs[FAULTS] |= FAULT_REFIN_HIGH | FAULT_RTDIN_LOW;
-	} else if (c->state == FAKE_BROKEN_FORCE_MINUS) {
-		c->regs[FAULTS] |= FAULT_REFIN_HIGH;
+	} else if (c->state == FAKE_WIRE_READS_NORMAL) {
+		c->regs[FAULTS] |= FAULT_RTDIN_LOW;
 	}
 }
 
