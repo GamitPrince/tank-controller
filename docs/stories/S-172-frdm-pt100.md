@@ -38,8 +38,8 @@ One converter with a PT100 was connected to CS1. A throwaway test program, not i
 | How long does a measurement take? | 63 ms with the 50 Hz filter, 52.5 ms with the 60 Hz filter. A round with all six takes 83 ms |
 | What if a measurement did not run? | **The converter gives its old value again.** Its settings register shows whether one is still running |
 | What does an empty chip select read? | Zeros |
-| What does a broken wire do? | First wire (F+ and RTD+): an open circuit, flagged in every reading. Second wire (RTD-): the reading falls to -247 °C and only the limits of decision 4 catch it. Third wire (F-): not in the recording of 26 Dec, so criterion 5 has to show it |
-| What does a loose wire do? | **It can look healthy.** While a wire was being moved, five readings between the faults had no fault flag but were 2 to 9 °C too high. Each came within 3 seconds after a fault |
+| What does a broken wire do? | The wire at F+ and RTD+: a fault in every reading. RTD- or F- alone: nothing, the temperature stays right, because this module joins the two and one wire is enough. Both out: a fault |
+| What does a loose wire do? | **It can look healthy.** Between two faults, five readings had no fault flag but were 2 to 9 °C too high, each within 3 seconds after a fault. While a wire was being loosened, up to five readings in a row were wrong before the first fault, one by 59 °C (91 instead of 32 °C) |
 
 ---
 
@@ -49,12 +49,15 @@ One converter with a PT100 was connected to CS1. A throwaway test program, not i
 2. **One round per second reads all six at the same time:** switch the sensor current on, look for broken wires, measure, read, switch the current off. The current is on for 8 % of the time, so it hardly warms the sensor. Left on, it added about 0.2 °C within 12 seconds in air.
 3. **A value counts only when the converter proves it is new.** The measurement was seen to start and to end, and the converter still has our settings. Otherwise the sensor is `fault`. A converter that lost its settings, for example after a short power loss, gets them again in the next round.
 4. **Below -50 °C or above 300 °C is `fault`,** because no product temperature can be there. Between these limits and the valid range the value is sent as `out-of-range`.
-5. **After a fault, a sensor stays `fault` until it has been without one for 10 seconds.** This covers the wrong readings of a loose wire, as S-171 does for a flickering contact.
+5. **After a fault, a sensor stays `fault` until it has been without one for 10 seconds.** This covers the wrong readings between two faults, as S-171 does for a flickering contact.
+   **Added after the bench test, to be approved: a jump of more than 2 °C within a second is a fault too.** This covers the wrong readings before the first fault. In the bench recording it leaves one wrong value, 1.5 °C too high. A sensor held in the hand changed by at most 0.34 °C within a second.
 6. **50 Hz filter,** for the mains frequency in India.
 7. **SPI without DMA** on this board.
 8. **A thread of its own,** below the contacts and the scan in priority, so a slow converter delays neither. A sensor that changes between good and faulty is logged once on the console, with the reason.
 
 **What stays open:** a loose wire that never quite opens adds its resistance to the sensor's, and 0.4 ohm reads 1 °C too high. With three wires no converter can tell this from a warmer sensor. Only comparing the two sensors of a pair would show it, and that is Phase 2.
+
+**The cable counts too, with the wiring of the tested module.** Its F+ and RTD+ are joined, and the sensor's two equal wires are at RTD- and F-. The converter then cannot measure the cable's resistance, although it is set to three wires, so a long cable reads too warm. The converter's datasheet wants the two equal wires at F+ and RTD+, not joined on the module. See question 3.
 
 ---
 
@@ -73,7 +76,7 @@ One converter with a PT100 was connected to CS1. A throwaway test program, not i
 | `firmware/bench/README.md` | The PT100 check |
 | `AGENTS.md` section 10, `CHANGELOG.md`, `PROJECT-STATUS.md`, `docs/stories/README.md` | Updated in the same PR |
 
-One pull request, about 700 to 900 lines with tests and documents.
+One pull request. Planned were 700 to 900 lines with tests and documents; it became about 1,900, more than half of them tests.
 
 ---
 
@@ -89,7 +92,7 @@ None. Signal IDs, chip selects, ranges and rates are read from `interfaces/signa
 2. A connected sensor is in every record with its temperature and quality `good`, at most 1.1 s old.
 3. A missing converter, or one that stops answering, is `fault` without a value. The others go on, and it recovers by itself.
 4. A measurement that did not run or did not finish is never reported as a new value.
-5. **Bench:** each of the three wires of the PT100, taken out one at a time, gives `fault`. No record between the first fault and 10 seconds after the last one shows this sensor as `good`. Then it is `good` again.
+5. **Bench:** the wire at F+ and RTD+, taken out, gives `fault`. So do RTD- and F- together. With only one of these two out, the temperature stays right (changed after the bench test, to be approved). No record between the first fault and 10 seconds after the last one shows this sensor as `good`. Then it is `good` again. While a wire is loosened, no two `good` records in a row are more than 2 °C apart.
 6. **Bench:** the converter's chip-select wire, moved from CS1 to CS2 to CS6, gives the temperature in the right signal each time.
 7. **Bench, 10 minutes while sending:** no false fault, no skipped scan, and the contacts still have no late sample.
 8. CI passes with the 80 % coverage gate, and the FRDM image builds.
@@ -113,8 +116,8 @@ The 4-20 mA inputs (the EE's pins are still missing). Comparing or averaging sen
 ## Open questions `[Confirm]`
 
 1. EE: is 50 Hz right for the site's mains?
-2. EE: are -50 °C and 300 °C right as the limits for `fault`?
-3. EE: do all six modules at the site have the 430 ohm resistor and the 3-wire setting of the tested one?
+2. EE: are -50 °C and 300 °C right as the limits for `fault`? Can the product's temperature change by more than 2 °C within a second at any sensor, for example when the tank is filled?
+3. EE: how are the six modules at the site wired and set? The tested one has a 430 ohm resistor and the wiring described under "The cable counts too". For the datasheet's wiring, a broken wire at RTD+ needs a new test, because its reading is then unpredictable without an extra 10 Mohm resistor.
 
 ---
 
