@@ -1,6 +1,6 @@
-# FRDM bench tests (S-164, S-169, S-170)
+# FRDM bench tests (S-164, S-169, S-170, S-172)
 
-How to test the FRDM's connection against Mosquitto on a PC, and its contact inputs (section 6). For the bench only: a site uses its own broker, certificates and hardware-protected keys.
+How to test the FRDM's connection against Mosquitto on a PC, its contact inputs (section 6) and its PT100s (section 7). For the bench only: a site uses its own broker, certificates and hardware-protected keys.
 
 Keep the certificates, the keys, the board's request and every address **outside the repository**.
 
@@ -81,3 +81,27 @@ Checks that the board reads its contact pins, with a ground wire in place of the
 4. Hold the ground wire on one contact pin. An alarm contact goes to 0 after 0.2 s, an equipment contact to 1 after 5 s. No other contact may change. Let go, and it goes back.
 
 The line `contacts:` comes every 30 seconds. Its longest gap between two samples must stay below 50 ms, and its errors at 0.
+
+## 7. PT100 temperatures (S-172)
+
+Checks that the board reads its PT100s through their MAX31865 converters. The pins are in the overlay. Unplug the USB cable and the 24 V supply before you change the wiring of a converter.
+
+1. Start the board. Half a second later the console shows one line for each chip select: `temperature 2001 (CS1) reads 23 degC` with a converter, `is a fault: error -5` without one.
+2. Loosen the wire at F+ and RTD+ slowly and take it out. `is a fault` must come within 2 seconds. Put it back: `reads` comes 10 seconds after the last fault. Do the same with RTD- and F- together. With only one of these two out, the temperature stays right if the module joins them.
+3. Hold the sensor's metal tip in your hand. The temperature in the records rises.
+4. Move the converter's chip select wire from one of the six pins to the next. The temperature must move to the signal of that pin, 2001 for CS1 to 2006 for CS6, and leave the others at `fault`.
+
+What the line of a fault says:
+
+| Console | Meaning |
+|---|---|
+| `error -5` | The converter does not answer: missing, without power, or a loose SPI wire. Also when it lost its power during a measurement |
+| `error -116` | The converter did not finish its measurement |
+| `error 0, flags 0xa8` | An open circuit: a wire is off, or the sensor is broken |
+| `error 0, flags 0x40` | Below -50 °C: a short circuit, or a loose wire |
+| `error 0, flags 0x80` | Above 300 °C |
+| `error 0, flags 0x00` | The temperature jumped by more than 2 °C within a second: a wire is coming loose |
+
+Other flags can show while a wire is being moved.
+
+The line `temperatures:` comes every 30 seconds. `late` must stay at 0.

@@ -184,6 +184,8 @@ Not on the story card. Repo infrastructure identified while working through Phas
 
 | S-170 | Read the contacts on the real board | 3 | **Done** (S-170, #364) | Spec: [`S-170-frdm-contacts.md`](S-170-frdm-contacts.md). The records of the real FRDM carry the true state of the 15 contacts, read from their pins every 10 ms. Checked on the bench with ground wires; the EE's 24 V test is still to be done. Found: an alarm contact that flickers can read as healthy (S-171). |
 
+| S-172 | Read the PT100 temperatures on the real board | 3 | **Done** (S-172, #368) | Spec: [`S-172-frdm-pt100.md`](S-172-frdm-pt100.md). The records of the real FRDM carry the temperatures of the six PT100s, measured once a second through their MAX31865 converters. A broken wire, a missing converter or a jump of more than 2 °C within a second is `fault`, and a sensor stays `fault` until 10 seconds after its last one. Checked on the real board with one PT100 on each chip select in turn, not yet with six at once. The EE has three questions to answer |
+
 Decided 26 Nov 2026 and done as their own stories: removing `gateway/` (S-055), moving the link library to `shared/link-protocol/` (S-056), blocking cppcheck and caching the Zephyr tree (S-057).
 
 ## Hardware inventory, confirmed by the EE on 20 Nov 2026

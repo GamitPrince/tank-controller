@@ -50,7 +50,7 @@ One converter with a PT100 was connected to CS1. A throwaway test program, not i
 3. **A value counts only when the converter proves it is new.** The measurement was seen to start and to end, and the converter still has our settings. Otherwise the sensor is `fault`. A converter that lost its settings, for example after a short power loss, gets them again in the next round.
 4. **Below -50 °C or above 300 °C is `fault`,** because no product temperature can be there. Between these limits and the valid range the value is sent as `out-of-range`.
 5. **After a fault, a sensor stays `fault` until it has been without one for 10 seconds.** This covers the wrong readings between two faults, as S-171 does for a flickering contact.
-   **Added after the bench test, to be approved: a jump of more than 2 °C within a second is a fault too.** This covers the wrong readings before the first fault. In the bench recording it leaves one wrong value, 1.5 °C too high. A sensor held in the hand changed by at most 0.34 °C within a second.
+   **A jump of more than 2 °C within a second is a fault too** (added after the bench test, tech lead, 26 Dec 2026). This covers the wrong readings before the first fault. In the bench recording it leaves one wrong value, 1.5 °C too high. A sensor held in the hand changed by at most 0.34 °C within a second.
 6. **50 Hz filter,** for the mains frequency in India.
 7. **SPI without DMA** on this board.
 8. **A thread of its own,** below the contacts and the scan in priority, so a slow converter delays neither. A sensor that changes between good and faulty is logged once on the console, with the reason.
@@ -76,7 +76,7 @@ One converter with a PT100 was connected to CS1. A throwaway test program, not i
 | `firmware/bench/README.md` | The PT100 check |
 | `AGENTS.md` section 10, `CHANGELOG.md`, `PROJECT-STATUS.md`, `docs/stories/README.md` | Updated in the same PR |
 
-One pull request. Planned were 700 to 900 lines with tests and documents; it became about 1,900, more than half of them tests.
+One pull request. Planned were 700 to 900 lines with tests and documents; it became about 2,000, more than half of them tests.
 
 ---
 
@@ -92,7 +92,7 @@ None. Signal IDs, chip selects, ranges and rates are read from `interfaces/signa
 2. A connected sensor is in every record with its temperature and quality `good`, at most 1.1 s old.
 3. A missing converter, or one that stops answering, is `fault` without a value. The others go on, and it recovers by itself.
 4. A measurement that did not run or did not finish is never reported as a new value.
-5. **Bench:** the wire at F+ and RTD+, taken out, gives `fault`. So do RTD- and F- together. With only one of these two out, the temperature stays right (changed after the bench test, to be approved). No record between the first fault and 10 seconds after the last one shows this sensor as `good`. Then it is `good` again. While a wire is loosened, no two `good` records in a row are more than 2 °C apart.
+5. **Bench:** the wire at F+ and RTD+, taken out, gives `fault`. So do RTD- and F- together. With only one of these two out, the temperature stays right (changed after the bench test, tech lead, 26 Dec 2026). No record between the first fault and 10 seconds after the last one shows this sensor as `good`. Then it is `good` again. While a wire is loosened, no two `good` records in a row are more than 2 °C apart.
 6. **Bench:** the converter's chip-select wire, moved from CS1 to CS2 to CS6, gives the temperature in the right signal each time.
 7. **Bench, 10 minutes while sending:** no false fault, no skipped scan, and the contacts still have no late sample.
 8. CI passes with the 80 % coverage gate, and the FRDM image builds.
@@ -104,6 +104,26 @@ None. Signal IDs, chip selects, ranges and rates are read from `interfaces/signa
 1. `native_sim` with ztest and a simulated converter on a simulated SPI bus: criteria 1 to 4, all fault flags, the 10 seconds after a fault, and a temperature that appears in the logged records. Broken versions of the reader must each fail a test.
 2. Bench on the real board with USB power, one converter with a PT100, and the test broker: criteria 2, 3 and 5 to 7.
 3. The accuracy of ±2.0 °C is not proven here. That needs a reference thermometer (P1-25).
+
+---
+
+## Bench results (26 Dec 2026)
+
+Real board, USB power, one converter with a PT100, the test broker of `firmware/bench/`. The values are from the records that reached the broker.
+
+| Criterion | Result |
+|---|---|
+| 2 and 7: 18 minutes untouched while sending | All 1,080 readings `good`, 0.5 s old. No scan skipped, no late round, no late contact sample, no record missing. A round takes 83 ms |
+| 3: no converter on five chip selects | `fault` without a value in every record |
+| 5: the wire at F+ and RTD+ out, three times | `fault`, and `good` again after the wire was back |
+| 5: RTD- and F- out, twice | `fault`, and `good` again after the wires were back |
+| 5: only RTD- out, then only F- out | The temperature stays right and follows a hand on the sensor (26.4 to 29.0 °C and 30.6 to 32.2 °C) |
+| 5: the 10 seconds after a fault | The shortest fault gave 10 records with `fault`, then `good` again |
+| 5: loosening wires, before the jump rule | While RTD- and F- came out, six wrong records were `good`: 49 instead of 25 °C once, and 33 to 91 instead of 32 °C five times |
+| 5: loosening the wire at F+ and RTD+ slowly, with the jump rule | One record was 1.9 °C too low and `good`. Then the converter noticed the fault itself. **So the jump rule has not had to act on the board yet.** A test feeds it the wrong values of the row above |
+| 6: chip-select wire moved to all six pins | The temperature came in signals 2001 to 2006 in turn, and only there |
+
+The board was started 14 times during the wire moves, and the records of each start arrived without a gap. The new thread used at most 536 of its 2,048 bytes of stack.
 
 ---
 
