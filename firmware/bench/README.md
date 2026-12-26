@@ -1,6 +1,6 @@
-# FRDM bench tests (S-164, S-169, S-170, S-171, S-172)
+# FRDM bench tests (S-164, S-169, S-170, S-171, S-172, S-173)
 
-How to test the FRDM's connection against Mosquitto on a PC, its contact inputs (section 6) and its PT100s (section 7). For the bench only: a site uses its own broker, certificates and hardware-protected keys.
+How to test the FRDM's connection against Mosquitto on a PC, its contact inputs (section 6), its PT100s (section 7) and its network at startup (section 8). For the bench only: a site uses its own broker, certificates and hardware-protected keys.
 
 Keep the certificates, the keys, the board's request and every address **outside the repository**.
 
@@ -69,7 +69,7 @@ Save what the reader prints, then:
 2. Unplug the board's Ethernet cable for 5 minutes and plug it in again.
 3. Stop the broker, reset the board, and start the broker.
 
-Each time the board must connect again by itself. Decode the saved messages (`backend/tankapi/records.py`) and check that no sequence number is missing within a boot ID. Repeats are allowed after a reset. Start the reader with `-i bench-check -c` and before the board sends, or the broker accepts messages that nobody saves.
+Each time the board must connect again by itself. Decode the saved messages (`backend/tankapi/records.py`) and check that no sequence number is missing within a boot ID. Repeats are allowed after a reset. Start the reader with `-i bench-check -c` and before the board sends, or the broker accepts messages that nobody saves. Let only one reader with that name run. A second one, for example left over from an earlier test, takes over the connection and swallows messages.
 
 ## 6. Contacts (S-170, S-171)
 
@@ -106,3 +106,13 @@ What the line of a fault says:
 Other flags can show while a wire is being moved.
 
 The line `temperatures:` comes every 30 seconds. `late` must stay at 0.
+
+## 8. Network at startup (S-173)
+
+Checks that the first network message goes out at every start. Repeat it after every change of the Zephyr version, the network driver or the patches in `firmware/patches/`. It needs the network cable, but no broker.
+
+1. Start the board 40 times, with at least 6 seconds each time. The reset button does it, or this command: `LinkServer probe '#1' wiretimedreset 50`.
+2. Each time, `network address obtained` must come within 2 seconds after `Link speed`.
+3. The line `abandoning 1 outstanding transmit frames` must never come after `Link speed`. It means that a message got stuck.
+
+Fewer starts are not enough: the fault is a matter of timing, and with some builds it came at only one start in ten.
