@@ -1,0 +1,44 @@
+Tank-AI's own fix, not from Zephyr (S-173).
+
+drivers: ethernet: nxp_enet_qos: wait between two MAC register writes
+
+When the link comes up, eth_nxp_enet_qos_phy_cb() writes MAC_CONFIGURATION
+twice within about 0.5 us: first with the transmitter and receiver off, then
+with the new speed and both on. The MAC can lose the second write. The
+register then reads as written, but the transmitter stays off, and the first
+message waits until the driver gives up on it.
+
+The two writes came with Zephyr commit b099a89cf ("reclaim TX resources on
+link drop"). Leave enough time between them.
+
+On the FRDM-MCXN947 the first message got stuck in 13 of 35 starts without
+this time, and in 0 of 40 with at least 1.2 us.
+---
+ drivers/ethernet/eth_nxp_enet_qos/eth_nxp_enet_qos.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/ethernet/eth_nxp_enet_qos/eth_nxp_enet_qos.c b/drivers/ethernet/eth_nxp_enet_qos/eth_nxp_enet_qos.c
+index 3c34f84f2..a0c9330ab 100644
+--- a/drivers/ethernet/eth_nxp_enet_qos/eth_nxp_enet_qos.c
++++ b/drivers/ethernet/eth_nxp_enet_qos/eth_nxp_enet_qos.c
+@@ -38,6 +38,12 @@ static const uint32_t rx_desc_refresh_flags =
+ 
+ #define ENET_QOS_TX_FLUSH_TIMEOUT_US 1000U
+ 
++/* The MAC needs up to four cycles of its transmit and receive clocks to take
++ * over a register write, 1.6 us at 10 Mbit/s. It loses a second write to the
++ * same register that comes earlier, although the register reads as written.
++ */
++#define ENET_QOS_MAC_WRITE_GAP_US 10U
++
+ #if defined(CONFIG_PTP_CLOCK_NXP_ENET_QOS)
+ #define RX_TIMESTAMP_CONTEXT_RETRIES        10U
+ #define RX_TIMESTAMP_CONTEXT_RETRY_DELAY_US 1U
+@@ -308,6 +314,7 @@ static void eth_nxp_enet_qos_phy_cb(const struct device *phy,
+ 		base->MAC_CONFIGURATION & ~(ENET_QOS_REG_PREP(MAC_CONFIGURATION, TE, 0b1) |
+ 					    ENET_QOS_REG_PREP(MAC_CONFIGURATION, RE, 0b1));
+ 	base->MAC_CONFIGURATION = mac_configuration;
++	k_busy_wait(ENET_QOS_MAC_WRITE_GAP_US);
+ 
+ 	if (PHY_LINK_IS_SPEED_10M(state->speed)) {
+ 		LOG_DBG("Link Speed reduced to 10MBit");

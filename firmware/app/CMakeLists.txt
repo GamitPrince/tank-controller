@@ -8,8 +8,9 @@ project(tank_firmware)
 set(FIRMWARE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
 include(${FIRMWARE_DIR}/cmake/tank_app_sources.cmake)
 
-# The Ethernet PHY driver needs our patches (S-168). Without them a board can
-# stay offline after its cable is reconnected, so do not build such an image.
+# The board's Ethernet drivers need our patches. Without them a board can stay
+# offline after its cable is reconnected (S-168) or lose its first network
+# messages after a start (S-173), so do not build such an image.
 if(CONFIG_PHY_GENERIC_MII)
   file(GLOB zephyr_patches ${FIRMWARE_DIR}/patches/*.patch)
   foreach(patch ${zephyr_patches})
