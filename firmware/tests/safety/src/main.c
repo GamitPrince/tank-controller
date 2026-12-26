@@ -10,8 +10,11 @@
  *
  * "Stuck" is covered in both of its forms: a channel held in the asserted
  * state, which must be reported as asserted rather than smoothed away, and a
- * channel that never settles or stops being sampled, which must stop being
- * reported as live.
+ * channel that stops being sampled, which must stop being reported as live.
+ *
+ * S-171 adds the contact that is not steady: one that flickers reads as a live
+ * alarm, whatever its rhythm, and an alarm ends only when the contact stays
+ * closed.
  */
 
 #include <zephyr/ztest.h>
@@ -25,6 +28,12 @@
 
 /* Enough scans to prove a state keeps being reported, without being slow. */
 #define SCANS_PER_HOLD 20U
+
+/* The board samples every contact this often (S-170). */
+#define SAMPLE_MS 10U
+
+/* Short breaks to try one after the other. */
+#define BREAKS 5U
 
 /* Raw input level that means `asserted` on a channel with this contact sense. */
 static bool raw_input_for(const struct tank_level_switch_config *config, bool asserted)
@@ -203,27 +212,137 @@ static uint32_t chatter(struct tank_level_switch *sw, uint32_t from_ms, uint32_t
 	return now;
 }
 
-ZTEST(safety_level_switch, test_an_input_that_never_settles_confirms_nothing)
+ZTEST(safety_level_switch, test_a_contact_that_never_settles_reads_as_alarm)
 {
 	for (size_t i = 0; i < tank_level_switch_config_count(); i++) {
 		struct tank_level_switch sw = reader_for(i);
 		const uint32_t now = chatter(&sw, 0U, SCANS_PER_HOLD);
 		const struct tank_level_switch_status status = status_at(&sw, now);
 
-		zassert_equal(status.state, TANK_SWITCH_UNKNOWN,
-			      "signal %u confirmed a state from a chattering input",
+		zassert_equal(status.state, TANK_SWITCH_ASSERTED,
+			      "signal %u flickers from the start and shows no alarm",
 			      status.signal_id);
-		zassert_false(status.live, "a chattering channel has no live state");
+		zassert_true(status.live, "a flickering contact is a live alarm");
 	}
 }
 
-ZTEST(safety_level_switch, test_a_confirmed_state_stops_being_live_when_it_stops_being_confirmed)
+/* How long a flickering contact is open and closed in turn, in milliseconds. */
+struct flicker {
+	uint32_t open_ms;
+	uint32_t closed_ms;
+	uint32_t duration_ms;
+};
+
+static const struct flicker flickers[] = {
+    {140U, 10U, 5000U},	 {180U, 20U, 5000U}, {10U, 10U, 5000U},	   {190U, 190U, 5000U},
+    {250U, 250U, 5000U}, {10U, 140U, 5000U}, {200U, 1980U, 9000U}, {10U, 1980U, 50000U}};
+
+/*
+ * Healthy at first, then flickering. The alarm must come as soon as the breaks
+ * add up to the debounce window, not before, and every later sample must still
+ * read as a live alarm.
+ */
+static void check_flicker(struct tank_level_switch *sw, const struct flicker *f)
+{
+	const uint32_t start = hold(sw, false, 0U, sw->config.debounce_ms) + SAMPLE_MS;
+	uint32_t opened_ms = 0U;
+	bool alarm = false;
+
+	for (uint32_t t = 0U; t < f->duration_ms; t += SAMPLE_MS) {
+		const bool open = (t % (f->open_ms + f->closed_ms)) < f->open_ms;
+		struct tank_level_switch_status status;
+
+		alarm = alarm || (open && (opened_ms >= sw->config.debounce_ms));
+		zassert_ok(
+		    tank_level_switch_sample(sw, raw_input_for(&sw->config, open), start + t));
+		status = status_at(sw, start + t);
+		zassert_equal(status.state, alarm ? TANK_SWITCH_ASSERTED : TANK_SWITCH_CLEAR,
+			      "signal %u, open %u ms, closed %u ms: wrong state after %u ms",
+			      status.signal_id, f->open_ms, f->closed_ms, t);
+		zassert_true(status.live, "a contact that is sampled has a live state");
+		opened_ms += open ? SAMPLE_MS : 0U;
+	}
+	zassert_true(alarm, "open %u ms, closed %u ms gave no alarm", f->open_ms, f->closed_ms);
+}
+
+ZTEST(safety_level_switch, test_a_flickering_contact_becomes_a_live_alarm_and_stays_one)
+{
+	for (size_t i = 0; i < tank_level_switch_config_count(); i++) {
+		for (size_t f = 0; f < ARRAY_SIZE(flickers); f++) {
+			struct tank_level_switch sw = reader_for(i);
+
+			check_flicker(&sw, &flickers[f]);
+		}
+	}
+}
+
+ZTEST(safety_level_switch, test_short_breaks_far_apart_change_nothing)
+{
+	for (size_t i = 0; i < tank_level_switch_config_count(); i++) {
+		struct tank_level_switch sw = reader_for(i);
+		const uint32_t interval = sw.config.scan_interval_ms;
+		uint32_t now = hold(&sw, false, 0U, sw.config.debounce_ms);
+
+		for (uint32_t n = 0U; n < BREAKS; n++) {
+			now =
+			    hold(&sw, true, now + interval, sw.config.debounce_ms - 2U * interval);
+			zassert_equal(status_at(&sw, now).state, TANK_SWITCH_CLEAR,
+				      "signal %u: break %u gave an alarm", sw.config.signal_id, n);
+			zassert_true(status_at(&sw, now).live);
+			now = hold(&sw, false, now + interval, TANK_LEVEL_SWITCH_CLEAR_HOLD_MS);
+		}
+	}
+}
+
+ZTEST(safety_level_switch, test_an_alarm_ends_only_when_the_contact_stays_closed)
+{
+	for (size_t i = 0; i < tank_level_switch_config_count(); i++) {
+		struct tank_level_switch sw = reader_for(i);
+		const uint32_t interval = sw.config.scan_interval_ms;
+		uint32_t now = hold(&sw, true, 0U, sw.config.debounce_ms);
+
+		/* Closed for almost long enough, then one short break, twice. */
+		for (uint32_t n = 0U; n < 2U; n++) {
+			now = hold(&sw, false, now + interval,
+				   TANK_LEVEL_SWITCH_CLEAR_HOLD_MS - interval);
+			zassert_equal(status_at(&sw, now).state, TANK_SWITCH_ASSERTED,
+				      "signal %u: the alarm ended too early", sw.config.signal_id);
+			zassert_true(status_at(&sw, now).live, "the alarm is still current");
+			now = hold(&sw, true, now + interval, 0U);
+		}
+
+		now = hold(&sw, false, now + interval, TANK_LEVEL_SWITCH_CLEAR_HOLD_MS);
+		zassert_equal(status_at(&sw, now).state, TANK_SWITCH_CLEAR,
+			      "signal %u: the alarm did not end by itself", sw.config.signal_id);
+		zassert_true(status_at(&sw, now).live);
+	}
+}
+
+ZTEST(safety_level_switch, test_a_gap_in_the_samples_does_not_count_as_closed)
+{
+	for (size_t i = 0; i < tank_level_switch_config_count(); i++) {
+		struct tank_level_switch sw = reader_for(i);
+		const uint32_t interval = sw.config.scan_interval_ms;
+		uint32_t now = hold(&sw, true, 0U, sw.config.debounce_ms);
+
+		now = hold(&sw, false, now + interval, 0U);
+		/* Nobody looked at the contact in this time. */
+		now = hold(&sw, false, now + TANK_LEVEL_SWITCH_CLEAR_HOLD_MS, 0U);
+		zassert_equal(status_at(&sw, now).state, TANK_SWITCH_ASSERTED,
+			      "signal %u: an alarm ended unseen", sw.config.signal_id);
+
+		now = hold(&sw, false, now, TANK_LEVEL_SWITCH_CLEAR_HOLD_MS);
+		zassert_equal(status_at(&sw, now).state, TANK_SWITCH_CLEAR);
+	}
+}
+
+ZTEST(safety_level_switch, test_a_confirmed_state_stops_being_live_when_sampling_stops)
 {
 	for (size_t i = 0; i < tank_level_switch_config_count(); i++) {
 		struct tank_level_switch sw = reader_for(i);
 		const uint32_t confirmed_at = hold(&sw, true, 0U, sw.config.debounce_ms);
 
-		/* Chatter after a confirmed state: the state is kept, not re-confirmed. */
+		/* Chatter after an alarm: the alarm is kept. */
 		const uint32_t chattered =
 		    chatter(&sw, confirmed_at + sw.config.scan_interval_ms, SCANS_PER_HOLD);
 		const uint32_t later = chattered + stale_after(&sw);
@@ -232,7 +351,7 @@ ZTEST(safety_level_switch, test_a_confirmed_state_stops_being_live_when_it_stops
 		zassert_equal(status.state, TANK_SWITCH_ASSERTED,
 			      "signal %u lost its last confirmed state", status.signal_id);
 
-		/* Sampling stops altogether: the same rule covers a dead scan loop. */
+		/* Sampling stops altogether, as with a dead scan loop. */
 		status = status_at(&sw, later);
 		zassert_equal(status.state, TANK_SWITCH_ASSERTED, "the last state is still known");
 		zassert_false(status.live, "signal %u showed a stale state as live",

@@ -24,8 +24,6 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Known issues
 
-- A safety or alarm contact that flickers can read as healthy (found in S-170). A normally closed contact that opens but keeps closing for a moment, like a loose terminal, can keep its last healthy state and is shown as live. The code dates from S-022; the fix is S-171 and needs the EE's approval. The hardwired safety chain does not depend on this code.
-
 - The FRDM's first network message often gets stuck at startup (S-168). The Ethernet driver gives up on it, and the board gets its address after about 12 seconds instead of 2 to 3. The cause is not found; scanning and logging are not affected.
 
 ### Changed
@@ -37,6 +35,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 - Applied three pending Dependabot updates as a reviewed story (S-160), since `.github/workflows/*` and `pr-policy.yml` need a spec and Dependabot's own branches don't match `pr-policy`'s required `feature|bugfix|hotfix/S-xxx` naming: seven GitHub Actions bumped to their latest versions, all GitHub-owned (`actions/checkout` v4→v7, `actions/cache` v4→v6, `actions/github-script` v7→v9) across `backend-docker.yml`, `ci.yml`, `interfaces-review.yml`, `pr-policy.yml` and `terraform.yml`; `firmware/requirements-dev.txt`'s `PyYAML` 6.0.4→6.0.5; and from the simulator's dependency group, `PyYAML` 6.0.4→6.0.5 and `ruff` 0.17.6→0.17.8. **`cbor2` was not bumped**: Dependabot's simulator group also proposed 5.9.0→6.3.0 with the `pyproject.toml` ceiling widened from `<6` to `<7`, which was declined and reverted before merging — cbor2 stays pinned at 5.9.0 for all of Phase 1 by the tech lead's decision (S-142, PR #279, 7 Dec 2026): 6.x is a major version of the library that writes the records `interfaces/records.cddl` describes, and firmware, simulator and the backend move together or not at all (ADR-0004 decision 6, S-028). Verified: firmware CI passes (236/236 test cases, 96.0% line coverage) and simulator CI passes (276 tests, 98.7% coverage, cbor2 held at 5.9.0 with no dependency-resolver conflict); all five workflow YAML files still parse.
 
 ### Fixed
+
+- A safety or alarm contact that flickers reads as alarm, and a short alarm is no longer missing from the records (S-171, `firmware/src/safety/level_switch.c`). A normally closed contact that opened and closed faster than its 0.2 s debounce, like a loose terminal, kept reading healthy and live. An alarm shorter than a second could fall between two records. Now the breaks add up: at 0.2 s in total the contact is an alarm, and it is healthy again only after 2 s closed without a break. An equipment contact that flickers keeps its last state, and its records say `stale` after 9 s. The EE confirms the 2 s and the adding up with the approval of this change. Checked on the real board: of 100 alarms shorter than a second, the old code missed 56 and the new one none. The hardwired safety chain does not depend on this code.
 
 - The FRDM's Ethernet comes back by itself when the cable is reconnected or plugged in after boot (S-168, closes the known issue of S-159). `firmware/patches/` carries Zephyr's own fix for its PHY driver, `firmware/scripts/apply_zephyr_patches.sh` applies it to the pinned Zephyr, `firmware/ci.sh` runs that, and a board build stops with a clear message if the patch is missing. Checked on the real board. The board also has one fixed MAC address now, made from the chip's ID, instead of a new random one at every start.
 

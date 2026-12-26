@@ -2,8 +2,9 @@
  * ztest suite for the application boot (S-060) on native_sim's flash
  * simulator: every Phase 1 input is set up from the signal-list tables in
  * scan order, scans start without any network, an unsampled input is never
- * given a value, a change of the contacts (S-170) and the measured temperatures
- * (S-172) reach the log, and bad configuration is refused.
+ * given a value, a change of the contacts (S-170), an alarm that comes and goes
+ * between two records (S-171) and the measured temperatures (S-172) reach the
+ * log, and bad configuration is refused.
  */
 
 #include <errno.h>
@@ -27,6 +28,13 @@
 #define CONTACT_PERIOD_MS 10U
 /* Longer than the equipment contacts' 5 s debounce. */
 #define CONTACTS_SETTLE_MS 5500U
+/* The application's record period. */
+#define RECORD_MS 1000U
+/* The shortest alarm that must be reported: the 200 ms debounce and a sample. */
+#define SHORT_ALARM_MS 210U
+/* Alarms start at this many moments, spread evenly over a second. */
+#define MOMENTS 10U
+#define ALARM_EVERY_MS 3000U
 /* The signal list's one second, after the first round at half of it. */
 #define TEMPERATURES_SETTLE_MS 1100U
 #define MISSING_CHIP_SELECT 3U
@@ -153,6 +161,53 @@ ZTEST(app_tank_app, test_a_change_of_the_contacts_reaches_the_log)
 	tank_app_log_progress(&app);
 	zassert_ok(tank_app_stop(&app));
 	check_newest_logged_contacts(true);
+}
+
+static bool every_alarm_is_reported(const struct tank_scan *scan)
+{
+	for (size_t i = FIRST_CONTACT; i < scan->count; i++) {
+		const struct tank_scan_reading *r = &scan->r[i];
+
+		if ((r->id < FIRST_EQUIPMENT_ID) &&
+		    ((r->q != TANK_QUALITY_GOOD) || (r->val != 1))) {
+			return false;
+		}
+	}
+	return true;
+}
+
+ZTEST(app_tank_app, test_a_short_alarm_is_in_the_log_whenever_it_starts)
+{
+	struct tank_app_config cfg = config();
+	uint32_t opened_at[MOMENTS];
+	uint32_t records[MOMENTS] = {0U};
+
+	cfg.scan_period_ms = RECORD_MS;
+	cfg.sample_contact = sample_test_contact;
+	cfg.contact_period_ms = CONTACT_PERIOD_MS;
+	contacts_closed = true;
+	zassert_ok(tank_app_start(&app, &cfg));
+	k_msleep(CONTACTS_SETTLE_MS);
+	for (size_t i = 0U; i < MOMENTS; i++) {
+		opened_at[i] = k_uptime_get_32();
+		contacts_closed = false;
+		k_msleep(SHORT_ALARM_MS);
+		contacts_closed = true;
+		k_msleep(ALARM_EVERY_MS + RECORD_MS / MOMENTS - SHORT_ALARM_MS);
+	}
+	zassert_ok(tank_app_stop(&app));
+
+	while (tank_flash_log_read_next(&app.log, &item) == 0) {
+		for (size_t i = 0U; i < MOMENTS; i++) {
+			if ((item.scan.up_ms - opened_at[i] < ALARM_EVERY_MS) &&
+			    every_alarm_is_reported(&item.scan)) {
+				records[i]++;
+			}
+		}
+	}
+	for (size_t i = 0U; i < MOMENTS; i++) {
+		zassert_within(records[i], 2U, 1U, "alarm %zu is in %u records", i, records[i]);
+	}
 }
 
 /* What CS1 to CS6 measure: 10, 40, 70, 100, 130 and 160 degC. */

@@ -4,7 +4,8 @@
  * The spec's test plan asks, on native_sim with simulated optocoupler inputs,
  * for each channel on and off, all seven at once, chatter shorter than the
  * debounce (suppressed), chatter longer than it (reported) and a channel that
- * never settles. Every case is driven from the generated contract table, so
+ * never settles. S-171 adds that a flickering contact does not stay live.
+ * Every case is driven from the generated contract table, so
  * the ids, channels, contact senses and debounce figures come from
  * interfaces/signals-v1.yaml and are never written into this file.
  *
@@ -209,6 +210,7 @@ ZTEST(equipment_status, test_a_pulse_shorter_than_the_debounce_is_suppressed)
 		zassert_equal(status_at(&sw, now).state, TANK_SWITCH_CLEAR,
 			      "signal %u reported a pulse shorter than its debounce",
 			      sw.config.signal_id);
+		zassert_true(status_at(&sw, now).live, "one short pulse changes nothing");
 	}
 }
 
@@ -246,6 +248,50 @@ ZTEST(equipment_status, test_an_input_that_never_settles_confirms_nothing)
 			      status.signal_id);
 		zassert_false(status.live, "a chattering channel has no live state");
 	}
+}
+
+ZTEST(equipment_status, test_a_flickering_contact_keeps_its_state_but_not_as_live)
+{
+	for (size_t i = 0; i < tank_equipment_status_config_count(); i++) {
+		struct tank_level_switch sw = reader_for(i);
+		const uint32_t interval = sw.config.scan_interval_ms;
+		const uint32_t steady_until = hold(&sw, true, 0U, sw.config.debounce_ms);
+		const uint32_t window = tank_level_switch_live_window_ms(&sw.config);
+		uint32_t now = steady_until;
+
+		for (uint32_t scan = 0; scan < SCANS_PER_HOLD; scan++) {
+			now += interval;
+			zassert_ok(tank_level_switch_sample(&sw, (scan % 2U) == 1U, now));
+			zassert_equal(status_at(&sw, now).state, TANK_SWITCH_ASSERTED,
+				      "signal %u lost its last state", sw.config.signal_id);
+			zassert_equal(status_at(&sw, now).live, (now - steady_until) <= window,
+				      "signal %u is wrong after %u ms", sw.config.signal_id,
+				      now - steady_until);
+		}
+
+		/* Steady again: live once the state has held for the debounce. */
+		now = hold(&sw, false, now + interval, sw.config.debounce_ms - interval);
+		zassert_false(status_at(&sw, now).live, "signal %u is live too early",
+			      sw.config.signal_id);
+		now = hold(&sw, false, now + interval, 0U);
+		zassert_equal(status_at(&sw, now).state, TANK_SWITCH_CLEAR);
+		zassert_true(status_at(&sw, now).live);
+	}
+}
+
+/* The millisecond counter starts again after 49 days. A pump may run longer. */
+ZTEST(equipment_status, test_a_state_that_holds_for_weeks_stays_live)
+{
+	struct tank_level_switch sw = reader_for(0);
+	const uint32_t interval = sw.config.scan_interval_ms;
+	const uint32_t steady = hold(&sw, true, 0U, sw.config.debounce_ms);
+
+	for (uint64_t now = steady; now < (uint64_t)UINT32_MAX + steady; now += interval) {
+		zassert_ok(tank_level_switch_sample(&sw, true, (uint32_t)now));
+		zassert_true(status_at(&sw, (uint32_t)now).live, "not live after %llu ms",
+			     (unsigned long long)now);
+	}
+	zassert_equal(sw.confirmed, TANK_SWITCH_ASSERTED);
 }
 
 ZTEST(equipment_status, test_a_confirmed_state_stops_being_live_when_sampling_stops)
