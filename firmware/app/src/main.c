@@ -3,11 +3,12 @@
  *
  * Starts acquisition and logging after hardware initialisation, with or
  * without a network (decided 26 Nov 2026), reads the contacts from the board's
- * pins where it describes them (S-170), then sends the log to the broker
- * over MQTT and TLS (S-164), or on a board without that to the ESP32 over the
- * devicetree's chosen tank,esp32-uart; see tank_app.h. The flash log's
- * partition is the chosen tank,log-partition. Without a device ID, a broker or
- * usable certificates the records are still logged, just not sent.
+ * pins (S-170) and the PT100s from their converters (S-172) where it describes
+ * them, then sends the log to the broker over MQTT and TLS (S-164), or on a
+ * board without that to the ESP32 over the devicetree's chosen tank,esp32-uart;
+ * see tank_app.h. The flash log's partition is the chosen tank,log-partition.
+ * Without a device ID, a broker or usable certificates the records are still
+ * logged, just not sent.
  */
 
 #include <zephyr/kernel.h>
@@ -26,6 +27,9 @@
 #include <zephyr/storage/flash_map.h>
 
 #include "device_certs.h"
+#endif
+#ifdef CONFIG_TANK_PT100_INPUTS
+#include "max31865_spi.h"
 #endif
 #ifdef CONFIG_TANK_MQTT_UPLINK
 #include "mqtt_publisher.h"
@@ -51,6 +55,13 @@ LOG_MODULE_REGISTER(tank_main);
 #define SAMPLE_CONTACT tank_digital_inputs_sample
 #else
 #define SAMPLE_CONTACT NULL
+#endif
+
+/* Measures with the PT100 converters, or NULL on a board that has none. */
+#ifdef CONFIG_TANK_PT100_INPUTS
+#define MEASURE_TEMPERATURES tank_max31865_spi_round
+#else
+#define MEASURE_TEMPERATURES NULL
 #endif
 
 /* One consolidated record per second (decided 26 Nov 2026). */
@@ -198,6 +209,7 @@ int main(void)
 	    .clock_agreement_limit_ms = CLOCK_AGREEMENT_LIMIT_MS,
 	    .sample_contact = SAMPLE_CONTACT,
 	    .contact_period_ms = CONTACT_PERIOD_MS,
+	    .measure_temperatures = MEASURE_TEMPERATURES,
 	    .esp32_uart = have_id ? ESP32_UART : NULL,
 	    .device_id = have_id ? device_id : NULL,
 	    .uplink = uplink_cfg,

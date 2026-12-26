@@ -5,6 +5,11 @@ config TANK_DIGITAL_INPUTS
 	default y
 	depends on GPIO && DT_HAS_TANK_DIGITAL_INPUTS_ENABLED
 
+config TANK_PT100_INPUTS
+	bool "Read the PT100s through their MAX31865 converters (S-172)"
+	default y
+	depends on SPI && DT_HAS_MAXIM_MAX31865_ENABLED
+
 if NETWORKING
 
 config TANK_SNTP_SERVER

@@ -157,6 +157,19 @@ static int start_sampling(struct tank_app *app, const struct tank_app_config *cf
 	return tank_contact_sampler_start(&app->sampling, &sampler_cfg);
 }
 
+static int start_measuring(struct tank_app *app, const struct tank_app_config *cfg)
+{
+	const struct tank_temperature_sampler_config sampler_cfg = {
+	    .sensors = app->temperatures,
+	    .count = app->sources.temperature_count,
+	    .lock = &app->inputs_lock,
+	    .measure = cfg->measure_temperatures,
+	    /* One round reads them all; the signal list gives them all one rate. */
+	    .period_ms = app->temperatures[0].config.update_rate_ms};
+
+	return tank_temperature_sampler_start(&app->measuring, &sampler_cfg);
+}
+
 int tank_app_start_uplink(struct tank_app *app, tank_log_send_fn send_fn, void *ctx,
 			  const struct tank_uplink_service_config *cfg)
 {
@@ -250,6 +263,9 @@ int tank_app_start(struct tank_app *app, const struct tank_app_config *cfg)
 	if (cfg->sample_contact != NULL) {
 		err = boot_step("contact sampler", start_sampling(app, cfg));
 	}
+	if (cfg->measure_temperatures != NULL) {
+		err = first_error(err, boot_step("temperature sampler", start_measuring(app, cfg)));
+	}
 	if (cfg->esp32_uart != NULL) {
 		err = first_error(err, start_esp32_uplink(app, cfg));
 	}
@@ -263,6 +279,7 @@ void tank_app_log_progress(const struct tank_app *app)
 {
 	const struct tank_scan_service_stats *s;
 	const struct tank_contact_sampler_stats *c;
+	const struct tank_temperature_sampler_stats *t;
 	const struct tank_uplink_service_stats *u;
 
 	if (app == NULL) {
@@ -275,6 +292,11 @@ void tank_app_log_progress(const struct tank_app *app)
 		c = tank_contact_sampler_stats(&app->sampling);
 		LOG_INF("contacts: %u rounds, %u late, longest gap %u ms, %u errors", c->rounds,
 			c->late, c->longest_gap_ms, c->errors);
+	}
+	if (app->measuring.tid != NULL) {
+		t = tank_temperature_sampler_stats(&app->measuring);
+		LOG_INF("temperatures: %u rounds, %u late, longest round %u ms, %u faults",
+			t->rounds, t->late, t->longest_round_ms, t->faults);
 	}
 	if (app->forwarding.tid == NULL) {
 		return;
@@ -299,6 +321,9 @@ int tank_app_stop(struct tank_app *app)
 	}
 	if (app->sampling.tid != NULL) {
 		(void)tank_contact_sampler_stop(&app->sampling);
+	}
+	if (app->measuring.tid != NULL) {
+		(void)tank_temperature_sampler_stop(&app->measuring);
 	}
 	return tank_scan_service_stop(&app->scan);
 }

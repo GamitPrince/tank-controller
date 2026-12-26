@@ -52,6 +52,10 @@
 	 * One MAX31865 per PT100 (3-wire, PT100, 430 ohm reference [Confirm] the
 	 * fitted reference resistor with the EE). reg is the chip-select index;
 	 * which tank position each chip select reads is the signal list's.
+	 *
+	 * The filter is for 50 Hz mains [Confirm]. The thresholds are the codes of
+	 * -50 and 300 degC with 430 ohm [Confirm]. Beyond them the reading is a
+	 * fault, and a broken RTD- wire shows in no other way (S-172).
 	 */
 	pt100_cs1: max31865@0 {
 		compatible = "maxim,max31865";
@@ -60,6 +64,9 @@
 		resistance-at-zero = <100>;
 		resistance-reference = <430>;
 		maxim,3-wire;
+		filter-50hz;
+		low-threshold = <6120>;
+		high-threshold = <16159>;
 	};
 
 	pt100_cs2: max31865@1 {
@@ -69,6 +76,9 @@
 		resistance-at-zero = <100>;
 		resistance-reference = <430>;
 		maxim,3-wire;
+		filter-50hz;
+		low-threshold = <6120>;
+		high-threshold = <16159>;
 	};
 
 	pt100_cs3: max31865@2 {
@@ -78,6 +88,9 @@
 		resistance-at-zero = <100>;
 		resistance-reference = <430>;
 		maxim,3-wire;
+		filter-50hz;
+		low-threshold = <6120>;
+		high-threshold = <16159>;
 	};
 
 	pt100_cs4: max31865@3 {
@@ -87,6 +100,9 @@
 		resistance-at-zero = <100>;
 		resistance-reference = <430>;
 		maxim,3-wire;
+		filter-50hz;
+		low-threshold = <6120>;
+		high-threshold = <16159>;
 	};
 
 	pt100_cs5: max31865@4 {
@@ -96,6 +112,9 @@
 		resistance-at-zero = <100>;
 		resistance-reference = <430>;
 		maxim,3-wire;
+		filter-50hz;
+		low-threshold = <6120>;
+		high-threshold = <16159>;
 	};
 
 	pt100_cs6: max31865@5 {
@@ -105,6 +124,9 @@
 		resistance-at-zero = <100>;
 		resistance-reference = <430>;
 		maxim,3-wire;
+		filter-50hz;
+		low-threshold = <6120>;
+		high-threshold = <16159>;
 	};
 };
 
