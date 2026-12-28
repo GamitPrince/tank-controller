@@ -101,7 +101,7 @@ None. Signal IDs, channels, ranges and rates are read from `interfaces/signals-v
 5. A round fits into 100 ms, also with the slowest clock the chip may have.
 6. CI passes with the 80 % coverage gate, and the FRDM image builds.
 
-**Left for when there is an AD4111** (not part of this pull request, tracked in `PROJECT-STATUS.md`):
+**Left for the end of Phase 1** (tech lead, 28 Dec 2026): the test with a real AD4111 comes after the backend is complete, AWS included. It is not part of this pull request and is tracked in `PROJECT-STATUS.md`:
 
 7. **Bench:** at 4, 8, 12, 16 and 20 mA the record is within 0.1 mA of a multimeter in the loop, with quality `good`.
 8. **Bench:** a broken loop, and a chip without power, are `fault` and recover by themselves.
