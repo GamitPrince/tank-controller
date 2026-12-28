@@ -5,9 +5,9 @@
  * devicetree. Pins follow the pin plan bench-checked on the board on
  * 2026-12-11 (every pin responded; only CS1 has a module fitted so far).
  *
- * Input only. The six chip selects drive the MAX31865 modules and nothing
- * else; no pin here connects to, or can drive, the hardwired safety chain.
- * The 4-20 mA level inputs are not described here (a later story).
+ * Input only. The seven chip selects drive the MAX31865 modules and the AD4111
+ * (S-175) and nothing else; no pin here connects to, or can drive, the
+ * hardwired safety chain.
  */
 
 /*
@@ -46,7 +46,8 @@
 		   <&gpio4 1 GPIO_ACTIVE_LOW>,  /* CS3 D15 */
 		   <&gpio1 3 GPIO_ACTIVE_LOW>,  /* CS4 mikroBUS RST */
 		   <&gpio3 22 GPIO_ACTIVE_LOW>, /* CS5 mikroBUS MISO */
-		   <&gpio3 23 GPIO_ACTIVE_LOW>; /* CS6 mikroBUS CS */
+		   <&gpio3 23 GPIO_ACTIVE_LOW>, /* CS6 mikroBUS CS */
+		   <&gpio1 2 GPIO_ACTIVE_LOW>;  /* AD4111, D6 [Confirm] with the EE */
 
 	/*
 	 * One MAX31865 per PT100 (3-wire, PT100, 430 ohm reference [Confirm] the
@@ -127,6 +128,29 @@
 		filter-50hz;
 		low-threshold = <6120>;
 		high-threshold = <16159>;
+	};
+};
+
+/*
+ * The AD4111 for the two 4-20 mA loops (S-175), on the same bus. Its chip select
+ * is also the pin of the blue LED, which the application does not use. The chip's
+ * outputs GPO0 and GPO1 stay off.
+ */
+&flexcomm1_lpspi1 {
+	ad4111: ad4111@6 {
+		compatible = "tank,ad4111";
+		reg = <6>;
+		spi-max-frequency = <1000000>;
+
+		loop1: loop1 {
+			channel = <1>;	     /* Radar level */
+			current-input = <0>; /* IIN0+ and IIN0- [Confirm] with the EE */
+		};
+
+		loop2: loop2 {
+			channel = <2>;	     /* Pressure level */
+			current-input = <1>; /* IIN1+ and IIN1- [Confirm] with the EE */
+		};
 	};
 };
 

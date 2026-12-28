@@ -43,6 +43,8 @@ int tank_loop_level_init(struct tank_loop_level *level, const struct tank_loop_l
 	level->current_ma = 0.0f;
 	level->sampled_at_ms = 0U;
 	level->have_reading = false;
+	level->in_fault = false;
+	level->last_fault_ms = 0U;
 
 	return 0;
 }
@@ -56,6 +58,13 @@ int tank_loop_level_update(struct tank_loop_level *level, const struct tank_ad41
 	}
 
 	if (!tank_ad4111_reading_ok(reading) || current_is_failure(reading->current_ma)) {
+		level->in_fault = true;
+		level->last_fault_ms = now_ms;
+	} else if (elapsed_ms(now_ms, level->last_fault_ms) >= TANK_LOOP_LEVEL_FAULT_HOLD_MS) {
+		level->in_fault = false;
+	}
+
+	if (level->in_fault) {
 		level->quality = TANK_QUALITY_FAULT;
 		level->current_ma = 0.0f;
 	} else {

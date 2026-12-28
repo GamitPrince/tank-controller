@@ -3,8 +3,8 @@
  * simulator: every Phase 1 input is set up from the signal-list tables in
  * scan order, scans start without any network, an unsampled input is never
  * given a value, a change of the contacts (S-170), an alarm that comes and goes
- * between two records (S-171) and the measured temperatures (S-172) reach the
- * log, and bad configuration is refused.
+ * between two records (S-171), the measured temperatures (S-172) and the
+ * measured levels (S-175) reach the log, and bad configuration is refused.
  */
 
 #include <errno.h>
@@ -39,6 +39,7 @@
 #define TEMPERATURES_SETTLE_MS 1100U
 #define MISSING_CHIP_SELECT 3U
 #define CENTI_DEGC_TOLERANCE 2
+#define LEVEL_ROUNDS 5U
 
 static const uint16_t scan_order[] = {1001, 1002, 2001, 2002, 2003, 2004, 2005, 2006,
 				      3001, 3002, 3011, 3012, 3013, 3014, 3015, 3016,
@@ -256,6 +257,39 @@ ZTEST(app_tank_app, test_the_measured_temperatures_reach_the_log)
 	}
 }
 
+static void measure_test_loops(struct tank_ad4111_result *by_channel)
+{
+	rounds_measured++;
+	memset(by_channel, 0, TANK_AD4111_RESULTS * sizeof(*by_channel));
+	by_channel[1].reading = (struct tank_ad4111_reading){.channel = 1U, .current_ma = 12.5f};
+	by_channel[2] =
+	    (struct tank_ad4111_result){.err = -EIO, .reading = {.channel = 2U, .not_ready = true}};
+}
+
+ZTEST(app_tank_app, test_the_measured_levels_reach_the_log)
+{
+	struct tank_app_config cfg = config();
+	const struct tank_scan *newest;
+
+	cfg.measure_loops = measure_test_loops;
+	cfg.loop_period_ms = PERIOD_MS;
+	rounds_measured = 0U;
+	zassert_ok(tank_app_start(&app, &cfg));
+	k_msleep(LEVEL_ROUNDS * PERIOD_MS);
+	tank_app_log_progress(&app);
+	zassert_ok(tank_app_stop(&app));
+	zassert_within(rounds_measured, LEVEL_ROUNDS, 1U);
+	rounds_measured = 0U;
+	k_msleep(LEVEL_ROUNDS * PERIOD_MS);
+	zassert_equal(rounds_measured, 0U, "stopped with the application");
+
+	newest = newest_logged_scan();
+	zassert_equal(newest->r[0].q, TANK_QUALITY_GOOD);
+	zassert_equal(newest->r[0].val, 12500, "%d", newest->r[0].val);
+	zassert_equal(newest->r[1].q, TANK_QUALITY_FAULT);
+	zassert_false(newest->r[1].has_val);
+}
+
 ZTEST(app_tank_app, test_scanning_goes_on_without_the_sampler)
 {
 	struct tank_app_config cfg = config();
@@ -263,6 +297,11 @@ ZTEST(app_tank_app, test_scanning_goes_on_without_the_sampler)
 	cfg.sample_contact = sample_test_contact;
 	cfg.contact_period_ms = 0U;
 	zassert_equal(tank_app_start(&app, &cfg), -EINVAL, "contact sampler");
+	zassert_ok(tank_app_stop(&app), "the scan thread was running");
+
+	cfg = config();
+	cfg.measure_loops = measure_test_loops;
+	zassert_equal(tank_app_start(&app, &cfg), -EINVAL, "level sampler");
 	zassert_ok(tank_app_stop(&app), "the scan thread was running");
 }
 

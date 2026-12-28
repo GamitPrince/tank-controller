@@ -164,6 +164,24 @@ ZTEST(measurement_loop_level, test_each_chip_error_flag_is_a_fault_even_with_a_p
 	zassert_equal(status_of(&level, 0U).quality, TANK_QUALITY_FAULT);
 }
 
+ZTEST(measurement_loop_level, test_the_failure_limits)
+{
+	static const struct {
+		float ma;
+		enum tank_reading_quality quality;
+	} table[] = {{3.5f, TANK_QUALITY_FAULT},
+		     {3.7f, TANK_QUALITY_OUT_OF_RANGE},
+		     {20.9f, TANK_QUALITY_OUT_OF_RANGE},
+		     {21.5f, TANK_QUALITY_FAULT}};
+
+	for (size_t i = 0; i < ARRAY_SIZE(table); i++) {
+		struct tank_loop_level level = level_for(0);
+
+		feed(&level, table[i].ma, 0U);
+		zassert_equal(status_of(&level, 0U).quality, table[i].quality, "row %zu", i);
+	}
+}
+
 ZTEST(measurement_loop_level, test_a_fault_never_shows_the_previous_good_value)
 {
 	struct tank_loop_level level = level_for(0);
@@ -178,13 +196,44 @@ ZTEST(measurement_loop_level, test_a_fault_never_shows_the_previous_good_value)
 	zassert_within(s.current_ma, 0.0f, TOLERANCE_MA);
 }
 
-ZTEST(measurement_loop_level, test_a_fault_recovers_on_the_next_good_reading)
+ZTEST(measurement_loop_level, test_a_loop_stays_a_fault_until_the_hold_time_is_over)
 {
 	struct tank_loop_level level = level_for(0);
+	const uint32_t recovered = SCAN_MS + TANK_LOOP_LEVEL_FAULT_HOLD_MS;
+
+	feed(&level, 0.0f, SCAN_MS);
+	feed(&level, 10.0f, recovered - 1U);
+	zassert_equal(status_of(&level, recovered - 1U).quality, TANK_QUALITY_FAULT);
+	zassert_within(status_of(&level, recovered - 1U).current_ma, 0.0f, TOLERANCE_MA);
+	feed(&level, 10.0f, recovered);
+	zassert_equal(status_of(&level, recovered).quality, TANK_QUALITY_GOOD);
+	zassert_within(status_of(&level, recovered).current_ma, 10.0f, TOLERANCE_MA);
+}
+
+ZTEST(measurement_loop_level, test_every_fault_starts_the_hold_time_again)
+{
+	struct tank_loop_level level = level_for(0);
+	const uint32_t again = TANK_LOOP_LEVEL_FAULT_HOLD_MS / 2U;
 
 	feed(&level, 0.0f, 0U);
 	feed(&level, 10.0f, SCAN_MS);
-	zassert_equal(status_of(&level, SCAN_MS).quality, TANK_QUALITY_GOOD);
+	feed(&level, 0.0f, again);
+	feed(&level, 10.0f, TANK_LOOP_LEVEL_FAULT_HOLD_MS);
+	zassert_equal(status_of(&level, TANK_LOOP_LEVEL_FAULT_HOLD_MS).quality, TANK_QUALITY_FAULT);
+	feed(&level, 10.0f, again + TANK_LOOP_LEVEL_FAULT_HOLD_MS);
+	zassert_equal(status_of(&level, again + TANK_LOOP_LEVEL_FAULT_HOLD_MS).quality,
+		      TANK_QUALITY_GOOD);
+}
+
+ZTEST(measurement_loop_level, test_the_hold_time_survives_the_millisecond_counter_wrapping)
+{
+	struct tank_loop_level level = level_for(0);
+
+	feed(&level, 0.0f, UINT32_MAX - 500U);
+	feed(&level, 10.0f, 500U);
+	zassert_equal(status_of(&level, 500U).quality, TANK_QUALITY_FAULT);
+	feed(&level, 10.0f, TANK_LOOP_LEVEL_FAULT_HOLD_MS);
+	zassert_equal(status_of(&level, TANK_LOOP_LEVEL_FAULT_HOLD_MS).quality, TANK_QUALITY_GOOD);
 }
 
 ZTEST(measurement_loop_level, test_each_channel_is_independent)

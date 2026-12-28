@@ -1,0 +1,7 @@
+description: |
+  Simulated SPI bus with a simulated AD4111 (S-175, tests only). Zephyr defines
+  a device for every "vnd,spi" node itself, so it cannot be used.
+
+compatible: "vnd,fake-ad4111-bus"
+
+include: spi-controller.yaml

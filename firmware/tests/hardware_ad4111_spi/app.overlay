@@ -1,0 +1,35 @@
+/*
+ * An AD4111 on a simulated SPI bus (S-175), written as on the board. The loops
+ * are on other current inputs than their channel numbers, so a mix-up shows.
+ */
+/ {
+	test_spi: spi@f1000000 {
+		compatible = "vnd,fake-ad4111-bus";
+		reg = <0xf1000000 0x1000>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		cs-gpios = <&gpio0 27 GPIO_ACTIVE_LOW>,
+			   <&gpio0 4 GPIO_ACTIVE_LOW>,
+			   <&gpio0 14 GPIO_ACTIVE_LOW>,
+			   <&gpio0 3 GPIO_ACTIVE_LOW>,
+			   <&gpio0 22 GPIO_ACTIVE_LOW>,
+			   <&gpio0 23 GPIO_ACTIVE_LOW>,
+			   <&gpio0 2 GPIO_ACTIVE_LOW>;
+
+		ad4111@6 {
+			compatible = "tank,ad4111";
+			reg = <6>;
+			spi-max-frequency = <1000000>;
+
+			loop1 {
+				channel = <1>;
+				current-input = <3>;
+			};
+
+			loop2 {
+				channel = <2>;
+				current-input = <0>;
+			};
+		};
+	};
+};
