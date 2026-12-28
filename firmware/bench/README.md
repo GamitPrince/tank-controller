@@ -1,6 +1,6 @@
-# FRDM bench tests (S-164, S-169, S-170, S-171, S-172, S-173, S-174)
+# FRDM bench tests (S-164, S-169, S-170, S-171, S-172, S-173, S-174, S-175)
 
-How to test the FRDM's connection against Mosquitto on a PC, its contact inputs (section 6), its PT100s (section 7), its network at startup (section 8) and its device key (section 9). For the bench only: a site uses its own broker and certificates, and units with signed boot and a locked debug port.
+How to test the FRDM's connection against Mosquitto on a PC, its contact inputs (section 6), its PT100s (section 7), its network at startup (section 8), its device key (section 9) and its 4-20 mA inputs (section 10). For the bench only: a site uses its own broker and certificates, and units with signed boot and a locked debug port.
 
 Keep the certificates, the keys, the board's request and every address **outside the repository**.
 
@@ -134,3 +134,36 @@ Since S-174 the device key is encrypted with a key that only this chip can make.
 4. Load the normal image. The console shows `device key found` and `device certificates usable`.
 
 Check after every change of the Zephyr version or of the storage key code, before the image goes onto a board with a key you need: the same key must be found after 30 restarts, after a power cycle, and after loading the new image over the old one.
+
+## 10. 4-20 mA inputs (S-175)
+
+Checks that the board reads the two level loops through an AD4111. **Not done yet: there is no AD4111 on the bench.** The chip select and the inputs below are proposals the EE has to confirm.
+
+**Never put 24 V straight across a current input.** It destroys the AD4111. The transmitter or the current source must be in series, and nothing of the loop goes to the FRDM.
+
+| AD4111 | FRDM |
+|---|---|
+| SCLK, DIN, DOUT | SCK, MOSI, MISO of the PT100 converters |
+| CS | D6 (P1_2) |
+| Supply and ground | As the EE says |
+| IIN0+ and IIN0- | Loop 1, radar level (1001) |
+| IIN1+ and IIN1- | Loop 2, pressure level (1002) |
+
+1. Without the chip, the console shows `is a fault` once for each level, and the PT100s read as before.
+2. Fit the chip with the power off. Set 4, 8, 12, 16 and 20 mA. The console shows for example `level 1001 (input 1) reads 12000 uA`, and the records must be within 0.1 mA of a multimeter in the loop.
+3. Take a wire of the loop off. `is a fault` must come within a second. Put it back: `reads` comes 10 seconds after the last fault. Do the same with the chip's supply.
+4. Set 3.8 and 20.5 mA: `out-of-range` in the records, with the value. Set 3.5 and 21.5 mA: `fault` without one.
+5. Move the source to the other loop. The value must move to the other signal.
+6. Leave it for 10 minutes at 12 mA while the board sends, with a PT100 connected.
+
+What the line of a fault says:
+
+| Console | Meaning |
+|---|---|
+| `error 0` | The chip works. The current is below 3.6 or above 21 mA: near 0 is a broken loop |
+| `error -77` | No answer, or a garbled one: no chip, no supply, or a wrong SPI wire |
+| `error -5` | The answer is not an AD4111's, or it lost its settings. The next round sets it up again |
+| `error -116` | The chip answers but does not finish a measurement |
+| `error -19` | The SPI bus could not be set up |
+
+The line `levels:` comes every 30 seconds. `late` must stay at 0.

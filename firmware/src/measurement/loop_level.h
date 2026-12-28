@@ -18,6 +18,8 @@
  *   - an ADC or bus error, or a current beyond the transmitter failure limits
  *     (open circuit reads near 0 mA, a short or runaway near the top of the
  *     converter) is `fault`, and no value is reported;
+ *   - a loop stays `fault` until it has gone without one for the hold time
+ *     below, so a loose wire cannot switch between healthy and faulty (S-175);
  *   - a current between the failure limits and the signal's valid range (below
  *     4 mA or above 20 mA) is `out-of-range`; the current is still reported
  *     and never clamped, so a consumer sees how far out it sits;
@@ -49,6 +51,12 @@
 #define TANK_LOOP_LEVEL_FAULT_HIGH_MA 21.0f
 
 /*
+ * How long a loop must be without a fault before its value counts again
+ * (S-175), the same as for the PT100s (S-172). [Confirm] firmware choice.
+ */
+#define TANK_LOOP_LEVEL_FAULT_HOLD_MS 10000U
+
+/*
  * Updates that may be missed before a reading is reported stale.
  * [Confirm] firmware choice, same figure and reasoning as P1-06.
  */
@@ -71,6 +79,9 @@ struct tank_loop_level {
 	float current_ma;
 	uint32_t sampled_at_ms;
 	bool have_reading;
+	/* There was a fault, and the hold time after the last one is not over. */
+	bool in_fault;
+	uint32_t last_fault_ms;
 };
 
 /* What a caller may report for a channel. */

@@ -1,6 +1,6 @@
 /*
  * AD4111 24-bit ADC: data register and status byte decode for the 4-20 mA
- * current inputs.
+ * current inputs. Reading the chip over SPI is ad4111_spi.h.
  *
  * Story S-034 (P1-04). ADR-0002: radar level on AD4111 channel 1 and pressure
  * level on channel 2, input-only. ADR-0003: own small hardware-layer module,
@@ -18,9 +18,9 @@
  * 3:0 the channel the conversion belongs to). Unipolar coding is assumed:
  * code 0 is 0 mA and code 2^24 is the full-scale current.
  *
- * [Confirm] Full-scale current of the AD4111 current input and its coding
- * (datasheet check with the EE). It is a parameter here, not a constant, so
- * the figure lives in one place in the caller.
+ * The chip measures the current across its own 50 ohm resistor against its own
+ * 2.5 V reference, so code 2^24 stands for 50 mA (datasheet rev. B, "Data
+ * Output Coding"). The input is specified up to 24 mA.
  */
 
 #ifndef TANK_HARDWARE_AD4111_H_
@@ -28,6 +28,9 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+
+/* Code 2^24 with the internal reference: 2.5 V / 50 ohm. */
+#define TANK_AD4111_FULL_SCALE_MA 50.0f
 
 /* Channels used in Phase 1 (ADR-0002: two of the four current inputs). */
 #define TANK_AD4111_CHANNEL_MIN 1U

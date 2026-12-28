@@ -16,6 +16,7 @@ function(tank_add_app_sources target generated_dir)
     ${src}/app/tank_app.c
     ${src}/app/contact_sampler.c
     ${src}/app/temperature_sampler.c
+    ${src}/app/level_sampler.c
     ${src}/app/device_id.c
     ${src}/communications/uplink_service.c
     ${src}/communications/log_forwarder.c
@@ -64,6 +65,11 @@ function(tank_add_app_sources target generated_dir)
   # The converters of the PT100s (S-172), only on a board that describes them.
   if(CONFIG_TANK_PT100_INPUTS)
     target_sources(${target} PRIVATE ${src}/hardware/max31865_spi.c)
+  endif()
+
+  # The 4-20 mA loops through the AD4111 (S-175), only where described.
+  if(CONFIG_TANK_LOOP_INPUTS)
+    target_sources(${target} PRIVATE ${src}/hardware/ad4111_spi.c)
   endif()
 
   # The Ethernet uplink's clock (S-159), only on a board that enables it.

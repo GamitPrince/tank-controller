@@ -3,10 +3,11 @@
  *
  * Starts acquisition and logging after hardware initialisation, with or
  * without a network (decided 26 Nov 2026), reads the contacts from the board's
- * pins (S-170) and the PT100s from their converters (S-172) where it describes
- * them, then sends the log to the broker over MQTT and TLS (S-164), or on a
- * board without that to the ESP32 over the devicetree's chosen tank,esp32-uart;
- * see tank_app.h. The flash log's partition is the chosen tank,log-partition.
+ * pins (S-170), the PT100s from their converters (S-172) and the 4-20 mA loops
+ * from the AD4111 (S-175) where it describes them, then sends the log to the
+ * broker over MQTT and TLS (S-164), or on a board without that to the ESP32 over
+ * the devicetree's chosen tank,esp32-uart; see tank_app.h. The flash log's
+ * partition is the chosen tank,log-partition.
  * Without a device ID, a broker or usable certificates the records are still
  * logged, just not sent.
  */
@@ -27,6 +28,9 @@
 #include <zephyr/storage/flash_map.h>
 
 #include "device_certs.h"
+#endif
+#ifdef CONFIG_TANK_LOOP_INPUTS
+#include "ad4111_spi.h"
 #endif
 #ifdef CONFIG_TANK_PT100_INPUTS
 #include "max31865_spi.h"
@@ -64,10 +68,19 @@ LOG_MODULE_REGISTER(tank_main);
 #define MEASURE_TEMPERATURES NULL
 #endif
 
+/* Measures the 4-20 mA loops, or NULL on a board that has none. */
+#ifdef CONFIG_TANK_LOOP_INPUTS
+#define MEASURE_LOOPS tank_ad4111_spi_round
+#else
+#define MEASURE_LOOPS NULL
+#endif
+
 /* One consolidated record per second (decided 26 Nov 2026). */
 #define SCAN_PERIOD_MS 1000U
 /* The response target of the digital inputs (decided 26 Nov 2026). */
 #define CONTACT_PERIOD_MS 10U
+/* The 4-20 mA inputs (ADR-0003 amendment 4). */
+#define LOOP_PERIOD_MS 100U
 _Static_assert(TANK_LEVEL_SWITCH_CLEAR_HOLD_MS > SCAN_PERIOD_MS,
 	       "a short alarm would be missing from the records (S-171)");
 /* Two clock syncs further apart than this raise the warning (P1-15). */
@@ -212,6 +225,8 @@ int main(void)
 	    .sample_contact = SAMPLE_CONTACT,
 	    .contact_period_ms = CONTACT_PERIOD_MS,
 	    .measure_temperatures = MEASURE_TEMPERATURES,
+	    .measure_loops = MEASURE_LOOPS,
+	    .loop_period_ms = LOOP_PERIOD_MS,
 	    .esp32_uart = have_id ? ESP32_UART : NULL,
 	    .device_id = have_id ? device_id : NULL,
 	    .uplink = uplink_cfg,

@@ -1,0 +1,26 @@
+# S-175: the AD4111 that measures the 4-20 mA loops.
+#
+# A description of input pins only. Each child names the signal-list channel
+# (interfaces/signals-v1.yaml) it carries; signal id, range and rate stay in the
+# signal list. Nothing in this binding can describe an output.
+
+description: Tank-AI 4-20 mA loops on the current inputs of an AD4111
+
+compatible: "tank,ad4111"
+
+include: spi-device.yaml
+
+child-binding:
+  description: One loop
+  properties:
+    channel:
+      type: int
+      required: true
+      description: Channel number (1-2) in interfaces/signals-v1.yaml
+    current-input:
+      type: int
+      required: true
+      enum: [0, 1, 2, 3]
+      description: |
+        The chip's current input the loop is wired to: n for the pins IINn+
+        and IINn-.
