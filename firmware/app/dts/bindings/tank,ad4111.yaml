@@ -16,7 +16,8 @@ child-binding:
     channel:
       type: int
       required: true
-      description: Channel number (1-2) in interfaces/signals-v1.yaml
+      enum: [1, 2]
+      description: Channel number in interfaces/signals-v1.yaml
     current-input:
       type: int
       required: true

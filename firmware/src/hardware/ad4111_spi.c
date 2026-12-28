@@ -71,13 +71,6 @@ struct loop {
 	{.channel = DT_PROP(node, channel),                                                        \
 	 .selected = CHANNEL_ON | CURRENT_INPUT(DT_PROP(node, current_input))},
 
-#define CHECK_LOOP(node)                                                                           \
-	BUILD_ASSERT(                                                                              \
-	    IN_RANGE(DT_PROP(node, channel), TANK_AD4111_CHANNEL_MIN, TANK_AD4111_CHANNEL_MAX),    \
-	    "no such channel in the signal list");
-
-DT_FOREACH_CHILD_STATUS_OKAY(CHIP, CHECK_LOOP)
-
 static const struct loop loops[] = {DT_FOREACH_CHILD_STATUS_OKAY(CHIP, LOOP)};
 
 /* The peripheral number stays 0, for the reason given in max31865_spi.c. */
