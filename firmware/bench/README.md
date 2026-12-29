@@ -1,6 +1,6 @@
-# FRDM bench tests (S-164, S-169, S-170, S-171, S-172, S-173, S-174, S-175)
+# FRDM bench tests (S-164, S-169, S-170, S-171, S-172, S-173, S-174, S-175, S-177)
 
-How to test the FRDM's connection against Mosquitto on a PC, its contact inputs (section 6), its PT100s (section 7), its network at startup (section 8), its device key (section 9) and its 4-20 mA inputs (section 10). For the bench only: a site uses its own broker and certificates, and units with signed boot and a locked debug port.
+How to test the FRDM's connection against Mosquitto on a PC, its contact inputs (section 6), its PT100s (section 7), its network at startup (section 8), its device key (section 9), its 4-20 mA inputs (section 10), and its connection to AWS IoT Core (section 11). For the bench only: a site uses its own broker and certificates, and units with signed boot and a locked debug port.
 
 Keep the certificates, the keys, the board's request and every address **outside the repository**.
 
@@ -167,3 +167,18 @@ What the line of a fault says:
 | `error -19` | The SPI bus could not be set up |
 
 The line `levels:` comes every 30 seconds. `late` must stay at 0.
+
+## 11. AWS IoT Core (S-177)
+
+The same tests against AWS instead of Mosquitto. The steps in AWS are in `docs/stories/S-177-frdm-iot-core.md`; the tech lead does them. The endpoint stays outside the repository, like every address.
+
+1. Sign the board's kept request again and pack it with Amazon Root CA 3 as the broker's CA (`provision_device.py pack --broker-ca AmazonRootCA3.pem`). Only this root fits the board: AWS shows it to a client with a P-256 key, and Root CA 1 is an RSA certificate, which the board cannot read.
+2. Build the image with the endpoint as `CONFIG_TANK_MQTT_BROKER_HOST`, on the command line only.
+3. Load the image first and keep the old certificates. The board must refuse AWS: `no broker connection (-113)`. The reason, `-0x2700`, shows only in an image with `CONFIG_NET_LOG=y`.
+4. Load the new `certs.hex`. It writes only the certificate partition, and the key stays. The console shows `connected to the broker`.
+5. Read with `mosquitto_sub` as in section 3, with the endpoint, the reader's own certificate, `-i bench-reader -c`, and the board's exact topic. The policy allows no `tank/#`.
+6. For the outages of section 5, unplug the cable, and choose "Deactivate" for the board's certificate in place of stopping the broker. Never "Revoke". AWS disconnects the board after up to some minutes, so count the 5 minutes from the last message.
+
+Do not stop the reader while the board sends. AWS keeps its messages for an hour and delivers them out of order when it returns, and a message that the reader had confirmed but not saved is gone.
+
+To go back to Mosquitto, load the old `certs.hex` and an image with the PC's address.

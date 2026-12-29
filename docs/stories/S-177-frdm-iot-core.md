@@ -2,7 +2,7 @@
 
 **Story ID:** S-177
 **GitHub issue:** #377 (labels `story`, `firmware`)
-**Status:** approved by the tech lead on 28 Dec 2026, with Sydney as the region. The bench run is still to be done.
+**Status:** approved by the tech lead on 28 Dec 2026, with Sydney as the region. The bench run is done (28 and 29 Dec 2026), except the cost.
 **Component:** firmware (title scope `firmware`)
 **Phase check:** Phase 1. The FRDM sends the records it already makes, outbound only, and never subscribes. No control, no actuation, no new signal. Nothing under `firmware/src/safety/` is touched.
 **Review flags:** one approval from a collaborator other than the author. No `safety` label. `interfaces/` is not changed. **The tech lead does every step in AWS.**
@@ -258,7 +258,7 @@ The agent never signs in and never sees the account. It prepares the files in a 
 - It sent the backlog of two days there: 148,823 records in 29,809 messages. All decoded, none missing, 220 sent twice, none out of order. No skipped scans and no scan or append errors.
 - The image takes 481,028 B of flash and 149,472 B of RAM (45.6 %).
 
-**AWS IoT Core, Sydney, 28 and 29 Dec 2026** (parts B and C and the long run; the outages, the memory figures and the cost are still to be done):
+**AWS IoT Core, Sydney, 28 and 29 Dec 2026** (the cost is still to be noted by the tech lead):
 
 | Test | Result |
 |---|---|
@@ -269,9 +269,16 @@ The agent never signs in and never sees the account. It prepares the files in a 
 | Arriving and decoding (criterion 2) | The first 3,015 records all decoded on the board's own topic. None missing, none repeated, none swapped. They go on from the last record that the test broker got |
 | Backlog (criterion 10) | About 15 records a second on average, 89 messages in the busiest 10 s. A full day of backlog would take about 1 h 45 min |
 | Long run (criterion 8) | 15 h 43 min on one connection: 56,593 records in a row, none missing, none repeated, none swapped. No disconnection. The longest pause between two messages after the backlog was 6.3 s |
-| Scanning (criterion 9) | No skipped scans, no scan or append errors so far |
+| Cable unplugged (criterion 6) | 6 min without the network. Sending started 4 s after the link came back. None missing, none repeated, none swapped |
+| Certificate deactivated (criterion 6) | AWS disconnected the board about 4 min 40 s after the window asked for the step, and it stayed out for 5 min 45 s. Sending started by itself after "Activate". None missing, none repeated, none swapped |
+| Reset while deactivated (criterion 7) | Out for 6 min 24 s, with a reset after 2 min 51 s. None missing on either side of the reset, none repeated, none swapped. The first 63 records after it carry no time, because the clock was not set yet (ADR-0004 decision 11) |
+| Catching up | 25 to 29 s after each of the three |
+| Scanning (criterion 9) | No skipped scans, no scan or append errors in any test |
+| Memory (criterion 10) | RAM: 149,472 B of 320 KB, so 54.4 % stays free. TLS heap: 10,688 of 24,576 B ever touched, an upper limit read from the running board. Uplink stack: 4,212 of 8,192 B. Both since the last start, which includes one connection |
 
 **Seen:** at some starts the first clock request gets no answer, and the next one comes only 60 s later. The board sends nothing until then. It loses no records. In the long run about one clock request in five also got no answer (187 in 943 minutes). Each time a request within the next minutes worked, and the clock stayed set.
+
+**Power loss, not planned:** the PC restarted after the tests, and the board was without power for 35 minutes. It started, connected and went on by itself. No record is missing within a boot, and 157 records came twice, which is allowed.
 
 **One gap after the long run:** the reader on the PC was stopped and started again at 10:17 on 29 Dec. One message (5 records) is missing at that moment, and 50 records came out of order while AWS delivered what it had kept for the reader. The likely cause is the reader, which was stopped after confirming the message and before saving it. This is not proven, because the console recording was stopped at the same time.
 
