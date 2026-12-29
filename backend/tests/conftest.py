@@ -7,13 +7,18 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Engine, create_engine, event, make_url, pool, text
+from sqlalchemy import Connection, Engine, create_engine, event, make_url, pool, text
+
+from tankapi.db import Base
 
 ALEMBIC_INI = Path(__file__).parents[1] / "alembic.ini"
 
 # S-098: a server login, for example postgresql+psycopg://tankai_dev@localhost:5432/postgres,
 # with its password in pgpass.conf rather than in the URL. Unset, the Postgres runs are skipped.
 TEST_DATABASE_URL_VARIABLE = "TANKAPI_TEST_DATABASE_URL"
+# S-179: a server that allows only one database (Tiger Cloud). It must be empty and used for
+# nothing else: each test migrates it and drops our own tables again, never the database.
+TEST_DEDICATED_URL_VARIABLE = "TANKAPI_TEST_DEDICATED_DATABASE_URL"
 # Created for each Postgres test and dropped after it; never a database that already exists.
 TEST_DATABASE = "tankai_test"
 SQLITE, POSTGRES = "sqlite", "postgresql"
@@ -31,6 +36,22 @@ TIMESCALE_JOBS = (
 POLICY_RUNNING = (
     "SELECT count(*) FROM pg_stat_activity"
     " WHERE datname = current_database() AND application_name LIKE '%Policy%'"
+)
+TESTS_APPLICATION = "tankapi-tests"
+TERMINATE_TEST_CONNECTIONS = (
+    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database()"
+    f" AND application_name = '{TESTS_APPLICATION}' AND pid <> pg_backend_pid()"
+)
+# Every table, view and sequence of the login's own that no extension brought along.
+OWN_RELATIONS = (
+    "SELECT c.oid::regclass::text FROM pg_class c WHERE c.relkind IN ('r', 'p', 'v', 'm', 'S')"
+    " AND c.relowner = CAST(current_user AS regrole) AND NOT EXISTS (SELECT 1 FROM pg_depend d"
+    " WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e')"
+)
+OWN_FUNCTIONS = (
+    "SELECT p.oid::regprocedure::text FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace"
+    " AND p.proowner = CAST(current_user AS regrole) AND NOT EXISTS (SELECT 1 FROM pg_depend d"
+    " WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')"
 )
 SETTLE_TIMEOUT_S = 30
 POLL_S = 0.2
@@ -72,6 +93,12 @@ def database_url(dialect: str, tmp_path: Path) -> Iterator[str]:
 
 def _throwaway_postgres_database() -> Iterator[str]:
     server_url = os.environ.get(TEST_DATABASE_URL_VARIABLE)
+    dedicated_url = os.environ.get(TEST_DEDICATED_URL_VARIABLE)
+    if server_url and dedicated_url:
+        pytest.fail(f"set {TEST_DATABASE_URL_VARIABLE} or {TEST_DEDICATED_URL_VARIABLE}, not both")
+    if dedicated_url:
+        yield from _dedicated_database(dedicated_url)
+        return
     if not server_url:
         pytest.skip(f"{TEST_DATABASE_URL_VARIABLE} is not set")
     server = create_engine(server_url, isolation_level="AUTOCOMMIT", poolclass=pool.NullPool)
@@ -90,6 +117,39 @@ def _throwaway_postgres_database() -> Iterator[str]:
             connection.execute(text(TERMINATE_OWN_CONNECTIONS), {"database": TEST_DATABASE})
             connection.execute(text(f"DROP DATABASE {TEST_DATABASE}"))
         server.dispose()
+
+
+def _dedicated_database(server_url: str) -> Iterator[str]:
+    """The one database of a server that allows no second one, empty before and after."""
+    named = make_url(server_url).update_query_dict({"application_name": TESTS_APPLICATION})
+    url = named.render_as_string(hide_password=False)
+    server = create_engine(named, isolation_level="AUTOCOMMIT", poolclass=pool.NullPool)
+    try:
+        assert_empty(server)
+        yield url
+        with server.connect() as connection:
+            connection.execute(text(TERMINATE_TEST_CONNECTIONS))
+            _drop_what_the_test_made(connection)
+        assert_empty(server)
+    finally:
+        server.dispose()
+
+
+def _drop_what_the_test_made(connection: Connection) -> None:
+    """Our own tables, by name, and their trigger functions. Not a downgrade: that stops
+    half way when a test has dropped a table itself."""
+    connection.execute(text("DROP MATERIALIZED VIEW IF EXISTS reading_minutes CASCADE"))
+    for table in [*Base.metadata.tables, "alembic_version"]:
+        connection.execute(text(f"DROP TABLE IF EXISTS {table} CASCADE"))
+    for function in connection.scalars(text(OWN_FUNCTIONS)).all():
+        connection.execute(text(f"DROP FUNCTION {function}"))
+
+
+def assert_empty(server: Engine) -> None:
+    """Fail, touching nothing, when the database holds anything of someone's."""
+    with server.connect() as connection:
+        found = list(connection.scalars(text(OWN_RELATIONS)))
+    assert not found, f"the dedicated test database is not empty: {found[:5]}"
 
 
 @pytest.fixture

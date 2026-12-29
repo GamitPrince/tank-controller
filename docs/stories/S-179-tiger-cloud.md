@@ -164,7 +164,7 @@ For 5, 100 and 1,000 devices, after 1 year and after 5 years, for Performance an
 
 - A new variable, `TANKAPI_TEST_DEDICATED_DATABASE_URL`, switches this on. Setting both variables is an error.
 - Before each test the fixture checks that the database holds no table of ours or of anyone else. If it does, the test fails and touches nothing.
-- After each test it takes back only what the migrations made, with `alembic downgrade base`, and removes the empty `alembic_version` table.
+- After each test it drops our own tables by name and their trigger functions, then checks that the database is empty again. (Changed while building: `alembic downgrade base` stops half way when a test has dropped a table itself.)
 - It never drops a schema or a database.
 
 The measurements use a second service, so that tests and measured data never meet. A trial may limit the number of services; then the tests run first and the same service is used for measuring.
