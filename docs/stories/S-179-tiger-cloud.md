@@ -210,7 +210,15 @@ PostgreSQL 18.6, TimescaleDB 2.30.0, on the development PC with 4 processor thre
 
 Not run yet.
 
-**The trial is over** (tech lead, 29 Dec 2026), so no service could be made in Mumbai. The work on Tiger Cloud is stopped until the tech lead chooses how to go on (open question 2).
+**The trial is over** (tech lead, 29 Dec 2026), so no service could be made in Mumbai. The tech lead chose to go on with Tiger Cloud's **free service** and to ask Tiger for a quote.
+
+| | |
+|---|---|
+| Free service | 1 GiB, shared processors, North Virginia (`us-east-1`) only, one service for the tests and then for measuring |
+| It can show | whether our tables, rights, login, tests and exit test work there, and the size of about one device-day |
+| It cannot show | the speed in Mumbai, or growth to 7 and 90 days of scans (measured locally instead) |
+| Prices | from Tiger's quote |
+| Recovery and IP allow list | tried only if the free service has them |
 
 ## Out of scope
 
