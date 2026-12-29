@@ -128,7 +128,8 @@ def _load_batch(payload: bytes) -> list[Any]:
         raise DecodeError(f"payload must be bytes, got {type(payload).__name__}")
     stream = BytesIO(payload)
     try:
-        batch = cbor2.CBORDecoder(stream).decode()
+        # Every key of a record is text. Other keys could be chosen to slow decoding (S-178).
+        batch = cbor2.CBORDecoder(stream, strict_hashable_types=True).decode()
     except cbor2.CBORDecodeError as error:
         raise DecodeError(f"not valid CBOR ({error})") from error
     if stream.tell() != len(payload):

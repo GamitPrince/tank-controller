@@ -100,7 +100,7 @@ def test_one_foreign_record_refuses_the_whole_message(engine: Engine) -> None:
 @pytest.mark.parametrize(
     ("payload", "reason"),
     [
-        (b"\xff", "message: expected a batch array"),
+        (b"\xff", "message: not valid CBOR"),
         (PAYLOAD[:-1], "message: not valid CBOR"),
         (cbor2.dumps([]), "message: a batch holds 1 to 5 records, got 0"),
         (with_device(2, ""), "record 2: 'dev' must be text of 1 to 64 bytes"),
