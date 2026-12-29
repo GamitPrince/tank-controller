@@ -1,6 +1,6 @@
 # ADR-0007: Cloud architecture: hosting, provider, databases, retention, backend and updates
 
-- Status: **Accepted.** Confirmed by the tech lead on 18 Nov 2026 as the direction, including the three proposed rules; approved by prinz-assists, a collaborator other than the author, and merged on 20 Nov 2026 in PR #15. The three gates still hold: no account is opened and nothing is bought until the customers' answers (see Questions for the customers), the early cloud test (see To verify) and a Tiger Cloud quote for 100 and 1,000 devices are in. If a gate fails, we use the fallback in decision 4 or reopen the decision. **Amended on 26 Nov 2026** by the tech lead (S-054); see Amendments at the end.
+- Status: **Accepted.** Confirmed by the tech lead on 18 Nov 2026 as the direction, including the three proposed rules; approved by prinz-assists, a collaborator other than the author, and merged on 20 Nov 2026 in PR #15. The three gates still hold: no account is opened and nothing is bought until the customers' answers (see Questions for the customers), the early cloud test (see To verify) and a Tiger Cloud quote for 100 and 1,000 devices are in. If a gate fails, we use the fallback in decision 4 or reopen the decision. **Amended on 26 Nov 2026** (S-054) **and on 28 Dec 2026** (S-176) by the tech lead; see Amendments at the end.
 - Date: 17 Nov 2026
 - Story: P1-00 (issue S-002); shapes P1-12, P1-13, P1-14, P1-16 and the cloud-side stories (to be created)
 - Deciders: GamitPrince (project manager / tech lead)
@@ -82,3 +82,13 @@ The decision record is `docs/stories/S-053-record-26-nov-decisions.md`. Where an
 2. **Gate 2, the early cloud test:** approved for one test ESP32-S3 + A7672S device, non-production, about 2 to 3 working days: register the device, provision its certificate, connect over MQTT and TLS, publish sample readings, check they arrive, and test disconnect and reconnect. **Free allowances and credits only; no other spending is authorised.** Billing alerts are set and eligibility and limits checked first. Not yet run.
 3. **Gate 3, Tiger Cloud:** development and testing use free services or the trial and its credits, if the existing account is eligible. The production target is the Scale plan, subject to sizing of device count, ingestion rate, retention, query load, storage and total cost. No paid subscription or upgrade until that sizing and cost are reviewed. Account eligibility, remaining credits and any outstanding charges are not yet checked. Development data is backed up before a trial ends.
 4. **Decisions 6 and 9, mass removed:** the backend calculates level % and volume with the calculation version stored; no density-based mass in Phase 1 (ADR-0004 amendment 1).
+
+## Amendments (tech lead, 28 Dec 2026, S-176)
+
+These replace the status of the three gates in the amendments of 26 Nov 2026. The rules of those amendments still apply.
+
+1. **Gate 1, the customers' answer: passed.** The customers' reply has arrived, and they agree to the proposed setup: Tank-AI-managed hosting in Tank-AI's own AWS account. The reply itself is confidential and is not kept in this repository. [Confirm] by the tech lead from the reply: region and data residency (India), security requirements, integration expectations, and Tiger Cloud as a second vendor, which holds customer data in its own AWS account.
+2. **Gate 2, the early cloud test: partly run.** An ESP32-S3 connected to AWS IoT Core with its own certificate and published on the bench, on the tech lead's free trial account (S-147, S-156). The ESP32 has since been dropped from Phase 1 (S-161), so the test has to be run with the FRDM, on free allowances and credits only. That is S-177, which records the result.
+3. **Gate 3, Tiger Cloud: open.** The account exists, and its setup is still to be done. Remaining credits, sizing and total cost are not yet reviewed, so there is still no paid plan.
+
+Until gates 2 and 3 are passed too, nothing is paid for and no production resource is created.
