@@ -30,7 +30,7 @@ Phase 1: the same records are received and decoded. Nothing is sent to a device,
 | `simulator/requirements-dev.txt`, `backend/requirements-dev.txt`, `backend/requirements.txt` | `cbor2==6.3.0`, and the comments that explain the pin |
 | `backend/tankapi/records.py` | The decoder accepts only text and bytes as map keys |
 | `backend/tests/test_records.py`, `backend/tests/test_ingest.py` | Tests for the three advisories. One expected message changes: 6.x calls a lone break code invalid CBOR, where 5.9.0 decoded it to an object that was then refused |
-| `AGENTS.md`, `PROJECT-STATUS.md`, `docs/stories/README.md`, `CHANGELOG.md` | The new pin and decision. After S-176, which edits the same files |
+| `AGENTS.md`, `PROJECT-STATUS.md`, `docs/stories/README.md`, `CHANGELOG.md` | The new pin and decision, and S-176's row set to Done. `AGENTS.md` section 0 also gets the commit email that the tech lead asked for on 29 Dec 2026 |
 | This spec | New |
 
 ## Interfaces touched
