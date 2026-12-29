@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- The database was tried on Tiger Cloud's free service and measured (S-179, gate 3 of ADR-0007). `backend/bench/tiger_measure.py` measures size, insert rate and query times with simulator data, `backend/sql/backend-login.sql` makes the backend's own login, and the PostgreSQL tests can also run on a server that allows only one database (`TANKAPI_TEST_DEDICATED_DATABASE_URL`). Everything worked without a change to the migrations. Two faults were found and not fixed yet: `scan_records` has no index on its time, and every reading is stored twice without compression.
+
 - The FRDM sends its records to AWS IoT Core (S-177, gate 2 of ADR-0007). It needs only another certificate file, with Amazon Root CA 3 as the broker's CA, the endpoint at build time, and a clean MQTT session (`CONFIG_MQTT_CLEAN_SESSION=y`), because the board subscribes to nothing. Checked on the real board on the tech lead's free trial account: no record was lost in a run of over 15 hours, with an unplugged cable, with a deactivated certificate or after a reset. `firmware/bench/README.md` section 11 says how to repeat it.
 
 - ADR-0007 records the state of its three gates on 28 Dec 2026 (S-176): the customers agree to the proposed hosting, the free IoT Core test with the FRDM is S-177, which records its result, and the Tiger Cloud account exists but is not set up. `AGENTS.md` and `PROJECT-STATUS.md` no longer say that there is no AWS account: the bench tests of S-147 and S-156 used the tech lead's free trial account.

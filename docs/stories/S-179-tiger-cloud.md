@@ -225,7 +225,8 @@ PostgreSQL 18.6, TimescaleDB 2.30.0, on the development PC with 4 processor thre
 | Ingest | 9 devices, 20 messages each, 864 records. All stored; sending them again added nothing |
 | PostgreSQL tests | [pending] |
 | `tankapi_app` logged in with its own password | [pending] |
-| Exit test | [pending] |
+| Exit test: whole dump into our local database | **Failed.** Three reasons: our local TimescaleDB is older (2.30.0), the dump contains parts that only Tiger Cloud has, and the restore needs a superuser |
+| Exit test: our tables one by one | [pending] |
 | Recovery, IP allow list | Not tried on the free service |
 
 **Size, half a device-day (measured).** 12 hours: one hour copied in bulk, with rows checked to be the same as the ones ingest stores, and 11 copies with random noise.
