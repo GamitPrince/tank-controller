@@ -281,6 +281,8 @@ The agent never signs in and never sees the account. It prepares the files in a 
 
 **Power loss, not planned:** the PC restarted after the tests, and the board was without power for 35 minutes. It started, connected and went on by itself. No record is missing within a boot, and 157 records came twice, which is allowed.
 
+**Back on the test broker** (criterion 12), 29 Dec 2026: with the old certificate file and the test broker's address, the board found the same key, connected and went on with its backlog. AWS IoT Core is used again whenever a test needs it.
+
 **One gap after the long run:** the reader on the PC was stopped and started again at 10:17 on 29 Dec. One message (5 records) is missing at that moment, and 50 records came out of order while AWS delivered what it had kept for the reader. The likely cause is the reader, which was stopped after confirming the message and before saving it. This is not proven, because the console recording was stopped at the same time.
 
 ---

@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- The FRDM sends its records to AWS IoT Core (S-177, gate 2 of ADR-0007). It needs only another certificate file, with Amazon Root CA 3 as the broker's CA, the endpoint at build time, and a clean MQTT session (`CONFIG_MQTT_CLEAN_SESSION=y`), because the board subscribes to nothing. Checked on the real board on the tech lead's free trial account: no record was lost in a run of over 15 hours, with an unplugged cable, with a deactivated certificate or after a reset. `firmware/bench/README.md` section 11 says how to repeat it.
+
 - ADR-0007 records the state of its three gates on 28 Dec 2026 (S-176): the customers agree to the proposed hosting, the free IoT Core test with the FRDM is S-177, which records its result, and the Tiger Cloud account exists but is not set up. `AGENTS.md` and `PROJECT-STATUS.md` no longer say that there is no AWS account: the bench tests of S-147 and S-156 used the tech lead's free trial account.
 
 - The FRDM reads its two 4-20 mA level inputs through an AD4111 (S-175, ADR-0003 decision 9). `firmware/src/hardware/ad4111_spi.c` sets the chip up on the SPI bus of the PT100 converters and measures radar level (1001) and pressure level (1002) one after the other; `firmware/src/app/level_sampler.c` does that every 100 ms on its own thread. Every transfer has a checksum, and the chip's settings are read back in every round, so a chip that is missing or lost its power is a `fault` and never a value. A loop stays `fault` until it has been without one for 10 seconds. Full scale is 50 mA, not the 25 mA S-034 assumed. **Tested with a simulated chip only**; the chip select and the inputs are to be confirmed by the EE.
