@@ -219,15 +219,15 @@ PostgreSQL 18.6, TimescaleDB 2.30.0, on the development PC with 4 processor thre
 | Second database | Refused, as documented |
 | All 12 migrations up, down, up | Work unchanged. The models match |
 | Hypertable, minutes, both policies | Work unchanged |
-| Append-only triggers | TRUNCATE refused on all four tables. UPDATE and DELETE: see the tests |
+| Append-only triggers | UPDATE, DELETE and TRUNCATE refused, shown by the tests |
 | `backend-login.sql`, `backend-role-grants.sql` | Work unchanged |
 | Telemetry off | Allowed for the database |
 | Ingest | 9 devices, 20 messages each, 864 records. All stored; sending them again added nothing |
-| PostgreSQL tests | [pending] |
-| `tankapi_app` logged in with its own password | [pending] |
+| PostgreSQL tests | All 245 ran: 244 passed, 1 failed. It compares the list of tables and views, and Tiger Cloud adds four views of its own extensions. The test now ignores such views unless our role was given rights on them. Repeated there: passed |
+| `tankapi_app` logged in with its own password | Stores messages and answers all the measured questions through the backend's code. Refused: delete, truncate, update of scans and audit entries, drop, disabling a trigger, creating a table, role or database, adding a customer, reading `alembic_version` |
 | Exit test: whole dump into our local database | **Failed.** Three reasons: our local TimescaleDB is older (2.30.0), the dump contains parts that only Tiger Cloud has, and the restore needs a superuser |
-| Exit test: our tables one by one | [pending] |
-| Recovery, IP allow list | Not tried on the free service |
+| Exit test: our tables one by one | **Works.** One device-hour, 8 tables, 173,722 rows copied into a local database made by our own migrations. Row counts and checksums are the same, and the minutes calculated there again are the same. The other tables were empty and not copied |
+| Recovery, IP allow list | **Not tested.** To do on the paid service, before real data is stored there |
 
 **Size, half a device-day (measured).** 12 hours: one hour copied in bulk, with rows checked to be the same as the ones ingest stores, and 11 copies with random noise.
 
@@ -289,6 +289,12 @@ Tiger Cloud suits us technically: everything we need worked without a change. **
 2. **Store readings once**, in one compressed table. This decides the cost, and is far easier before there is real data.
 3. **Get the quote** for Scale in Mumbai, with the storage rate in writing.
 4. Repeat the speed test in the real region, from a machine in that region.
+
+**Good to know**
+
+- `tankapi_app` can switch off its own time limit of 30 seconds. The limit guards against accidents only.
+- It can also read Tiger Cloud's views `pg_stat_statements` and `pg_stat_statements_info`. It did not see the text of any other login's queries.
+- To leave Tiger Cloud, copy our tables one by one. Do not count on a whole dump.
 
 The status of gate 3 is the tech lead's decision and is not recorded here yet.
 
