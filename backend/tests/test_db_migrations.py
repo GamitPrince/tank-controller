@@ -6,9 +6,10 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from conftest import ALEMBIC_INI, alembic_config
-from sqlalchemy import Engine, create_engine, inspect
+from sqlalchemy import Engine, create_engine, func, inspect, select
+from sqlalchemy.orm import Session
 
-from tankapi.db import Base
+from tankapi.db import BOOT_ID_BYTES, Base, ScanRow
 
 pytestmark = pytest.mark.postgres
 
@@ -26,6 +27,8 @@ TABLES = {"scan_records", "readings", "gap_records", "reading_samples"} | {
     "alarm_acknowledgements",
     "config_changes",
 }
+
+SCANS = "scan_records"
 
 
 def table_names(url: str) -> set[str]:
@@ -50,6 +53,43 @@ def test_models_match_the_migrated_schema(engine: Engine) -> None:
         differences = compare_metadata(MigrationContext.configure(connection), Base.metadata)
 
     assert differences == []
+
+
+def test_scan_time_index_comes_and_goes_without_losing_scans(database_url: str) -> None:
+    config = alembic_config(database_url)
+    engine = create_engine(database_url)
+    index = "ix_scan_records_device_time"
+
+    def scans_and_index() -> tuple[int, list[str] | None]:
+        with Session(engine) as session:
+            scans = session.scalar(select(func.count(ScanRow.id)))
+        indexes = {i["name"]: i["column_names"] for i in inspect(engine).get_indexes(SCANS)}
+        return scans, indexes.get(index)
+
+    try:
+        command.upgrade(config, "0012")
+        with Session(engine) as session:
+            session.add_all([_scan(1, 1_763_683_200), _scan(2, None)])
+            session.commit()
+        assert scans_and_index() == (2, None)
+        command.upgrade(config, "0013")
+        assert scans_and_index() == (2, ["device_id", "unix_time_s"])
+        command.downgrade(config, "0012")
+        assert scans_and_index() == (2, None)
+    finally:
+        engine.dispose()
+
+
+def _scan(sequence: int, unix_time_s: int | None) -> ScanRow:
+    return ScanRow(
+        device_id="TS-1",
+        signal_list_version=1,
+        boot_id=b"\x01" * BOOT_ID_BYTES,
+        sequence=sequence,
+        uptime_ms=1000 * sequence,
+        time_known=unix_time_s is not None,
+        unix_time_s=unix_time_s,
+    )
 
 
 def test_migration_renders_postgres_sql_offline() -> None:

@@ -117,7 +117,10 @@ class ScanRow(Base):
     """One scan record. ``(device_id, boot_id, sequence)`` is unique, for de-duplication."""
 
     __tablename__ = "scan_records"
-    __table_args__ = (UniqueConstraint("device_id", "boot_id", "sequence"),)
+    __table_args__ = (
+        UniqueConstraint("device_id", "boot_id", "sequence"),
+        Index("ix_scan_records_device_time", "device_id", "unix_time_s"),
+    )
 
     id: Mapped[int] = mapped_column(ROW_ID, primary_key=True)
     device_id: Mapped[str] = mapped_column(String(DEVICE_ID_MAX_BYTES))
