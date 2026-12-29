@@ -148,7 +148,7 @@ def _drop_what_the_test_made(connection: Connection) -> None:
 def assert_empty(server: Engine) -> None:
     """Fail, touching nothing, when the database holds anything of someone's."""
     with server.connect() as connection:
-        found = list(connection.scalars(text(OWN_RELATIONS)))
+        found = [n for q in (OWN_RELATIONS, OWN_FUNCTIONS) for n in connection.scalars(text(q))]
     assert not found, f"the dedicated test database is not empty: {found[:5]}"
 
 

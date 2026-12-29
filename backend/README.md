@@ -50,7 +50,7 @@ The backend role holds exactly what the backend's code runs, on every table (S-0
 
 ### On a server with one database: Tiger Cloud (S-179)
 
-Tiger Cloud allows one database per service, so the tests cannot make `tankai_test` there. Set `TANKAPI_TEST_DEDICATED_DATABASE_URL` instead of `TANKAPI_TEST_DATABASE_URL`. **The database must be used for nothing else:** a test fails and touches nothing if it finds a table there, and drops our own tables afterwards.
+Tiger Cloud allows one database per service, so the tests cannot make `tankai_test` there. Set `TANKAPI_TEST_DEDICATED_DATABASE_URL` instead of `TANKAPI_TEST_DATABASE_URL`. **The database must be used for nothing else:** a test fails and touches nothing if it finds a table or a function there, and drops our own tables afterwards.
 
 - Host, port and login name are in the PostgreSQL service file (`%APPDATA%\postgresql\.pg_service.conf`, with `sslmode=verify-full`), and the password is in `pgpass.conf`. The URL then names only the service: `postgresql+psycopg:///?service=<name>`.
 - On Windows, name the list of trusted certificates: `export PGSSLROOTCERT="$(python -c 'import certifi; print(certifi.where())')"`.

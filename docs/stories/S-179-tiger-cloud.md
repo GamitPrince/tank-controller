@@ -1,7 +1,7 @@
 # S-179: Prove the database on Tiger Cloud, with its size, speed and cost
 
 - **Story ID:** S-179 (issue #383, label `story`)
-- **Status:** approved by the tech lead on 29 Dec 2026, with all recommended answers. Nothing has been run on Tiger Cloud yet.
+- **Status:** approved by the tech lead on 29 Dec 2026, with all recommended answers. Done on the free service; see Results. Recovery and the IP allow list are not tested
 - **Component:** backend (`backend/`), title scope `dashboard` (S-066 [Confirm] 1)
 - **Phase check:** Phase 1, read-only for plant data. A database trial with simulator data. Nothing is sent to a device, no new signal, no dashboard change.
 - **Review flags:** one approval from a collaborator other than the author. Not a safety path; `interfaces/`, `.github/` and Terraform are not changed.
