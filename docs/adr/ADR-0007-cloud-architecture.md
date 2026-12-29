@@ -1,6 +1,6 @@
 # ADR-0007: Cloud architecture: hosting, provider, databases, retention, backend and updates
 
-- Status: **Accepted.** Confirmed by the tech lead on 18 Nov 2026 as the direction, including the three proposed rules; approved by prinz-assists, a collaborator other than the author, and merged on 20 Nov 2026 in PR #15. The three gates still hold: no account is opened and nothing is bought until the customers' answers (see Questions for the customers), the early cloud test (see To verify) and a Tiger Cloud quote for 100 and 1,000 devices are in. If a gate fails, we use the fallback in decision 4 or reopen the decision. **Amended on 26 Nov 2026** (S-054) **and on 28 Dec 2026** (S-176) by the tech lead; see Amendments at the end.
+- Status: **Accepted.** Confirmed by the tech lead on 18 Nov 2026 as the direction, including the three proposed rules; approved by prinz-assists, a collaborator other than the author, and merged on 20 Nov 2026 in PR #15. The three gates still hold: no account is opened and nothing is bought until the customers' answers (see Questions for the customers), the early cloud test (see To verify) and a Tiger Cloud quote for 100 and 1,000 devices are in. If a gate fails, we use the fallback in decision 4 or reopen the decision. **Amended on 26 Nov 2026** (S-054), **28 Dec 2026** (S-176) **and 29 Dec 2026** (S-177) by the tech lead; see Amendments at the end.
 - Date: 17 Nov 2026
 - Story: P1-00 (issue S-002); shapes P1-12, P1-13, P1-14, P1-16 and the cloud-side stories (to be created)
 - Deciders: GamitPrince (project manager / tech lead)
@@ -92,3 +92,13 @@ These replace the status of the three gates in the amendments of 26 Nov 2026. Th
 3. **Gate 3, Tiger Cloud: open.** The account exists, and its setup is still to be done. Remaining credits, sizing and total cost are not yet reviewed, so there is still no paid plan.
 
 Until gates 2 and 3 are passed too, nothing is paid for and no production resource is created.
+
+## Amendments (tech lead, 29 Dec 2026, S-177)
+
+This replaces the status of gate 2 in the amendments of 28 Dec 2026.
+
+1. **Gate 2, the early cloud test: passed.** The FRDM took the place of the ESP32-S3 as the test device, under the same limits: free allowances and credits only. It connected to AWS IoT Core with its own key and certificate, and its records arrived and decoded. An unplugged cable, a deactivated certificate and a reset lost none. AWS refused wrong certificates, a wrong topic and a wrong client ID. The estimated cost was 0.03 US dollars, covered by credits. The results are in `docs/stories/S-177-frdm-iot-core.md`.
+2. **Region of the test:** Sydney (`ap-southeast-2`), for the test only. The production region is still to be confirmed; India stays the proposal.
+3. **Not tested, still to verify:** registering our own CA, devices that register at their first connection, the production policy, and MQTT over WebSocket on port 443.
+
+Gate 3 is still open. Until it is passed, nothing is paid for and no production resource is created.
