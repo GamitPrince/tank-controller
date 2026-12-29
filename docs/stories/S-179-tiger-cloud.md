@@ -210,6 +210,8 @@ PostgreSQL 18.6, TimescaleDB 2.30.0, on the development PC with 4 processor thre
 
 Not run yet.
 
+**The trial is over** (tech lead, 29 Dec 2026), so no service could be made in Mumbai. The work on Tiger Cloud is stopped until the tech lead chooses how to go on (open question 2).
+
 ## Out of scope
 
 - Any paid plan, upgrade or payment method
