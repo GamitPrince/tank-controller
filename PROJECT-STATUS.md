@@ -1,6 +1,6 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2026-12-28, by S-175.
+**Last updated:** 2026-12-28, by S-176.
 **Status:** Phase 1 code is built and tested locally; nothing is deployed. The uplink changed on 23 Dec 2026: the ESP32 is dropped from Phase 1 and the FRDM publishes over its own Ethernet port (S-161, amending ADR-0004 and ADR-0005). **The FRDM has sent records only to a test broker on the bench (S-169). Of its real inputs the application reads the 15 contacts (S-170)**, checked with ground wires and not yet with 24 V, **and the six PT100s (S-172)**, checked with one sensor on each chip select in turn and not yet with six at once. The driver for the two 4-20 mA inputs, through an AD4111, is written and tested with a simulated chip only (S-175). There is no real one yet, so both levels are recorded as `fault`.
 
 Where the FRDM's own uplink stands:
@@ -13,7 +13,7 @@ Where the FRDM's own uplink stands:
 | Loading the device and CA certificates | Bench-checked on the real board (S-166) |
 | MQTT over TLS connection | Bench-checked on the real board against a test broker (S-164) |
 | Sending the flash log from the application | Bench-checked on the real board: a broker outage, an unplugged cable and a reset lost no record (S-169) |
-| Run against AWS IoT Core | Not started; the tech lead's to run |
+| Run against AWS IoT Core | The FRDM's run is S-177 (#377), which records the result. An ESP32 did it on the bench with the tech lead's free trial account (S-147) |
 
 This file is a short folder-level summary, refreshed as part of every story's Definition of Done (AGENTS.md section 8). The per-story status is the table in [`docs/stories/README.md`](docs/stories/README.md), which is the source of truth when the two disagree; the standing rules and the full state are in [`AGENTS.md`](AGENTS.md).
 
@@ -31,7 +31,7 @@ This file is a short folder-level summary, refreshed as part of every story's De
 | `hardware/` | Bill of materials and wiring notes only. The pin mapping has been delivered and used (S-131); schematics and hardware test records stay private, never in this repo. |
 | `interfaces/` | CBOR record schema and versioned signal list, current with the firmware, backend and dashboard. |
 | `docs/` | ADR-0003 to 0009 merged and amended; ADR-0004 and ADR-0005 gained a further Amendments (23 Dec 2026, S-161) section each, dropping the ESP32 from Phase 1 and moving the device key/certificate to the FRDM. ADR-0001 is still Proposed; **ADR-0002 (hardware) is still unwritten and is the EE's**, even though the pin mapping it will record has been delivered. Every Phase 1 story has a spec in `docs/stories/`. |
-| `infrastructure/` | Terraform blueprints and a Cognito pre-token Lambda source exist as reviewed code, **never applied**. No Terraform state, no AWS account, no deployed resource. |
+| `infrastructure/` | Terraform blueprints and a Cognito pre-token Lambda source exist as reviewed code, **never applied**. No Terraform state and no deployed resource. |
 | `scripts/` & `.github/` | CI jobs for firmware, simulator, backend, esp32 and dashboard, each with an 80% line-coverage gate, plus `pr-policy`, `interfaces-review` and a backend Docker build that pushes to GitHub Container Registry (not AWS). All five workflow files are valid since S-144. |
 
 ---
@@ -51,11 +51,19 @@ Read from GitHub on 2026-12-23, after PR #349 merged:
 
 ## 3. What is genuinely blocking a real deployment
 
-1. **No AWS account has been opened.** ADR-0007's three gates must pass first and have not: written Siemens/Astec hosting confirmation, the free-tier-only IoT Core proof of concept (approved, not yet run), and a Tiger Cloud eligibility and sizing check. Agents never open cloud accounts. Until those pass, the Cognito pool, IoT Core rule, SQS queue, Terraform `apply` and the S3 buckets the audit copy and raw archive target stay code and local/mocked tests only (S-113 to S-117, S-124).
+1. **Two of ADR-0007's three gates are open** (S-176), so there is no test or production environment on AWS, only the tech lead's free trial account:
+
+   | Gate | State on 28 Dec 2026 |
+   |---|---|
+   | 1. Customers agree to the hosting | **Passed.** They agree to the proposed setup |
+   | 2. Free IoT Core test | **Partly run** with an ESP32 (S-147, S-156). The FRDM's run is S-177 (#377), which records the result |
+   | 3. Tiger Cloud | **Open.** The account exists; its setup, sizing and cost review are still to be done |
+
+   Agents never open cloud accounts. Until gates 2 and 3 pass, the Cognito pool, IoT Core rule, SQS queue, Terraform `apply` and the S3 buckets the audit copy and raw archive target stay code and local/mocked tests only (S-113 to S-117, S-124).
 2. **The EE's remaining hardware work:** ADR-0002 is unwritten.
-3. **The FRDM's uplink is unfinished** (table at the top), and whether the pilot site provides Ethernet at the panel is not confirmed. Without it Phase 1 has no path to the cloud.
+3. **The FRDM's test against AWS IoT Core is not recorded yet** (S-177, table at the top), and whether the pilot site provides Ethernet at the panel is not confirmed. Without it Phase 1 has no path to the cloud.
 4. **The backend's own deployment login**, distinct from the `tankapi_backend` application role already granted in S-104.
-5. **The dashboard has no deployment target** while the cloud gates are closed.
+5. **The dashboard has no deployment target** while gates 2 and 3 are open.
 
 ---
 
@@ -80,4 +88,4 @@ Not fixed; each needs scheduling by the tech lead.
 
 There is no approved order beyond the story in hand (AGENTS.md section 10); the tech lead chooses each one. Do not infer a roadmap or a completion percentage from this file — read `docs/stories/README.md` for what has actually merged.
 
-The FRDM's uplink is complete on the bench (S-162 to S-169), and the application reads the 15 contacts (S-170, S-171) and the six PT100s (S-172) and has the driver for the two 4-20 mA inputs (S-175). Candidates, none ordered: signed boot and the debug lock (ADR-0005 decision 8), needed before any site unit; watchdog proof on real hardware (S-151); the dashboard's deployment; and CHORE-03. ADR-0007's gates and ADR-0002 wait on people, not on code.
+The FRDM's uplink is complete on the bench (S-162 to S-169), and the application reads the 15 contacts (S-170, S-171) and the six PT100s (S-172) and has the driver for the two 4-20 mA inputs (S-175). Candidates, none ordered: signed boot and the debug lock (ADR-0005 decision 8), needed before any site unit; watchdog proof on real hardware (S-151); the dashboard's deployment; and CHORE-03. ADR-0007's gate 1 is passed; next come the IoT Core test with the FRDM (gate 2) and the Tiger Cloud setup and sizing (gate 3). ADR-0002 waits on the EE.
