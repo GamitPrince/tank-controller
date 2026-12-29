@@ -258,18 +258,20 @@ The agent never signs in and never sees the account. It prepares the files in a 
 - It sent the backlog of two days there: 148,823 records in 29,809 messages. All decoded, none missing, 220 sent twice, none out of order. No skipped scans and no scan or append errors.
 - The image takes 481,028 B of flash and 149,472 B of RAM (45.6 %).
 
-**AWS IoT Core, Sydney, 28 Dec 2026** (parts B and C; D and E are still to be done):
+**AWS IoT Core, Sydney, 28 and 29 Dec 2026** (parts B and C and the long run; the outages, the memory figures and the cost are still to be done):
 
 | Test | Result |
 |---|---|
 | Wrong certificates (criterion 4) | No certificate, one from another CA, and ours before it was registered: none got an answer to its connection request. The registered reader connected at once |
+| Wrong topic and wrong name (criterion 5) | The third certificate could publish on its own topic. On the FRDM's topic, AWS closed the connection at each of three tries. With the FRDM's client ID it did not get in. The reader saw none of it, and the FRDM stayed connected |
 | Board that trusts only the development CA (criterion 3) | Refused AWS at every try, `TLS handshake error: -0x2700`, and sent nothing. The normal image shows only `no broker connection (-113)`, because its network log is off |
 | Connecting (criterion 1) | Connected 5 s after the clock was set, with the same key and the new certificate file. Loading that file wrote one flash sector |
 | Arriving and decoding (criterion 2) | The first 3,015 records all decoded on the board's own topic. None missing, none repeated, none swapped. They go on from the last record that the test broker got |
 | Backlog (criterion 10) | About 15 records a second on average, 89 messages in the busiest 10 s. A full day of backlog would take about 1 h 45 min |
+| Long run (criterion 8) | 15 h 43 min on one connection: 56,593 records in a row, none missing, none repeated, none swapped. No disconnection. The longest pause between two messages after the backlog was 6.3 s |
 | Scanning (criterion 9) | No skipped scans, no scan or append errors so far |
 
-**Seen:** at some starts the first clock request gets no answer, and the next one comes only 60 s later. The board sends nothing until then. It loses no records.
+**Seen:** at some starts the first clock request gets no answer, and the next one comes only 60 s later. The board sends nothing until then. It loses no records. In the long run about one clock request in five also got no answer (187 in 943 minutes). Each time a request within the next minutes worked, and the clock stayed set.
 
 ---
 
