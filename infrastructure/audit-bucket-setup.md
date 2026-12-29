@@ -4,7 +4,7 @@ Manual steps to create the S3 bucket with Object Lock that the daily audit copy 
 
 ADR-0008 decision 4: the audit trail is an append-only table plus a daily write-once S3 copy with Object Lock (Compliance mode, 365-day retention).
 
-> **Nothing here has been run.** No AWS account exists for Tank-AI yet, and none may be opened until ADR-0007's three gates pass (written Siemens/Astec hosting confirmation, the free-tier-only IoT Core proof of concept, and the Tiger Cloud eligibility and sizing check). These commands are for the tech lead to run by hand at that point; agents never open cloud accounts or run them (AGENTS.md section 11). The bucket name, region and account below are the intended values, not existing resources.
+> **Nothing here has been run.** There is no production AWS environment for Tank-AI yet, and none may be created until gates 2 and 3 of ADR-0007 pass (the free IoT Core test with the FRDM, and the Tiger Cloud setup, sizing and cost review; state in ADR-0007, amendments of 28 Dec 2026). These commands are for the tech lead to run by hand at that point; agents never open cloud accounts or run them (AGENTS.md section 11). The bucket name, region and account below are the intended values, not existing resources.
 >
 > This file lived at `.github/workflows/audit-bucket-setup.yml` until S-144. It was never a workflow — it held only comments, so GitHub started it on every push to `develop` and failed each time. It is documentation and now lives here.
 
