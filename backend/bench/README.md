@@ -5,7 +5,8 @@
 Run it from `backend/`. The simulator must be installed in the same environment (`pip install -e ../simulator`).
 
 ```bash
-export TANKAPI_DATABASE_URL="postgresql+psycopg:///?service=tiger-measure"
+export TANKAPI_DATABASE_URL="postgresql+psycopg:///?service=<name>"
+export PGSSLROOTCERT="$(python -c 'import certifi; print(certifi.where())')"  # on Windows
 python -m alembic upgrade head
 python -m tanksim --scans 3600 --boot-unix-s $(( $(date +%s) - 3660 )) --batches hour.txt
 python -m bench.tiger_measure load hour.txt --devices A     # one device-hour through ingest
