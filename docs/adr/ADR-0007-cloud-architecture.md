@@ -1,6 +1,6 @@
 # ADR-0007: Cloud architecture: hosting, provider, databases, retention, backend and updates
 
-- Status: **Accepted.** Confirmed by the tech lead on 18 Nov 2026 as the direction, including the three proposed rules; approved by prinz-assists, a collaborator other than the author, and merged on 20 Nov 2026 in PR #15. The three gates still hold: no account is opened and nothing is bought until the customers' answers (see Questions for the customers), the early cloud test (see To verify) and a Tiger Cloud quote for 100 and 1,000 devices are in. If a gate fails, we use the fallback in decision 4 or reopen the decision. **Amended on 26 Nov 2026** (S-054), **28 Dec 2026** (S-176) **and 29 Dec 2026** (S-177) by the tech lead; see Amendments at the end.
+- Status: **Accepted.** Confirmed by the tech lead on 18 Nov 2026 as the direction, including the three proposed rules; approved by prinz-assists, a collaborator other than the author, and merged on 20 Nov 2026 in PR #15. The three gates still hold: no account is opened and nothing is bought until the customers' answers (see Questions for the customers), the early cloud test (see To verify) and a Tiger Cloud quote for 100 and 1,000 devices are in. If a gate fails, we use the fallback in decision 4 or reopen the decision. **Amended on 26 Nov 2026** (S-054), **28 Dec 2026** (S-176) **and 29 Dec 2026** (S-177, S-179) by the tech lead; see Amendments at the end.
 - Date: 17 Nov 2026
 - Story: P1-00 (issue S-002); shapes P1-12, P1-13, P1-14, P1-16 and the cloud-side stories (to be created)
 - Deciders: GamitPrince (project manager / tech lead)
@@ -102,3 +102,14 @@ This replaces the status of gate 2 in the amendments of 28 Dec 2026.
 3. **Not tested, still to verify:** registering our own CA, devices that register at their first connection, the production policy, and MQTT over WebSocket on port 443.
 
 Gate 3 is still open. Until it is passed, nothing is paid for and no production resource is created.
+
+## Amendments (tech lead, 29 Dec 2026, S-179)
+
+The measured result for gate 3, Tiger Cloud. All figures and their sources are in `docs/stories/S-179-tiger-cloud.md`. **The gate is still open: its status is the tech lead's decision.**
+
+1. **Region:** the tech lead confirmed that the data may be kept in any region, so there is no residency limit. Mumbai (`ap-south-1`) stays the choice; Tiger Cloud offers it. The backend must run in the same region as the database: over a long distance nearly all of the time is spent on the way.
+2. **What was tested:** the 30-day trial was over, so the free service in North Virginia was used, with simulator data. All migrations, policies, triggers and rights work there without a change, with PostgreSQL 18.7 and TimescaleDB 2.32.3. Speed in Mumbai was not tested.
+3. **Size:** 0.63 GB per device and day with today's tables, because each reading is stored twice and nothing is compressed. One compressed table in place of the two would need about 2 MB a day for the readings (simulator data).
+4. **Cost of the database at 100 devices after one year, calculated:** 1,668 to 6,926 US dollars a month with today's tables, and 456 to 866 with one compressed table. The range is this wide because the storage rate is not clear before a quote. The estimate in Consequences for the whole cloud (370 to 860) is therefore too low.
+5. **Speed:** without an index on the scan time, storing one message takes over 3 seconds once a device has 90 days of scans. With it, 0.09 seconds.
+6. **Before any paid plan:** the index, readings stored once in a compressed table, and a written quote for Scale in Mumbai.

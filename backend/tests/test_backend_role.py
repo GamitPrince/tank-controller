@@ -71,6 +71,9 @@ TABLE_ACL = (
     " JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'"
     " LEFT JOIN LATERAL aclexplode(c.relacl) a ON a.grantee = CAST(:role AS regrole)"
     " WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f')"
+    # A server may bring views of its extensions along. They count once the role has a right.
+    " AND (a.privilege_type IS NOT NULL OR NOT EXISTS (SELECT FROM pg_depend d"
+    " WHERE d.classid = CAST('pg_class' AS regclass) AND d.objid = c.oid AND d.deptype = 'e'))"
 )
 COLUMN_ACL = (
     "SELECT c.relname, t.attname, a.privilege_type FROM pg_attribute t"

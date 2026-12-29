@@ -48,6 +48,16 @@ TANKAPI_TEST_DATABASE_URL="postgresql+psycopg://tankai_dev@localhost:5432/postgr
 
 The backend role holds exactly what the backend's code runs, on every table (S-098, S-104). `sql/backend-role-grants.sql` takes everything back, then grants SELECT on the ownership tables; SELECT and INSERT on the record tables (the `reading_samples` hypertable included), the strapping points and the four append-only tables; SELECT, INSERT and UPDATE of `valid_to_unix_s` alone on `alarm_thresholds` and `level_configurations`; and USAGE on the sequences those inserts draw from. Nothing on `alembic_version` or `reading_minutes`, and no DELETE, TRUNCATE, REFERENCES or TRIGGER anywhere. Run it as the table owner after `alembic upgrade head`, and again after every migration; the tests run it the same way. The role owns nothing, so it runs no DDL and cannot drop the append-only triggers. Each table's decision is also in `tests/test_backend_role.py`, whose guard fails in CI when a new table has none: add the table to both.
 
+### On a server with one database: Tiger Cloud (S-179)
+
+Tiger Cloud allows one database per service, so the tests cannot make `tankai_test` there. Set `TANKAPI_TEST_DEDICATED_DATABASE_URL` instead of `TANKAPI_TEST_DATABASE_URL`. **The database must be used for nothing else:** a test fails and touches nothing if it finds a table or a function there, and drops our own tables afterwards.
+
+- Host, port and login name are in the PostgreSQL service file (`%APPDATA%\postgresql\.pg_service.conf`, with `sslmode=verify-full`), and the password is in `pgpass.conf`. The URL then names only the service: `postgresql+psycopg:///?service=<name>`.
+- On Windows, name the list of trusted certificates: `export PGSSLROOTCERT="$(python -c 'import certifi; print(certifi.where())')"`.
+- `sql/backend-login.sql` makes the backend's login `tankapi_app`, without a password; run it once, before `sql/backend-role-grants.sql`. The owner sets the password with `\password tankapi_app`.
+- Each test takes about 45 seconds over a long distance. Run one test file at a time.
+- `bench/README.md` describes the measurements.
+
 ### TimescaleDB (S-100)
 
 Migration 0009 adds `reading_samples`, one row per reading of a time-known scan at the scan's time `t`. On PostgreSQL where TimescaleDB is available it runs `CREATE EXTENSION IF NOT EXISTS timescaledb` (the extension is trusted, so the database owner needs no superuser rights) and makes the table a hypertable with one-day chunks and a 90-day retention policy; the `reading_minutes` continuous aggregate summarises each device, signal and minute over good samples only and is kept forever. On SQLite, or a PostgreSQL without TimescaleDB, the table stays plain and nothing is dropped (the migration logs a warning on PostgreSQL). `scan_records`, `readings` and `gap_records` are never trimmed: until the raw archive exists they stand in for it. The tests set `timescaledb.telemetry_level` to `off` on each throwaway database; the server-wide setting is the administrator's. `tests/test_reading_samples.py` holds the TimescaleDB tests, run only on the server. The test data is dated November 2025, older than the 90 days, so the `engine` fixture pauses both policies on each throwaway database (`alter_job(..., scheduled => false)`) and waits until no policy run is in flight; the retention test runs the job itself (S-105).
