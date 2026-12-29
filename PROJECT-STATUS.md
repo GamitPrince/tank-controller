@@ -45,7 +45,7 @@ Read from GitHub on 2026-12-23, after PR #349 merged:
 - **`develop` is 161 commits ahead of `main`, and the repository has no tags at all.** Nothing has been released and Phase 1 has never been cut to `main`. Whether to tag a `v0.1.0` is the tech lead's decision, not scheduled.
 - **The story numbering collided once.** The provisioning fix was written as S-151, which the FRDM watchdog story already held, and became S-155 (#328, PR #329); S-157 renamed its spec file to match. Take the next free number from `gh issue list --state all`, never by guessing.
 - **Milestones are barely used:** Sprint 1 holds 31 closed issues and Sprint 4 holds 4; Sprint 2 and Sprint 3 are empty, though roughly a hundred stories passed through in between. Milestone hygiene has not been kept up.
-- cbor2 stays pinned at 5.9.0 across simulator and backend with `<6` ceilings; the 6.x upgrade is **deferred to Phase 2** (tech lead, PR #279, 7 Dec 2026; recorded in S-142). Do not propose it in Phase 1.
+- cbor2 is pinned at 6.3.0 in the simulator and the backend, with a `<7` ceiling (S-178). The tech lead decided on 29 Dec 2026 to upgrade in Phase 1 because of security holes in 5.9.0, which replaces the deferral recorded in S-142.
 
 ---
 
@@ -88,4 +88,4 @@ Not fixed; each needs scheduling by the tech lead.
 
 There is no approved order beyond the story in hand (AGENTS.md section 10); the tech lead chooses each one. Do not infer a roadmap or a completion percentage from this file — read `docs/stories/README.md` for what has actually merged.
 
-The FRDM's uplink is complete on the bench (S-162 to S-169), and the application reads the 15 contacts (S-170, S-171) and the six PT100s (S-172) and has the driver for the two 4-20 mA inputs (S-175). Candidates, none ordered: signed boot and the debug lock (ADR-0005 decision 8), needed before any site unit; watchdog proof on real hardware (S-151); the dashboard's deployment; and CHORE-03. ADR-0007's gates 1 and 2 are passed; the Tiger Cloud setup and sizing (gate 3) are open. ADR-0002 waits on the EE.
+The FRDM's uplink is complete on the bench (S-162 to S-169), and the application reads the 15 contacts (S-170, S-171) and the six PT100s (S-172) and has the driver for the two 4-20 mA inputs (S-175). Candidates, none ordered: signed boot and the debug lock (ADR-0005 decision 8), needed before any site unit; watchdog proof on real hardware (S-151); the dashboard's deployment; and CHORE-03. ADR-0007's gates 1 and 2 are passed; the Tiger Cloud setup and sizing (gate 3) is open. ADR-0002 waits on the EE.

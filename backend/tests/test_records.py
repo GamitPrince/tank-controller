@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -87,6 +88,34 @@ def test_malformed_message_is_refused(payload: bytes, reason: str) -> None:
         decode_message(payload)
 
     assert caught.value.record_index is None
+
+
+def test_long_text_that_is_cut_off_is_refused() -> None:
+    promised = 65537
+    payload = b"\x7a" + promised.to_bytes(4, "big") + b"A" * (promised - 1)
+
+    with pytest.raises(DecodeError, match="not valid CBOR"):
+        decode_message(payload)
+
+
+def test_map_keys_with_the_same_hash_are_refused() -> None:
+    colliding = {factor * sys.hash_info.modulus: 0 for factor in range(1, 100)}
+
+    with pytest.raises(DecodeError, match="map key must be a text string or byte string"):
+        decode_message(cbor2.dumps([colliding]))
+
+
+def test_deep_nesting_through_shared_references_is_refused() -> None:
+    shareable, reference, one_item_array = b"\xd8\x1c", b"\xd8\x1d", b"\x81"
+    levels = [shareable + one_item_array + b"\x00"]
+    levels += [
+        shareable + one_item_array + reference + cbor2.dumps(index) for index in range(20_000)
+    ]
+    deepest_as_map_key = b"\xa1" + reference + cbor2.dumps(len(levels) - 1) + b"\x00"
+    payload = b"\x82\x9f" + b"".join(levels) + b"\xff" + deepest_as_map_key
+
+    with pytest.raises(DecodeError, match="not valid CBOR"):
+        decode_message(payload)
 
 
 def test_payload_must_be_bytes() -> None:
