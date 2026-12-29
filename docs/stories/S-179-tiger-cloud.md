@@ -169,6 +169,47 @@ For 5, 100 and 1,000 devices, after 1 year and after 5 years, for Performance an
 
 The measurements use a second service, so that tests and measured data never meet. A trial may limit the number of services; then the tests run first and the same service is used for measuring.
 
+## Results
+
+### Local PostgreSQL, 29 Dec 2026 (measured)
+
+PostgreSQL 18.6, TimescaleDB 2.30.0, on the development PC with 4 processor threads. Times are for this PC and will differ on Tiger Cloud; sizes should be close. One simulator device, 23 signals each second, with random noise of up to 20 stored units.
+
+**Size of one device-day**
+
+| Table | Rows | Today | Compressed |
+|---|---|---|---|
+| `readings` | 1,987,200 | 217 MB | cannot be compressed |
+| `reading_samples` | 1,987,200 | 378 MB | 7.7 MB |
+| `scan_records`, kept forever | 86,400 | 30 MB | cannot be compressed |
+| `reading_minutes`, kept forever | 33,143 | 5.7 MB | 0.3 MB |
+| **Total** | | **630 MB** | **255 MB** |
+
+- The rough estimate above was 0.5 GB. The measured 0.63 GB is higher.
+- Compressing the samples alone saves 60 percent. `readings` is then most of what is left.
+- **One compressed table in place of both reading tables would need at most 0.9 bytes per reading, about 1.8 MB a day.** Simulator data is calmer than a real plant, so real data will need more.
+
+**Speed, one device, typical time in milliseconds**
+
+| Question | 1 day of scans | 7 days | 90 days | 90 days with an index |
+|---|---|---|---|---|
+| `/latest` | 93 | 275 | 2,038 | 41 |
+| Daily limit check | 13 | 109 | 842 | 7 |
+| Storing one message | 89 | not measured | **3,282** | 87 |
+| Minutes, 1 day | 22 | 38 | 35 | 47 |
+| Readings, 1 hour | 241 | 341 | 597 | 424 |
+| Alarms, 1 day | 3 | 3 | 3 | 3 |
+
+- 1 and 7 days: 50 runs each. 90 days: 10 runs each. Storing: 721 messages on an empty table, 20 at 90 days, 40 with the index. The test suite ran at the same time during the 7 and 90 day runs, so those are somewhat too high.
+- **This is a real fault, on any database.** A device sends a message every 5 seconds. After 90 days each takes over 3 seconds to store, so one worker cannot keep up with two devices. The cause is the missing index on the time of `scan_records`.
+- The index on `(device_id, unix_time_s)` took 9 seconds to build and needs 32 bytes per scan.
+
+**Insert rate:** about 11 messages a second for one Python process, whether with 1, 4 or 16 connections. Four processes together reached 36. So our Python code is the limit, not the database. Each message makes 39 database calls, which will cost much more over a slow network.
+
+### Tiger Cloud
+
+Not run yet.
+
 ## Out of scope
 
 - Any paid plan, upgrade or payment method

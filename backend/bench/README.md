@@ -1,0 +1,22 @@
+# Measuring the database (S-179)
+
+`tiger_measure.py` stores simulator batches through the backend's own ingest code, then reports sizes and query times. It works only on a database that is migrated and holds nothing but its own `BENCH-` devices; anything else is refused. **Never point it at a database that matters.** The results are in `docs/stories/S-179-tiger-cloud.md`.
+
+Run it from `backend/`. The simulator must be installed in the same environment (`pip install -e ../simulator`).
+
+```bash
+export TANKAPI_DATABASE_URL="postgresql+psycopg:///?service=tiger-measure"
+python -m alembic upgrade head
+python -m tanksim --scans 3600 --boot-unix-s $(( $(date +%s) - 3660 )) --batches hour.txt
+python -m bench.tiger_measure load hour.txt --devices A     # one device-hour through ingest
+python -m bench.tiger_measure fill A --hours 23 --noise 20  # up to one day, copied back in time
+python -m bench.tiger_measure sizes
+python -m bench.tiger_measure one-table                     # one compressed table in place of two
+python -m bench.tiger_measure compress                      # changes this database for good
+python -m bench.tiger_measure queries A
+python -m bench.tiger_measure fill A --hours 144 --scans-only  # more history, scans alone
+```
+
+- One Python process stores a limited number of messages a second, whatever its connections. For the insert rate, start several at the same time with different `--devices`.
+- PostgreSQL grows files in steps, so the compressed size of one device-day is an upper figure.
+- `service=` names an entry in the PostgreSQL service file, and the password is in `pgpass.conf`. No host name or password belongs on the command line.

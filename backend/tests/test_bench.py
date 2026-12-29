@@ -116,3 +116,12 @@ def test_compressing_keeps_every_row(engine: Engine) -> None:
     with engine.connect() as db:
         chunks = text("SELECT bool_and(is_compressed) FROM timescaledb_information.chunks")
         assert db.scalar(chunks)
+
+
+@ON_POSTGRES
+def test_the_single_table_is_only_a_comparison(engine: Engine) -> None:
+    bench.load(engine, batches(), [DEVICE])
+    result = bench.one_table(engine)
+    assert result["rows"] == SCANS * 2 and result["compressed_per_row"] > 0
+    with engine.connect() as db:
+        assert db.scalar(text("SELECT to_regclass('bench_one_table')")) is None

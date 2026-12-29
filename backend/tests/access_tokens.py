@@ -17,7 +17,9 @@ from tankapi.auth import AuthSettings, JwksKeys
 ISSUER = "https://issuer.invalid/test-pool"
 CLIENT_ID = "test-client"
 KID = "test-key"
-LIFETIME_S = 600
+# Some tests make their token on import, and the whole suite on PostgreSQL takes over ten
+# minutes on a slow machine or a distant server (S-179). Expiry is tested relative to this.
+LIFETIME_S = 4 * 3600
 RSA_EXPONENT = 65537
 RSA_BITS = 2048
 

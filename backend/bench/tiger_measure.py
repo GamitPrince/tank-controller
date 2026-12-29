@@ -3,7 +3,7 @@
 ``python -m bench.tiger_measure <step>`` works on the database that
 ``TANKAPI_DATABASE_URL`` names, already migrated. The steps are ``load`` (batches through
 ``ingest_message``), ``fill`` (copies of a loaded stretch, moved back in time), ``sizes``,
-``compress`` and ``queries``; ``README.md`` gives the order.
+``one-table``, ``compress`` and ``queries``; ``README.md`` gives the order.
 
 Every device it makes is named ``BENCH-...``. A database that holds a device or a
 customer of any other name is refused, so it never touches data it did not make.
@@ -257,6 +257,38 @@ def compress(engine: Engine) -> None:
             db.execute(text(chunks)).all()
 
 
+def one_table(engine: Engine) -> dict[str, float]:
+    """Bytes per reading if one compressed hypertable replaced both reading tables.
+
+    A copy for the comparison only, in a table of its own that is dropped again.
+    """
+    with engine.execution_options(isolation_level="AUTOCOMMIT").connect() as db:
+        for statement in ONE_TABLE:
+            db.execute(text(statement))
+        try:
+            rows = db.scalar(text("SELECT count(*) FROM bench_one_table"))
+            before = sum(db.execute(text(HYPERTABLE_SIZE), {"t": "bench_one_table"}).one())
+            db.execute(text("SELECT compress_chunk(c) FROM show_chunks('bench_one_table') c")).all()
+            after = sum(db.execute(text(HYPERTABLE_SIZE), {"t": "bench_one_table"}).one())
+        finally:
+            db.execute(text("DROP TABLE bench_one_table"))
+    return {"rows": rows, "per_row": before / rows, "compressed_per_row": after / rows}
+
+
+ONE_TABLE = [
+    "CREATE TABLE bench_one_table (device_id varchar(64) NOT NULL, signal_id bigint NOT NULL,"
+    " t timestamptz NOT NULL, quality smallint NOT NULL, age_ms bigint NOT NULL,"
+    " value_int bigint, value_bool boolean, PRIMARY KEY (device_id, signal_id, t))",
+    "SELECT create_hypertable('bench_one_table', by_range('t', INTERVAL '1 day'),"
+    " create_default_indexes => false)",
+    f"ALTER TABLE bench_one_table SET (timescaledb.enable_columnstore, {SEGMENTS},"
+    " timescaledb.orderby = 't')",
+    "INSERT INTO bench_one_table SELECT s.device_id, r.signal_id, to_timestamp(s.unix_time_s),"
+    " r.quality, r.age_ms, r.value_int, r.value_bool FROM scan_records s"
+    " JOIN readings r ON r.scan_record_id = s.id WHERE s.time_known",
+]
+
+
 def queries(engine: Engine, device_id: str, repeats: int = REPEATS) -> dict[str, dict[str, float]]:
     """Time the questions the dashboard and ingest ask, through the backend's own code."""
     with Session(engine) as session:
@@ -310,7 +342,10 @@ def _parser() -> argparse.ArgumentParser:
     step.add_argument("--scans-only", action="store_true")
     steps.add_parser("sizes", help="rows and bytes per table")
     steps.add_parser("compress", help="compress samples and minutes")
-    steps.add_parser("queries", help="time the backend's queries").add_argument("device")
+    steps.add_parser("one-table", help="size of a single table in place of two")
+    step = steps.add_parser("queries", help="time the backend's queries")
+    step.add_argument("device")
+    step.add_argument("--repeats", type=int, default=REPEATS)
     return parser
 
 
@@ -332,8 +367,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(*sizes(engine), sep="\n")
         elif args.step == "compress":
             compress(engine)
+        elif args.step == "one-table":
+            print(one_table(engine))
         else:
-            print(*queries(engine, PREFIX + args.device).items(), sep="\n")
+            print(*queries(engine, PREFIX + args.device, args.repeats).items(), sep="\n")
         print(f"took {time.perf_counter() - start:.1f} s")
     finally:
         engine.dispose()
