@@ -2,7 +2,7 @@
 
 **Story ID:** S-177
 **GitHub issue:** #377 (labels `story`, `firmware`)
-**Status:** approved by the tech lead on 28 Dec 2026, with Sydney as the region. The bench run is done (28 and 29 Dec 2026), except the cost.
+**Status:** approved by the tech lead on 28 Dec 2026, with Sydney as the region. The bench run is done (28 and 29 Dec 2026).
 **Component:** firmware (title scope `firmware`)
 **Phase check:** Phase 1. The FRDM sends the records it already makes, outbound only, and never subscribes. No control, no actuation, no new signal. Nothing under `firmware/src/safety/` is touched.
 **Review flags:** one approval from a collaborator other than the author. No `safety` label. `interfaces/` is not changed. **The tech lead does every step in AWS.**
@@ -258,7 +258,7 @@ The agent never signs in and never sees the account. It prepares the files in a 
 - It sent the backlog of two days there: 148,823 records in 29,809 messages. All decoded, none missing, 220 sent twice, none out of order. No skipped scans and no scan or append errors.
 - The image takes 481,028 B of flash and 149,472 B of RAM (45.6 %).
 
-**AWS IoT Core, Sydney, 28 and 29 Dec 2026** (the cost is still to be noted by the tech lead):
+**AWS IoT Core, Sydney, 28 and 29 Dec 2026** (all parts):
 
 | Test | Result |
 |---|---|
@@ -275,6 +275,7 @@ The agent never signs in and never sees the account. It prepares the files in a 
 | Catching up | 25 to 29 s after each of the three |
 | Scanning (criterion 9) | No skipped scans, no scan or append errors in any test |
 | Memory (criterion 10) | RAM: 149,472 B of 320 KB, so 54.4 % stays free. TLS heap: 10,688 of 24,576 B ever touched, an upper limit read from the running board. Uplink stack: 4,212 of 8,192 B. Both since the last start, which includes one connection |
+| Cost (criterion 11) | $0.03 of $100 in credits, as AWS estimated on 29 Dec 2026 and the tech lead read it. The estimate can lag by about a day |
 
 **Seen:** at some starts the first clock request gets no answer, and the next one comes only 60 s later. The board sends nothing until then. It loses no records. In the long run about one clock request in five also got no answer (187 in 943 minutes). Each time a request within the next minutes worked, and the clock stayed set.
 
