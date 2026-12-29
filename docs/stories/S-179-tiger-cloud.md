@@ -206,19 +206,90 @@ PostgreSQL 18.6, TimescaleDB 2.30.0, on the development PC with 4 processor thre
 
 **Insert rate:** about 11 messages a second for one Python process, whether with 1, 4 or 16 connections. Four processes together reached 36. So our Python code is the limit, not the database. Each message makes 39 database calls, which will cost much more over a slow network.
 
-### Tiger Cloud
+### Tiger Cloud, 29 Dec 2026
 
-Not run yet.
+**The trial is over** (tech lead, 29 Dec 2026), so no service could be made in Mumbai. The tech lead chose the **free service** and to ask Tiger for a quote later. The free service has 1 GiB and shared processors and runs in North Virginia only [12]. So the speed in Mumbai is not measured, and prices are still partly assumed.
 
-**The trial is over** (tech lead, 29 Dec 2026), so no service could be made in Mumbai. The tech lead chose to go on with Tiger Cloud's **free service** and to ask Tiger for a quote.
+**What works (measured)**
 
-| | |
+| Step | Result |
 |---|---|
-| Free service | 1 GiB, shared processors, North Virginia (`us-east-1`) only, one service for the tests and then for measuring |
-| It can show | whether our tables, rights, login, tests and exit test work there, and the size of about one device-day |
-| It cannot show | the speed in Mumbai, or growth to 7 and 90 days of scans (measured locally instead) |
-| Prices | from Tiger's quote |
-| Recovery and IP allow list | tried only if the free service has them |
+| Versions | PostgreSQL 18.7, TimescaleDB **2.32.3** (we test with 18.6 and 2.30.0) |
+| `verify-full` | Works with the `certifi` list, TLS 1.3. The driver's own `sslrootcert=system` fails on Windows. A wrong list is refused |
+| Second database | Refused, as documented |
+| All 12 migrations up, down, up | Work unchanged. The models match |
+| Hypertable, minutes, both policies | Work unchanged |
+| Append-only triggers | TRUNCATE refused on all four tables. UPDATE and DELETE: see the tests |
+| `backend-login.sql`, `backend-role-grants.sql` | Work unchanged |
+| Telemetry off | Allowed for the database |
+| Ingest | 9 devices, 20 messages each, 864 records. All stored; sending them again added nothing |
+| PostgreSQL tests | [pending] |
+| `tankapi_app` logged in with its own password | [pending] |
+| Exit test | [pending] |
+| Recovery, IP allow list | Not tried on the free service |
+
+**Size, half a device-day (measured).** 12 hours: one hour copied in bulk, with rows checked to be the same as the ones ingest stores, and 11 copies with random noise.
+
+| Bytes per row, indexes included | Tiger Cloud | Local |
+|---|---|---|
+| `readings` | 109 | 109 |
+| `reading_samples` | 191 | 190 |
+| `reading_samples`, compressed | 4.1 | 3.9 |
+| `scan_records` | 347 | 345 |
+| One compressed table in place of both | 0.98 | 0.92 |
+
+The sizes agree, so the local figures can be used for the cost.
+
+**Speed (measured from the development PC, about 250 ms away from the server and back)**
+
+| Question | From the PC | The database's own part |
+|---|---|---|
+| `/latest` | 2,866 ms | 15 ms |
+| Minutes, 1 day | 1,310 ms | 2 ms, compressed 6 ms |
+| Readings, 1 hour | 3,392 ms | 27 ms |
+| Alarms, 1 day | 776 ms | 1 ms |
+| Daily limit check | 522 ms | 8 ms |
+| Storing one message | 10,900 ms | not measured apart |
+
+- Nearly all of the time is the distance: storing one message takes about 43 trips. Eight devices at once were as fast as one.
+- **So the backend must run in the same region as the database.** At 1 ms a trip the same message would lose about 43 ms (calculated).
+
+### Cost (calculated)
+
+**The price of storage is not clear.** Tiger's plan prices are 0.177 (Performance) and 0.212 (Scale) US dollars per GiB and month in one reading, but these seem to assume that data shrinks five times. The rate per GiB really stored would then be five times higher, 1.06 on Scale [11]. Tiger's own page only says that storage is "metered on your average GiB stored" [10]. Both are shown; only the quote can settle it.
+
+| Kind | What |
+|---|---|
+| Measured | bytes per row; rows per device and day |
+| Assumed | processors: half for 5 devices, 2 for 100, 8 for 1,000. Prices from [11] for North Virginia: 36, 353 and 1,413 US dollars a month. **Mumbai will differ** |
+| Assumed for the new design | real data compresses five times worse than the simulator's, one day stays uncompressed, scans are kept 90 days |
+| Not included | copies for high availability (each costs as much again), taxes, everything on AWS |
+
+US dollars a month on Scale at the end of the year, storage price low to high:
+
+| Devices | Tables as today | Samples and minutes compressed | New design: one compressed table |
+|---|---|---|---|
+| 5, year 1 | 102 to 365 | 68 to 196 | 41 to 62 |
+| 5, year 5 | 153 to 622 | 116 to 435 | 44 to 77 |
+| 100, year 1 | 1,668 to 6,926 | 992 to 3,548 | **456 to 866** |
+| 100, year 5 | 2,697 to 12,071 | 1,949 to 8,334 | 519 to 1,182 |
+| 1,000, year 1 | 14,559 to 67,141 | 7,804 to 33,367 | 2,440 to 6,546 |
+| 1,000, year 5 | 24,850 to 118,596 | 17,374 to 81,218 | 3,071 to 9,705 |
+
+- Performance costs about a sixth less, but it has no cheap storage for old data, 3 days of recovery instead of 14, and at most 8 processors.
+- At 1,000 devices, today's tables would pass the 64 TB limit of one Scale service in year 1 or 2.
+- ADR-0007 estimated 370 to 860 US dollars a month for the **whole** cloud at 100 devices, and 1,900 to 5,300 at 1,000. Today's tables miss that by far. The new design's database alone comes near it, so the ADR's total is too low in any case.
+
+### Recommendation for gate 3
+
+Tiger Cloud suits us technically: everything we need worked without a change. **Our tables are the problem, not the service.** Recommended before any paid plan:
+
+1. **Add the missing index** on `scan_records` (device and time). Small, and needed on any database.
+2. **Store readings once**, in one compressed table. This decides the cost, and is far easier before there is real data.
+3. **Get the quote** for Scale in Mumbai, with the storage rate in writing.
+4. Repeat the speed test in the real region, from a machine in that region.
+
+The status of gate 3 is the tech lead's decision and is not recorded here yet.
 
 ## Out of scope
 
@@ -265,3 +336,4 @@ All read on 29 Dec 2026. Only [11] is not official.
 9. Backup and recovery: <https://www.tigerdata.com/docs/deploy/tiger-cloud/tiger-cloud-aws/high-availability/backup-restore>
 10. Prices: <https://www.tigerdata.com/pricing>
 11. Third-party price list: <https://www.usagepricing.com/blueprint/timescale>
+12. Free service: <https://www.tigerdata.com/docs/deploy/tiger-cloud/tiger-cloud-aws/service-management>
