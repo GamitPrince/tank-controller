@@ -13,7 +13,8 @@ CREATE ROLE tankapi_backend NOLOGIN;
 CREATE ROLE tankapi_app LOGIN NOCREATEDB NOCREATEROLE CONNECTION LIMIT 20;
 GRANT tankapi_backend TO tankapi_app;
 
--- No statement of the backend may block the others for longer than this.
+-- A guard against a slow query by accident, not a security limit: a login may change
+-- its own settings.
 ALTER ROLE tankapi_app SET statement_timeout = '30s';
 
 -- Lets the owner test the rights with SET ROLE. A login that is not a superuser
