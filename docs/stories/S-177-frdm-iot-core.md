@@ -273,6 +273,8 @@ The agent never signs in and never sees the account. It prepares the files in a 
 
 **Seen:** at some starts the first clock request gets no answer, and the next one comes only 60 s later. The board sends nothing until then. It loses no records. In the long run about one clock request in five also got no answer (187 in 943 minutes). Each time a request within the next minutes worked, and the clock stayed set.
 
+**One gap after the long run:** the reader on the PC was stopped and started again at 10:17 on 29 Dec. One message (5 records) is missing at that moment, and 50 records came out of order while AWS delivered what it had kept for the reader. The likely cause is the reader, which was stopped after confirming the message and before saving it. This is not proven, because the console recording was stopped at the same time.
+
 ---
 
 ## Acceptance criteria
