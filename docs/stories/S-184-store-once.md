@@ -94,6 +94,21 @@ None. No endpoint and no OpenAPI change.
 - **Runs:** `PYTHON=python bash scripts/ci/run-component.sh backend`, without and with `TANKAPI_TEST_DATABASE_URL`, then CI. Both on the final code.
 - **Test data:** made up in the tests, and the simulator's batch. No bench test; nothing on the board changes.
 
+## Results
+
+30 Dec 2026, on the development PC with PostgreSQL 18.6 and TimescaleDB 2.30.0, on the final code:
+
+| Run | Result | Line coverage |
+|---|---|---|
+| Without `TANKAPI_TEST_DATABASE_URL` | 765 passed, 280 skipped | 97.1 % |
+| With it | 1043 passed, 2 skipped | 97.1 % |
+
+- A first run with PostgreSQL was cut off at 41 % when the session ended, with one error shown at that moment. The complete run after it had no error.
+- The migration was also run as a printed SQL script on PostgreSQL, and it stopped there too when a sample was missing.
+- SQLAlchemy's own bulk insert for models left out empty values and split one message into 35 statements. The store therefore inserts into the tables directly: one insert per table and message, checked by a test.
+- The change is about 200 added lines of code, 103 of them the migration, and 330 lines of tests, so it is over the 300 that S-181 aimed for. About 360 lines are removed.
+- Not tried: a large table, and Tiger Cloud. The migration's running time on a big table is not measured.
+
 ## Out of scope
 
 - Compression and 6-hour slices (S-185)
