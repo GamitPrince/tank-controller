@@ -105,6 +105,10 @@ def test_migration_renders_postgres_sql_offline() -> None:
     assert "boot_id BYTEA NOT NULL" in sql and "id BIGSERIAL NOT NULL" in sql
     assert "CONSTRAINT uq_scan_records_device_id UNIQUE (device_id, boot_id, sequence)" in sql
     assert "CONSTRAINT ck_readings_value_matches_quality CHECK" in sql
+    assert (
+        "ADD CONSTRAINT pk_reading_samples PRIMARY KEY"
+        " (device_id, signal_id, t, sequence, boot_id, position)" in sql
+    )
     assert "CONSTRAINT ck_gap_records_lost_at_least_one CHECK (lost >= 1)" in sql
     assert "FOREIGN KEY(tank_id) REFERENCES tanks (id)" in sql
     assert "ON device_assignments (device_id) WHERE valid_to_unix_s IS NULL" in sql

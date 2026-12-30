@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- Each row of `reading_samples` holds everything about its reading (S-182, step 1 of S-181, migration 0014): its age and its scan's boot ID, sequence and signal list version are filled in for existing rows too, the new primary key also serves the reads, and the rules of `readings` apply. The table is changed in place, so the per-minute summaries stay as they are. The migration rewrites every row and blocks the table while it runs, and stops before changing anything if a row cannot be filled in. No endpoint answer changes, and readings are still stored twice until S-184.
+
 - The approved design for storing each reading once, in one compressed table (S-181, after S-179), in `docs/stories/S-181-store-readings-once.md`. Per-second readings stay 90 days, scans 30 days, per-minute summaries forever, and nothing is deleted that the raw archive does not hold. Calculated for 100 devices after a year: 434 to 757 US dollars a month instead of 1,668 to 6,926. No code yet; it is built in S-182 to S-187.
 
 - An index on `scan_records (device_id, unix_time_s)` (S-180, migration 0013), so that storing and reading stay fast as scans pile up. With 90 days of scans for one device, storing one message goes from 2.3 s to 0.1 s, `/latest` from 832 to 43 ms and the daily limit check from 920 to 11 ms. The build blocks writes to that table, about 13 seconds at that size.
