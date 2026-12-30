@@ -88,7 +88,7 @@ If such a message is stored without an archive, its scan has no key and holds th
 | `backend/tankapi/store.py`, `db.py` | `ON CONFLICT DO NOTHING`; the two indexes |
 | `backend/env.example` | The two settings |
 | `backend/tests/test_trim.py`, `test_trim_timescale.py`, `test_safe_trim_migration.py` (new) | The rules, the slices and minutes, the migration |
-| `backend/tests/test_store.py`, `test_reading_samples.py`, `test_compress.py`, `test_backend_role.py`, `conftest.py` | The duplicate; three policies instead of four; the role's rights |
+| `backend/tests/test_reading_samples.py`, `test_compress.py`, `test_backend_role.py`, `conftest.py` | A run of the refresh policy; three policies instead of four; the role's rights |
 | `backend/README.md`, `PROJECT-STATUS.md`, `CHANGELOG.md`, `AGENTS.md`, `docs/stories/README.md` | Status refresh; the row of S-185 becomes Done (PR #400) |
 | This spec | New, later with the results |
 
@@ -116,6 +116,21 @@ None. No endpoint and no OpenAPI change.
 
 - **Runs:** `PYTHON=python bash scripts/ci/run-component.sh backend`, without and with `TANKAPI_TEST_DATABASE_URL`, then CI. Both on the final code.
 - **Test data:** made up in the tests. The trim runs only against the throwaway test database. No bench test; nothing on the board changes.
+
+## Results
+
+30 Dec 2026, on the development PC with PostgreSQL 18.6 and TimescaleDB 2.30.0, on the final code:
+
+| Run | Result | Line coverage |
+|---|---|---|
+| Without `TANKAPI_TEST_DATABASE_URL` | 782 passed, 323 skipped | 96.3 % |
+| With it | 1103 passed, 2 skipped | 97.3 %, `trim.py` 100 % |
+
+- **Each rule was broken on purpose**, 15 changes one at a time in a copy: the archive key, both newest scans, the alarm events, the hold-back, the lock, the refusal and the others. A test failed each time.
+- **Speed:** 228,000 scans of three devices were deleted in 10 s; the second run took 1.5 s. The dropping of large slices was not timed.
+- **A fault in the test setup, not in the trim:** it pauses TimescaleDB's policies, and if one is in its first run at that moment, TimescaleDB takes that for a crash and does not start it again for minutes. The tests of the trim replace the refresh job by an equal one instead. `more than one bgw job stat found`, seen once in CI on pull request 396, did not come up.
+- The change is about 360 added lines of code, 253 of them `trim.py` with its explanations, so it is over the 300 that S-181 aimed for; and about 820 lines of tests.
+- Not tried: 90 full days of data, and TimescaleDB 2.32 on Tiger Cloud.
 
 ## Out of scope
 
