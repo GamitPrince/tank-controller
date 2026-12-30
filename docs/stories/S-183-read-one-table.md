@@ -77,6 +77,20 @@ None. No migration, no endpoint and no OpenAPI change.
 - As a second check, made-up messages from a random generator go through the old and the new code, and the answers are compared. This script is not kept in the repository.
 - **Runs:** `PYTHON=python bash scripts/ci/run-component.sh backend`, without and with `TANKAPI_TEST_DATABASE_URL`, then CI. The full PostgreSQL run is done on the final code. No bench test; nothing on the board changes.
 
+## Results
+
+30 Dec 2026, on the development PC with PostgreSQL 18.6 and TimescaleDB 2.30.0, on the final code with S-188 merged in:
+
+| Run | Result | Line coverage |
+|---|---|---|
+| Without `TANKAPI_TEST_DATABASE_URL` | 759 passed, 268 skipped | 97.1 % |
+| With it | 1025 passed, 2 skipped | 97.1 % |
+
+- The fixed answers of `test_one_table.py` were the same on the code before this story, on SQLite and on TimescaleDB, the minutes included. Only the two intended cases failed there: the order within one second, and reading without the old copy.
+- The second check, on SQLite: 900 random scans and gaps with late and duplicate messages. The old and the new code gave the same 2,137 answers and alarm events.
+- The change is about 140 added lines of code in `tankapi/` and 320 lines of tests, so it is over the 300 that S-181 aimed for.
+- Not tried: the speed on a large table, and Tiger Cloud. S-187 measures both.
+
 ## Out of scope
 
 - Storing once, removing or renaming `readings`, the grants (S-184)
