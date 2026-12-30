@@ -13,7 +13,7 @@ from sqlalchemy import Engine, func, select, text
 from sqlalchemy.orm import Session
 from test_store import BOOT, SIMULATOR_BATCH, store
 
-from tankapi.db import SampleRow, ScanRow
+from tankapi.db import ReadingRow, SampleRow, ScanRow
 from tankapi.records import Quality, Reading, ScanRecord
 
 ON_TIMESCALE = pytest.mark.parametrize("dialect", [POSTGRES])
@@ -73,6 +73,27 @@ def test_only_time_known_scans_get_one_sample_per_reading(engine: Engine) -> Non
         # SQLite gives the time back without its zone; it is UTC either way.
         times = sorted(calendar.timegm(row.t.utctimetuple()) for row in rows)
         assert times == [r.unix_time_s for r in timed]
+
+
+@pytest.mark.postgres
+def test_a_sample_holds_everything_about_its_reading(engine: Engine) -> None:
+    store(engine, SIMULATOR_BATCH)
+
+    expected = [
+        (r.device_id, r.boot_id, r.sequence, r.signal_list_version, position, reading)
+        for r in SIMULATOR_BATCH
+        if r.time_known
+        for position, reading in enumerate(r.readings)
+    ]
+    with Session(engine) as session:
+        rows = session.scalars(select(SampleRow).order_by(SampleRow.sequence, SampleRow.position))
+        assert [
+            (
+                *(row.device_id, row.boot_id, row.sequence, row.signal_list_version, row.position),
+                ReadingRow.to_reading(row),
+            )
+            for row in rows
+        ] == expected
 
 
 @pytest.mark.postgres

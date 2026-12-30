@@ -196,9 +196,10 @@ FILL_VALUES = [
     f" value_bool) SELECT {NEW_ID}, r.position, r.signal_id, r.quality, r.age_ms,"
     " r.value_int + round((random() * 2 - 1) * :noise)::bigint, r.value_bool"
     f" FROM scan_records s JOIN readings r ON r.scan_record_id = s.id{COPIES}{OF_SOURCE}",
-    "INSERT INTO reading_samples (scan_record_id, position, t, device_id, signal_id, quality,"
-    " value_int, value_bool) SELECT s.id, r.position, to_timestamp(s.unix_time_s), s.device_id,"
-    " r.signal_id, r.quality, r.value_int, r.value_bool FROM scan_records s"
+    "INSERT INTO reading_samples (device_id, signal_id, t, sequence, boot_id, position,"
+    " signal_list_version, quality, age_ms, value_int, value_bool) SELECT s.device_id,"
+    " r.signal_id, to_timestamp(s.unix_time_s), s.sequence, s.boot_id, r.position,"
+    " s.signal_list_version, r.quality, r.age_ms, r.value_int, r.value_bool FROM scan_records s"
     " JOIN readings r ON r.scan_record_id = s.id WHERE s.device_id = :d"
     " AND s.sequence >= :from_copy * :step AND s.sequence < (:to_copy + 1) * :step",
 ]

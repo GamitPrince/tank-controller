@@ -68,8 +68,9 @@ def store_message(
                 continue
             row = _row(record)
             session.add(row)
-            if isinstance(row, ScanRow):
+            if isinstance(record, ScanRecord):
                 row.archive_key = archive_key
+                session.add_all(SampleRow.for_scan(record))
                 new_scans.append(row)
             stored += 1
         if then is not None and new_scans:
@@ -80,9 +81,7 @@ def store_message(
 
 def _row(record: Message) -> ScanRow | GapRow:
     if isinstance(record, ScanRecord):
-        row = ScanRow.from_record(record)
-        row.samples = SampleRow.for_scan(record)
-        return row
+        return ScanRow.from_record(record)
     return GapRow.from_record(record)
 
 
