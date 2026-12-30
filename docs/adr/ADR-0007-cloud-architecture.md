@@ -1,6 +1,6 @@
 # ADR-0007: Cloud architecture: hosting, provider, databases, retention, backend and updates
 
-- Status: **Accepted.** Confirmed by the tech lead on 18 Nov 2026 as the direction, including the three proposed rules; approved by prinz-assists, a collaborator other than the author, and merged on 20 Nov 2026 in PR #15. The three gates still hold: no account is opened and nothing is bought until the customers' answers (see Questions for the customers), the early cloud test (see To verify) and a Tiger Cloud quote for 100 and 1,000 devices are in. If a gate fails, we use the fallback in decision 4 or reopen the decision. **Amended on 26 Nov 2026** (S-054), **28 Dec 2026** (S-176) **and 29 Dec 2026** (S-177, S-179) by the tech lead; see Amendments at the end.
+- Status: **Accepted.** Confirmed by the tech lead on 18 Nov 2026 as the direction, including the three proposed rules; approved by prinz-assists, a collaborator other than the author, and merged on 20 Nov 2026 in PR #15. The three gates still hold: no account is opened and nothing is bought until the customers' answers (see Questions for the customers), the early cloud test (see To verify) and a Tiger Cloud quote for 100 and 1,000 devices are in. If a gate fails, we use the fallback in decision 4 or reopen the decision. **Amended on 26 Nov 2026** (S-054), **28 Dec 2026** (S-176)**, 29 Dec 2026** (S-177, S-179) **and 30 Dec 2026** (S-187) by the tech lead; see Amendments at the end.
 - Date: 17 Nov 2026
 - Story: P1-00 (issue S-002); shapes P1-12, P1-13, P1-14, P1-16 and the cloud-side stories (to be created)
 - Deciders: GamitPrince (project manager / tech lead)
@@ -113,3 +113,15 @@ The measured result for gate 3, Tiger Cloud. All figures and their sources are i
 4. **Cost of the database at 100 devices after one year, calculated:** 1,668 to 6,926 US dollars a month with today's tables, and 456 to 866 with one compressed table. The range is this wide because the storage rate is not clear before a quote. The estimate in Consequences for the whole cloud (370 to 860) is therefore too low.
 5. **Speed:** without an index on the scan time, storing one message takes over 3 seconds once a device has 90 days of scans. With it, 0.09 seconds.
 6. **Before any paid plan:** the index, readings stored once in a compressed table, and a written quote for Scale in Mumbai.
+
+## Amendments (tech lead, 30 Dec 2026, S-187)
+
+The database measured again after readings are stored once and compressed (S-181 to S-186). This replaces points 3 to 5 of the amendment of S-179; its point 6 is done except for the quote. All figures and their method are in `docs/stories/S-187-measure-again.md`. **Gate 3 is still open: its status is the tech lead's decision.**
+
+1. **Size:** 38 MB per device and day instead of 630 MB, with simulator data. The readings need 2.7 bytes each, 5.4 MB a day.
+2. **Cost of the database on Scale, calculated:** 431 to 744 US dollars a month for 100 devices after one year, 462 to 900 after five. For 1,000 devices 2,195 to 5,321 and 2,506 to 6,878, for 5 devices 40 to 63. The low and the high figure stay until the quote says how storage is counted. The computing power, 353 of the 431 at 100 devices, is assumed from prices for North Virginia.
+3. **The estimate in Consequences** for the whole cloud at 100 devices (370 to 860) stays too low, because the database alone needs most of it.
+4. **Speed with 90 days of one device:** storing one message 59 ms, `/latest` 34 ms.
+5. **Retention (decision 5) is kept as written.** A trim of our own drops readings after 90 days only once the raw archive holds them, and never a minute. The other record of a scan (its time and archive key) is kept 30 days. The trim must run on a schedule from the first month on.
+6. **To solve before a large plant is connected:** the daily limit check counts all of the plant's scans of the day for every message. With 20 devices in a plant one message takes about 0.7 s late in the day.
+7. **Not shown:** real plant data, Tiger Cloud with the new tables, and the speed in Mumbai.

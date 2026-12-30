@@ -219,7 +219,17 @@ def fill_packed(engine: Engine, device_id: str, copies: int, noise: int) -> int:
         made += fill(engine, device_id, min(HOURS_PER_DAY, copies - start), noise, False)
         refresh_minutes(engine)
         compress(engine)
+    _rebuild_indexes(engine)
     return made
+
+
+def _rebuild_indexes(engine: Engine) -> None:
+    """Free the empty index pages of a slice that was filled and compressed in two halves.
+    The database's own policy does that (S-187); ``compress_chunk`` alone does not."""
+    with engine.execution_options(isolation_level="AUTOCOMMIT").connect() as db:
+        for name in ("reading_samples", "reading_minutes"):
+            for chunk in db.scalars(text(f"SELECT show_chunks('{name}')::text")).all():
+                db.execute(text(f"REINDEX TABLE {chunk}"))
 
 
 def refresh_minutes(engine: Engine) -> None:
