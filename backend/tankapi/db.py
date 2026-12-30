@@ -37,6 +37,8 @@ configuration, with the values before and after; append-only as well.
 ``reading_samples`` (S-100) repeats each reading of a time-known scan with the
 scan's time, for TimescaleDB: there it is a hypertable whose samples are dropped
 after 90 days, summarised per minute in ``reading_minutes`` (migration 0009).
+Each row is complete and refers to no other table (S-182), because it is to become
+the only copy of the reading (S-181).
 
 Only the mapping lives here. Writing records, de-duplication and ingest are
 later stories.
@@ -136,9 +138,6 @@ class ScanRow(Base):
     readings: Mapped[list[ReadingRow]] = relationship(
         order_by="ReadingRow.position", cascade="all, delete-orphan"
     )
-    samples: Mapped[list[SampleRow]] = relationship(
-        order_by="SampleRow.position", cascade="all, delete-orphan"
-    )
 
     @classmethod
     def from_record(cls, record: ScanRecord) -> ScanRow:
@@ -198,18 +197,22 @@ class ReadingRow(Base):
 
 
 class SampleRow(Base):
-    """One reading of a time-known scan at the scan's time ``t`` (S-100). Only the
-    store writes it, for a scan it has just added; time-unknown scans have none."""
+    """One reading of a time-known scan at the scan's time ``t`` (S-100), complete in
+    itself (S-182). Only the store writes it, for a scan it has just added; time-unknown
+    scans have none. The key's order serves the reads: one signal of one device by time."""
 
     __tablename__ = "reading_samples"
-    __table_args__ = (Index("ix_reading_samples_device_signal_t", "device_id", "signal_id", "t"),)
 
-    scan_record_id: Mapped[int] = mapped_column(ForeignKey("scan_records.id"), primary_key=True)
-    position: Mapped[int] = mapped_column(Integer, primary_key=True)
+    device_id: Mapped[str] = mapped_column(String(DEVICE_ID_MAX_BYTES), primary_key=True)
+    signal_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     t: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
-    device_id: Mapped[str] = mapped_column(String(DEVICE_ID_MAX_BYTES))
-    signal_id: Mapped[int] = mapped_column(BigInteger)
+    sequence: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    boot_id: Mapped[bytes] = mapped_column(LargeBinary(BOOT_ID_BYTES), primary_key=True)
+    # In the key because a scan may carry the same signal twice.
+    position: Mapped[int] = mapped_column(Integer, primary_key=True)
+    signal_list_version: Mapped[int] = mapped_column(BigInteger)
     quality: Mapped[int] = mapped_column(SmallInteger)
+    age_ms: Mapped[int] = mapped_column(BigInteger)
     value_int: Mapped[int | None] = mapped_column(BigInteger)
     value_bool: Mapped[bool | None] = mapped_column(Boolean)
 
@@ -222,11 +225,15 @@ class SampleRow(Base):
         rows = (ReadingRow.from_reading(r, n) for n, r in enumerate(record.readings))
         return [
             cls(
-                position=row.position,
-                t=t,
                 device_id=record.device_id,
                 signal_id=row.signal_id,
+                t=t,
+                sequence=record.sequence,
+                boot_id=record.boot_id,
+                position=row.position,
+                signal_list_version=record.signal_list_version,
                 quality=row.quality,
+                age_ms=row.age_ms,
                 value_int=row.value_int,
                 value_bool=row.value_bool,
             )
