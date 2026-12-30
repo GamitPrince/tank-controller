@@ -244,14 +244,10 @@ def _storage_of(db: object, name: str) -> tuple[str, bool]:
 
 
 def compress(engine: Engine) -> None:
-    """Compress every chunk of the samples and the minutes. For a measuring database only."""
-    settings = {
-        "reading_samples": ("TABLE", f"{SEGMENTS}, timescaledb.orderby = 't'"),
-        "reading_minutes": ("MATERIALIZED VIEW", f"{SEGMENTS}, timescaledb.orderby = 'minute'"),
-    }
+    """Compress every chunk of the samples and the minutes, as migration 0016 sorts them.
+    For a measuring database only."""
     with engine.execution_options(isolation_level="AUTOCOMMIT").connect() as db:
-        for name, (kind, options) in settings.items():
-            db.execute(text(f"ALTER {kind} {name} SET (timescaledb.enable_columnstore, {options})"))
+        for name in ("reading_samples", "reading_minutes"):
             chunks = (
                 f"SELECT compress_chunk(c, if_not_compressed => true) FROM show_chunks('{name}') c"
             )
