@@ -13,7 +13,7 @@ from tankapi.db import BOOT_ID_BYTES, Base, ScanRow
 
 pytestmark = pytest.mark.postgres
 
-TABLES = {"scan_records", "readings", "gap_records", "reading_samples"} | {
+TABLES = {"scan_records", "untimed_readings", "gap_records", "reading_samples"} | {
     "customers",
     "plants",
     "tanks",
@@ -101,7 +101,18 @@ def test_migration_renders_postgres_sql_offline() -> None:
     command.upgrade(config, "head", sql=True)
 
     sql = output.getvalue()
-    assert {f"CREATE TABLE {table}" in sql for table in TABLES} == {True}
+    created = TABLES - {"untimed_readings"} | {"readings"}
+    assert {f"CREATE TABLE {table}" in sql for table in created} == {True}
+    # The script itself refuses to remove a reading that has no sample (0015).
+    check, removal, rename = (
+        sql.index(part)
+        for part in (
+            "RAISE EXCEPTION USING MESSAGE = 'nothing changed: '",
+            "DELETE FROM readings WHERE",
+            "ALTER TABLE readings RENAME TO untimed_readings",
+        )
+    )
+    assert check < removal < rename
     assert "boot_id BYTEA NOT NULL" in sql and "id BIGSERIAL NOT NULL" in sql
     assert "CONSTRAINT uq_scan_records_device_id UNIQUE (device_id, boot_id, sequence)" in sql
     assert "CONSTRAINT ck_readings_value_matches_quality CHECK" in sql

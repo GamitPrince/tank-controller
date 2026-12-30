@@ -39,7 +39,7 @@ SECONDS_PER_DAY, SECONDS_PER_HOUR = 86_400, 3_600
 SEQUENCE_STEP = 10_000_000
 REPEATS = 50
 SERVICE = Caller(subject="bench", role=Role.SERVICE, customer_id=None)
-STORED_TABLES = ("scan_records", "readings", "reading_samples", "reading_minutes")
+STORED_TABLES = ("scan_records", "reading_samples", "untimed_readings", "reading_minutes")
 SEGMENTS = "timescaledb.segmentby = 'device_id, signal_id'"
 
 
@@ -191,17 +191,17 @@ FILL_SCANS = [
     " s.boot_id, s.sequence + k * :step, s.uptime_ms, s.time_known, s.unix_time_s - k * 3600,"
     f" s.archive_key FROM scan_records s{COPIES}{OF_SOURCE} ORDER BY k DESC, s.id"
 ]
+NOISY_VALUE = "r.value_int + round((random() * 2 - 1) * :noise)::bigint"
 FILL_VALUES = [
-    "INSERT INTO readings (scan_record_id, position, signal_id, quality, age_ms, value_int,"
-    f" value_bool) SELECT {NEW_ID}, r.position, r.signal_id, r.quality, r.age_ms,"
-    " r.value_int + round((random() * 2 - 1) * :noise)::bigint, r.value_bool"
-    f" FROM scan_records s JOIN readings r ON r.scan_record_id = s.id{COPIES}{OF_SOURCE}",
+    "INSERT INTO untimed_readings (scan_record_id, position, signal_id, quality, age_ms,"
+    f" value_int, value_bool) SELECT {NEW_ID}, r.position, r.signal_id, r.quality, r.age_ms,"
+    f" {NOISY_VALUE}, r.value_bool FROM scan_records s"
+    f" JOIN untimed_readings r ON r.scan_record_id = s.id{COPIES}{OF_SOURCE}",
     "INSERT INTO reading_samples (device_id, signal_id, t, sequence, boot_id, position,"
-    " signal_list_version, quality, age_ms, value_int, value_bool) SELECT s.device_id,"
-    " r.signal_id, to_timestamp(s.unix_time_s), s.sequence, s.boot_id, r.position,"
-    " s.signal_list_version, r.quality, r.age_ms, r.value_int, r.value_bool FROM scan_records s"
-    " JOIN readings r ON r.scan_record_id = s.id WHERE s.device_id = :d"
-    " AND s.sequence >= :from_copy * :step AND s.sequence < (:to_copy + 1) * :step",
+    " signal_list_version, quality, age_ms, value_int, value_bool) SELECT r.device_id,"
+    " r.signal_id, r.t - k * INTERVAL '1 hour', r.sequence + k * :step, r.boot_id, r.position,"
+    f" r.signal_list_version, r.quality, r.age_ms, {NOISY_VALUE}, r.value_bool"
+    f" FROM reading_samples r{COPIES} WHERE r.device_id = :d AND r.sequence < :step",
 ]
 
 
@@ -259,9 +259,8 @@ def compress(engine: Engine) -> None:
 
 
 def one_table(engine: Engine) -> dict[str, float]:
-    """Bytes per reading if one compressed hypertable replaced both reading tables.
-
-    A copy for the comparison only, in a table of its own that is dropped again.
+    """Bytes per timed reading in the smaller table that S-179 measured: no boot ID, sequence,
+    position or signal list version. A copy for the comparison only, dropped again.
     """
     with engine.execution_options(isolation_level="AUTOCOMMIT").connect() as db:
         for statement in ONE_TABLE:
@@ -284,9 +283,8 @@ ONE_TABLE = [
     " create_default_indexes => false)",
     f"ALTER TABLE bench_one_table SET (timescaledb.enable_columnstore, {SEGMENTS},"
     " timescaledb.orderby = 't')",
-    "INSERT INTO bench_one_table SELECT s.device_id, r.signal_id, to_timestamp(s.unix_time_s),"
-    " r.quality, r.age_ms, r.value_int, r.value_bool FROM scan_records s"
-    " JOIN readings r ON r.scan_record_id = s.id WHERE s.time_known",
+    "INSERT INTO bench_one_table SELECT device_id, signal_id, t, quality, age_ms, value_int,"
+    " value_bool FROM reading_samples",
 ]
 
 
@@ -343,7 +341,7 @@ def _parser() -> argparse.ArgumentParser:
     step.add_argument("--scans-only", action="store_true")
     steps.add_parser("sizes", help="rows and bytes per table")
     steps.add_parser("compress", help="compress samples and minutes")
-    steps.add_parser("one-table", help="size of a single table in place of two")
+    steps.add_parser("one-table", help="size of S-179's smaller table")
     step = steps.add_parser("queries", help="time the backend's queries")
     step.add_argument("device")
     step.add_argument("--repeats", type=int, default=REPEATS)

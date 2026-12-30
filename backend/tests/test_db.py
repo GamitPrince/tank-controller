@@ -6,8 +6,9 @@ from sqlalchemy import Engine, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
-from tankapi.db import AuditRow, GapRow, ReadingRow, ScanRow
+from tankapi.db import AuditRow, GapRow, SampleRow, ScanRow, UntimedReadingRow
 from tankapi.records import GapRecord, LostScan, Quality, Reading, ScanRecord, decode_message
+from tankapi.store import store_message
 
 pytestmark = pytest.mark.postgres
 
@@ -38,32 +39,16 @@ def scan(**changes: object) -> ScanRecord:
     return replace(record, **changes)
 
 
-def value_types(batch: tuple[ScanRecord, ...]) -> list[type]:
-    return [type(x.value) for record in batch for x in record.readings]
-
-
-def test_simulator_batch_round_trips_without_loss(engine: Engine) -> None:
-    records = decode_message(SIMULATOR_BATCH)
-    store(engine, *(ScanRow.from_record(r) for r in records))
-
-    with Session(engine) as session:
-        rows = session.scalars(select(ScanRow).order_by(ScanRow.sequence)).all()
-        stored = tuple(row.to_record() for row in rows)
-
-    assert stored == records
-    # True == 1 in Python, so compare the value types too: a bool must come back a bool.
-    assert value_types(stored) == value_types(records)
-    assert set(value_types(stored)) == {int, bool, type(None)}
-
-
 def test_faulted_reading_is_stored_with_no_value(engine: Engine) -> None:
-    store(engine, ScanRow.from_record(decode_message(SIMULATOR_BATCH)[0]))
+    with Session(engine) as session:
+        store_message(session, decode_message(SIMULATOR_BATCH))
 
     with Session(engine) as session:
-        faulted = session.scalars(select(ReadingRow).where(ReadingRow.signal_id == 2001)).one()
-
-    assert faulted.quality == Quality.FAULT
-    assert (faulted.value_int, faulted.value_bool) == (None, None)
+        for table, scans in ((UntimedReadingRow, 3), (SampleRow, 2)):
+            faulted = session.scalars(select(table).where(table.signal_id == 2001)).all()
+            assert [(row.quality, row.value_int, row.value_bool) for row in faulted] == [
+                (Quality.FAULT, None, None)
+            ] * scans
 
 
 def test_same_device_boot_and_sequence_is_refused(engine: Engine) -> None:
@@ -87,12 +72,13 @@ def test_same_device_boot_and_sequence_is_refused(engine: Engine) -> None:
 def test_value_that_does_not_match_the_quality_is_refused(
     engine: Engine, quality: int, value_int: int | None, value_bool: bool | None
 ) -> None:
-    row = ScanRow.from_record(scan())
-    row.readings[0].quality, row.readings[0].value_int = quality, value_int
-    row.readings[0].value_bool = value_bool
+    good = {"scan_record_id": 1, "signal_id": 1001, "age_ms": 20}
+    store(engine, ScanRow.from_record(scan()))
+    store(engine, UntimedReadingRow(**good, position=0, quality=Quality.GOOD, value_int=4200))
+    values = {"quality": quality, "value_int": value_int, "value_bool": value_bool}
 
     with pytest.raises(IntegrityError, match="(?i)check constraint"):
-        store(engine, row)
+        store(engine, UntimedReadingRow(**good, position=1, **values))
 
 
 @pytest.mark.parametrize(

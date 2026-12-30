@@ -1,9 +1,10 @@
 """The database tables for decoded records (S-068, S-069) and device ownership (S-073).
 
-Three tables hold everything :func:`tankapi.records.decode_message` returns:
-``scan_records`` (one row per scan), ``readings`` (one row per reading, in the
-order the device sent them) and ``gap_records`` (S-069). The schema itself is created by
-the Alembic migrations under ``backend/migrations/``; these models must match
+Four tables hold everything :func:`tankapi.records.decode_message` returns:
+``scan_records`` (one row per scan), ``gap_records`` (S-069), and two for the readings.
+Each reading is in exactly one of these (S-184): ``reading_samples`` when its scan's time
+is known, ``untimed_readings`` when it is not. The schema itself is
+created by the Alembic migrations under ``backend/migrations/``; these models must match
 them, which ``tests/test_db_migrations.py`` checks.
 
 The migration repeats the decoder's rules as check constraints, so a row the
@@ -34,11 +35,10 @@ migration's triggers refuse UPDATE and DELETE. ``alarm_acknowledgements``
 ``config_changes`` (S-101) records every change to a tank's thresholds or level
 configuration, with the values before and after; append-only as well.
 
-``reading_samples`` (S-100) repeats each reading of a time-known scan with the
-scan's time, for TimescaleDB: there it is a hypertable whose samples are dropped
-after 90 days, summarised per minute in ``reading_minutes`` (migration 0009).
-Each row is complete and refers to no other table (S-182), and the endpoints read
-timed readings from it alone (S-183), because it is to become their only copy (S-181).
+``reading_samples`` (S-100) holds each reading at its scan's time, for TimescaleDB:
+there it is a hypertable whose samples are dropped after 90 days, summarised per minute
+in ``reading_minutes`` (migration 0009). Each row is complete and refers to no other
+table (S-182).
 
 Only the mapping lives here. Writing records, de-duplication and ingest are
 later stories.
@@ -46,6 +46,7 @@ later stories.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import UTC, datetime
 
 from sqlalchemy import (
@@ -133,11 +134,8 @@ class ScanRow(Base):
     time_known: Mapped[bool] = mapped_column(Boolean)
     unix_time_s: Mapped[int | None] = mapped_column(BigInteger)
     # The raw archive key of the message that first brought this scan (S-124);
-    # NULL when no archive was configured, so its readings are never trimmed.
+    # NULL when no archive was configured.
     archive_key: Mapped[str | None] = mapped_column(String(ARCHIVE_KEY_MAX_CHARS))
-    readings: Mapped[list[ReadingRow]] = relationship(
-        order_by="ReadingRow.position", cascade="all, delete-orphan"
-    )
 
     @classmethod
     def from_record(cls, record: ScanRecord) -> ScanRow:
@@ -149,26 +147,14 @@ class ScanRow(Base):
             uptime_ms=record.uptime_ms,
             time_known=record.time_known,
             unix_time_s=record.unix_time_s,
-            readings=[ReadingRow.from_reading(r, n) for n, r in enumerate(record.readings)],
-        )
-
-    def to_record(self) -> ScanRecord:
-        return ScanRecord(
-            device_id=self.device_id,
-            signal_list_version=self.signal_list_version,
-            boot_id=self.boot_id,
-            sequence=self.sequence,
-            uptime_ms=self.uptime_ms,
-            time_known=self.time_known,
-            unix_time_s=self.unix_time_s,
-            readings=tuple(row.to_reading() for row in self.readings),
         )
 
 
-class ReadingRow(Base):
-    """One reading. A bool value goes in ``value_bool``, an integer in ``value_int``."""
+class UntimedReadingRow(Base):
+    """One reading of a scan whose time was not known (S-184). It has no place on a time
+    axis, so it is only counted."""
 
-    __tablename__ = "readings"
+    __tablename__ = "untimed_readings"
 
     scan_record_id: Mapped[int] = mapped_column(ForeignKey("scan_records.id"), primary_key=True)
     position: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -178,27 +164,16 @@ class ReadingRow(Base):
     value_int: Mapped[int | None] = mapped_column(BigInteger)
     value_bool: Mapped[bool | None] = mapped_column(Boolean)
 
-    @classmethod
-    def from_reading(cls, reading: Reading, position: int) -> ReadingRow:
-        # bool is checked first: in Python a bool is also an int.
-        is_bool = isinstance(reading.value, bool)
-        return cls(
-            position=position,
-            signal_id=reading.signal_id,
-            quality=int(reading.quality),
-            age_ms=reading.age_ms,
-            value_int=None if is_bool else reading.value,
-            value_bool=reading.value if is_bool else None,
-        )
-
-    def to_reading(self) -> Reading:
-        return _reading(self)
+    @staticmethod
+    def for_scan(scan_record_id: int, record: ScanRecord) -> list[dict[str, object]]:
+        """The rows of a time-unknown scan, ready for a bulk insert."""
+        return [{"scan_record_id": scan_record_id} | row for row in _reading_columns(record)]
 
 
 class SampleRow(Base):
     """One reading of a time-known scan at the scan's time ``t`` (S-100), complete in
-    itself (S-182). Only the store writes it, for a scan it has just added; time-unknown
-    scans have none. The key's order serves the reads: one signal of one device by time."""
+    itself (S-182). Only the store writes it, for a scan it has just added.
+    The key's order serves the reads: one signal of one device by time."""
 
     __tablename__ = "reading_samples"
 
@@ -215,37 +190,37 @@ class SampleRow(Base):
     value_int: Mapped[int | None] = mapped_column(BigInteger)
     value_bool: Mapped[bool | None] = mapped_column(Boolean)
 
-    @classmethod
-    def for_scan(cls, record: ScanRecord) -> list[SampleRow]:
-        """One sample per reading, or none when the scan's time was not known."""
-        if record.unix_time_s is None:
-            return []
-        t = datetime.fromtimestamp(record.unix_time_s, UTC)
-        rows = (ReadingRow.from_reading(r, n) for n, r in enumerate(record.readings))
-        return [
-            cls(
-                device_id=record.device_id,
-                signal_id=row.signal_id,
-                t=t,
-                sequence=record.sequence,
-                boot_id=record.boot_id,
-                position=row.position,
-                signal_list_version=record.signal_list_version,
-                quality=row.quality,
-                age_ms=row.age_ms,
-                value_int=row.value_int,
-                value_bool=row.value_bool,
-            )
-            for row in rows
-        ]
+    @staticmethod
+    def for_scan(record: ScanRecord) -> list[dict[str, object]]:
+        """The rows of a time-known scan, ready for a bulk insert."""
+        scan = {
+            "device_id": record.device_id,
+            "t": datetime.fromtimestamp(record.unix_time_s, UTC),
+            "sequence": record.sequence,
+            "boot_id": record.boot_id,
+            "signal_list_version": record.signal_list_version,
+        }
+        return [scan | row for row in _reading_columns(record)]
 
     def to_reading(self) -> Reading:
-        return _reading(self)
+        value = self.value_bool if self.value_bool is not None else self.value_int
+        return Reading(self.signal_id, Quality(self.quality), self.age_ms, value)
 
 
-def _reading(row: ReadingRow | SampleRow) -> Reading:
-    value = row.value_bool if row.value_bool is not None else row.value_int
-    return Reading(row.signal_id, Quality(row.quality), row.age_ms, value)
+def _reading_columns(record: ScanRecord) -> Iterator[dict[str, object]]:
+    """What both tables of readings hold. A bool goes in ``value_bool``, an integer in
+    ``value_int``."""
+    for position, reading in enumerate(record.readings):
+        # bool is checked first: in Python a bool is also an int.
+        is_bool = isinstance(reading.value, bool)
+        yield {
+            "position": position,
+            "signal_id": reading.signal_id,
+            "quality": int(reading.quality),
+            "age_ms": reading.age_ms,
+            "value_int": None if is_bool else reading.value,
+            "value_bool": reading.value if is_bool else None,
+        }
 
 
 class GapRow(Base):

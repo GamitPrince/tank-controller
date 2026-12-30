@@ -14,8 +14,8 @@ overwritten and never an error.
   different gaps cannot agree in all of them; a gap carried forward keeps its
   ``first`` mark but not its ``last`` or ``lost``, so it is stored.
 
-A new scan whose time is known also gets its per-second samples (S-100), in the
-same transaction, so a skipped duplicate never adds samples twice.
+Each reading of a new scan goes to exactly one table (S-184): ``reading_samples`` when the
+scan's time is known, ``untimed_readings`` when it is not. A skipped scan adds none.
 
 Exactly what was decoded is stored: the device's own uptime and time, never the
 time of arrival, and a faulted reading without a value. Nothing is added
@@ -27,10 +27,10 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import ColumnElement, select
+from sqlalchemy import ColumnElement, insert, select
 from sqlalchemy.orm import Session
 
-from tankapi.db import GapRow, SampleRow, ScanRow
+from tankapi.db import GapRow, SampleRow, ScanRow, UntimedReadingRow
 from tankapi.records import GapRecord, Message, ScanRecord
 
 
@@ -79,13 +79,31 @@ def store_message(
             session.add(row)
             if isinstance(record, ScanRecord):
                 row.archive_key = archive_key
-                session.add_all(SampleRow.for_scan(record))
                 new_scans.append((row, record))
             stored += 1
-        if then is not None and new_scans:
+        if new_scans:
+            # The scans need their row numbers first.
             session.flush()
-            then(session, [StoredScan(row.id, record) for row, record in new_scans])
+            added = [StoredScan(row.id, record) for row, record in new_scans]
+            _add_readings(session, added)
+            if then is not None:
+                then(session, added)
     return StoreResult(stored=stored, skipped=len(records) - stored)
+
+
+def _add_readings(session: Session, scans: Sequence[StoredScan]) -> None:
+    timed: list[dict[str, object]] = []
+    untimed: list[dict[str, object]] = []
+    for scan in scans:
+        if scan.record.time_known:
+            timed += SampleRow.for_scan(scan.record)
+        else:
+            untimed += UntimedReadingRow.for_scan(scan.id, scan.record)
+    for model, rows in ((SampleRow, timed), (UntimedReadingRow, untimed)):
+        if rows:
+            # Into the table, not the model: the ORM would leave out each empty value and so
+            # split the rows into dozens of statements.
+            session.execute(insert(model.__table__), rows)
 
 
 def _row(record: Message) -> ScanRow | GapRow:

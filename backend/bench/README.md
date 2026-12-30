@@ -12,7 +12,7 @@ python -m tanksim --scans 3600 --boot-unix-s $(( $(date +%s) - 3660 )) --batches
 python -m bench.tiger_measure load hour.txt --devices A     # one device-hour through ingest
 python -m bench.tiger_measure fill A --hours 23 --noise 20  # up to one day, copied back in time
 python -m bench.tiger_measure sizes
-python -m bench.tiger_measure one-table                     # one compressed table in place of two
+python -m bench.tiger_measure one-table                     # the smaller table that S-179 measured
 python -m bench.tiger_measure compress                      # changes this database for good
 python -m bench.tiger_measure queries A
 python -m bench.tiger_measure fill A --hours 144 --scans-only  # more history, scans alone

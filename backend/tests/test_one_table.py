@@ -12,7 +12,7 @@ import cbor2
 import pytest
 from conftest import has_timescale
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, delete, event, select
+from sqlalchemy import Engine, event, select
 from sqlalchemy.orm import Session
 from test_alarm_thresholds import add, threshold
 from test_reading_samples import refresh_minutes
@@ -24,7 +24,6 @@ from tankapi.db import (
     CustomerRow,
     DeviceRow,
     PlantRow,
-    ReadingRow,
     ScanRow,
     TankRow,
 )
@@ -93,18 +92,6 @@ def ingest(engine: Engine, *messages: list[dict]) -> None:
             assert isinstance(sent, Accepted)
 
 
-def remove_the_old_copy(engine: Engine) -> None:
-    """Every reading that ``reading_samples`` holds as well."""
-    timed = select(ScanRow.id).where(ScanRow.time_known)
-    with Session(engine) as db:
-        db.execute(
-            delete(ReadingRow)
-            .where(ReadingRow.scan_record_id.in_(timed))
-            .execution_options(synchronize_session=False)
-        )
-        db.commit()
-
-
 @pytest.fixture
 def site(engine: Engine) -> Engine:
     add(engine, *(CustomerRow(id=n, name=f"Customer {n}") for n in (1, 2)))
@@ -150,11 +137,8 @@ def newest(ask: Ask, claims: dict = SERVICE) -> dict:
     }
 
 
-@pytest.mark.parametrize("old_copy", ["kept", "removed"])
-def test_the_answers_are_the_same_as_before(site: Engine, ask: Ask, old_copy: str) -> None:
+def test_the_answers_are_the_same_as_before(site: Engine, ask: Ask) -> None:
     ingest(site, *MESSAGES)
-    if old_copy == "removed":
-        remove_the_old_copy(site)
 
     assert points(ask) == BEFORE_THE_MOVE + AFTER_THE_MOVE
     assert points(ask, FIRST) == BEFORE_THE_MOVE
@@ -211,7 +195,6 @@ def test_the_minutes_are_the_same_as_before(site: Engine, ask: Ask) -> None:
     if site.dialect.name != "postgresql" or not has_timescale(site):
         pytest.skip("only TimescaleDB makes minutes")
     ingest(site, *MESSAGES)
-    remove_the_old_copy(site)
     refresh_minutes(site)
 
     window = {"start_time": "2025-11-21T00:00:00Z", "end_time": "2025-11-21T00:01:00Z"}
@@ -242,7 +225,7 @@ def test_a_signal_sent_twice_in_one_scan_keeps_its_order(site: Engine, ask: Ask)
     assert newest(ask)[RADAR][3] == 9_000
 
 
-def test_no_alarm_reads_the_old_copy(site: Engine) -> None:
+def test_no_alarm_reads_the_stored_readings(site: Engine) -> None:
     statements: list[str] = []
 
     @event.listens_for(site, "before_cursor_execute")
@@ -250,7 +233,10 @@ def test_no_alarm_reads_the_old_copy(site: Engine) -> None:
         statements.append(statement)
 
     ingest(site, *MESSAGES)
-    assert [s for s in statements if "FROM readings" in s or "JOIN readings" in s] == []
+    stored = [
+        f"{word} {t}" for word in ("FROM", "JOIN") for t in ("reading_samples", "untimed_readings")
+    ]
+    assert [s for s in statements if any(name in s for name in stored)] == []
 
 
 def test_a_range_past_the_last_possible_date_is_empty(site: Engine, ask: Ask) -> None:
