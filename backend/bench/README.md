@@ -19,5 +19,6 @@ python -m bench.tiger_measure fill A --hours 144 --scans-only  # more history, s
 ```
 
 - One Python process stores a limited number of messages a second, whatever its connections. For the insert rate, start several at the same time with different `--devices`.
+- Since migration 0016 (S-185) the database compresses by itself, every 15 minutes. To measure uncompressed rows, pause those two policies first (`alter_job(job_id, scheduled => false)`). `compress` compresses everything at once.
 - PostgreSQL grows files in steps, so the compressed size of one device-day is an upper figure.
 - `service=` names an entry in the PostgreSQL service file, and the password is in `pgpass.conf`. No host name or password belongs on the command line.

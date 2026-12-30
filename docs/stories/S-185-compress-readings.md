@@ -61,7 +61,8 @@ TimescaleDB's own 90-day policy still drops readings without looking at the raw 
 | `backend/bench/tiger_measure.py` | The `compress` step |
 | `backend/tests/test_compress.py` (new) | The migration with rows, the policies, late and duplicate scans, the same answers |
 | `backend/tests/test_reading_samples.py` | 6-hour slices, and four policies instead of two |
-| `backend/tests/conftest.py` | A comment that counts the policies |
+| `backend/tests/conftest.py` | Comments that count the policies |
+| `backend/bench/README.md` | The database now compresses by itself |
 | `backend/README.md`, `PROJECT-STATUS.md`, `CHANGELOG.md`, `AGENTS.md`, `docs/stories/README.md` | Status refresh; the row of S-184 becomes Done (PR #399) |
 | This spec | New, later with the results |
 
@@ -88,6 +89,20 @@ Every point on TimescaleDB is tested with slices that are really compressed.
 
 - **Runs:** `PYTHON=python bash scripts/ci/run-component.sh backend`, without and with `TANKAPI_TEST_DATABASE_URL`, then CI. Both on the final code.
 - **Test data:** made up in the tests. No bench test; nothing on the board changes.
+
+## Results
+
+30 Dec 2026, on the development PC with PostgreSQL 18.6 and TimescaleDB 2.30.0, on the final code:
+
+| Run | Result | Line coverage |
+|---|---|---|
+| Without `TANKAPI_TEST_DATABASE_URL` | 765 passed, 288 skipped | 97.1 % |
+| With it | 1051 passed, 2 skipped | 97.1 % |
+
+- **A backlog and the policy at the same time:** tried twice for 40 seconds by hand, with three devices storing into one compressed slice while the compression and refresh jobs ran. All 322,920 and 325,450 readings were stored, without an error on the storing side; the slowest message took 0.35 s. 2 and 3 of the 36 compression runs gave up with "columnstore policy failure", because rows arrived at that moment, and a later run packed them.
+- **The CI fault of pull request 396** was `more than one bgw job stat found`, raised in the test setup when it pauses the policies. It did not come back here, and 430 tries to provoke it, with four policies, did not either. Its cause is not proven. There are now four policies instead of two, so it may come more often in CI.
+- The change is about 90 lines of code for the migration and 280 lines of tests.
+- Not tried: a large table, TimescaleDB 2.32 on Tiger Cloud, and the time and disk space the way back needs with 90 days of readings. Sizes are measured in S-187.
 
 ## Out of scope
 
