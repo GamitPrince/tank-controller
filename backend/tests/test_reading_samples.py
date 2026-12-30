@@ -6,6 +6,7 @@ The TimescaleDB tests need that server (TimescaleDB is trusted there, S-100 [Con
 
 import calendar
 import time
+from datetime import timedelta
 
 import pytest
 from conftest import POLICY_RUNNING, POSTGRES, TIMESCALE_JOBS
@@ -106,7 +107,7 @@ def test_a_duplicate_scan_adds_no_samples(engine: Engine) -> None:
 
 
 @ON_TIMESCALE
-def test_reading_samples_is_a_hypertable_with_one_day_chunks(engine: Engine) -> None:
+def test_reading_samples_is_a_hypertable_with_six_hour_chunks(engine: Engine) -> None:
     with engine.connect() as db:
         dimension = db.execute(
             text(
@@ -115,7 +116,7 @@ def test_reading_samples_is_a_hypertable_with_one_day_chunks(engine: Engine) -> 
             )
         ).one()
     assert dimension.column_name == "t"
-    assert dimension.time_interval.days == 1
+    assert dimension.time_interval == timedelta(hours=6)
 
 
 @ON_TIMESCALE
@@ -124,6 +125,8 @@ def test_the_policies_stay_in_place_but_paused_under_test(engine: Engine) -> Non
         jobs = db.execute(text(f"SELECT proc_name, scheduled {TIMESCALE_JOBS}")).all()
         running = db.scalar(text(POLICY_RUNNING))
     assert sorted(jobs) == [
+        ("policy_compression", False),
+        ("policy_compression", False),
         ("policy_refresh_continuous_aggregate", False),
         ("policy_retention", False),
     ]

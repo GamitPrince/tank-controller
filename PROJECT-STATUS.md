@@ -1,6 +1,6 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2026-12-30, by S-184.
+**Last updated:** 2026-12-30, by S-185.
 **Status:** Phase 1 code is built and tested locally; nothing is deployed. The uplink changed on 23 Dec 2026: the ESP32 is dropped from Phase 1 and the FRDM publishes over its own Ethernet port (S-161, amending ADR-0004 and ADR-0005). **The FRDM has sent its records to AWS IoT Core on the bench and lost none in the outage tests (S-177). Of its real inputs the application reads the 15 contacts (S-170)**, checked with ground wires and not yet with 24 V, **and the six PT100s (S-172)**, checked with one sensor on each chip select in turn and not yet with six at once. The driver for the two 4-20 mA inputs, through an AD4111, is written and tested with a simulated chip only (S-175). There is no real one yet, so both levels are recorded as `fault`.
 
 Where the FRDM's own uplink stands:
@@ -62,7 +62,7 @@ Read from GitHub on 2026-12-23, after PR #349 merged:
    Agents never open cloud accounts. Until gate 3 passes, the Cognito pool, IoT Core rule, SQS queue, Terraform `apply` and the S3 buckets the audit copy and raw archive target stay code and local/mocked tests only (S-113 to S-117, S-124).
 2. **The EE's remaining hardware work:** ADR-0002 is unwritten.
 3. **Whether the pilot site provides Ethernet at the panel is not confirmed.** Without it Phase 1 has no path to the cloud.
-4. **The readings are not compressed, and are dropped after 90 days even when the raw archive does not hold them** (S-179, S-181). Steps 1 to 3 of 6 are built: since S-184 (migration 0015) each reading is stored once, not twice. S-185 compresses, and S-186 brings the trim that looks at the archive; the old trim is removed. The other fault S-179 found, no index on the time of `scan_records`, is fixed by migration 0013 (S-180).
+4. **The readings are dropped after 90 days even when the raw archive does not hold them** (S-179, S-181). S-186 brings the trim that looks at the archive; the old trim is removed. Steps 1 to 4 of 6 are built: each reading is stored once, not twice (S-184, migration 0015), and TimescaleDB compresses the readings and the minutes (S-185, migration 0016). The size and the cost are measured again in S-187. The other fault S-179 found, no index on the time of `scan_records`, is fixed by migration 0013 (S-180).
 5. **The dashboard has no deployment target** while gate 3 is open.
 
 ---
@@ -88,4 +88,4 @@ Not fixed; each needs scheduling by the tech lead.
 
 There is no approved order beyond the story in hand (AGENTS.md section 10); the tech lead chooses each one. Do not infer a roadmap or a completion percentage from this file — read `docs/stories/README.md` for what has actually merged.
 
-The FRDM's uplink is complete on the bench (S-162 to S-169), and the application reads the 15 contacts (S-170, S-171) and the six PT100s (S-172) and has the driver for the two 4-20 mA inputs (S-175). Candidates, none ordered: signed boot and the debug lock (ADR-0005 decision 8), needed before any site unit; watchdog proof on real hardware (S-151); the dashboard's deployment; and CHORE-03. ADR-0007's gates 1 and 2 are passed; gate 3 (Tiger Cloud) is measured and waits for the quote and the tech lead's decision (S-179). Storing each reading once and compressed is designed and approved (S-181) and is built in S-182 to S-187, one after the other; S-182 to S-184 are built; nothing with real data is deployed before S-186. ADR-0002 waits on the EE.
+The FRDM's uplink is complete on the bench (S-162 to S-169), and the application reads the 15 contacts (S-170, S-171) and the six PT100s (S-172) and has the driver for the two 4-20 mA inputs (S-175). Candidates, none ordered: signed boot and the debug lock (ADR-0005 decision 8), needed before any site unit; watchdog proof on real hardware (S-151); the dashboard's deployment; and CHORE-03. ADR-0007's gates 1 and 2 are passed; gate 3 (Tiger Cloud) is measured and waits for the quote and the tech lead's decision (S-179). Storing each reading once and compressed is designed and approved (S-181) and is built in S-182 to S-187, one after the other; S-182 to S-185 are built; nothing with real data is deployed before S-186. ADR-0002 waits on the EE.

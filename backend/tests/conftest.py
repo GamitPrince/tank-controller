@@ -27,7 +27,7 @@ TERMINATE_OWN_CONNECTIONS = (
     "SELECT pg_terminate_backend(pid) FROM pg_stat_activity"
     " WHERE datname = :database AND usename = current_user AND pid <> pg_backend_pid()"
 )
-# S-100's two policies: retention on reading_samples, refresh on reading_minutes.
+# S-100's retention and refresh policies, and the two that compress since S-185.
 TIMESCALE_JOBS = (
     "FROM timescaledb_information.jobs"
     " WHERE hypertable_name IN ('reading_samples', 'reading_minutes')"
@@ -177,7 +177,7 @@ def has_timescale(engine: Engine) -> bool:
 
 
 def pause_timescale_policies(engine: Engine) -> None:
-    """Unschedule S-100's policies on this throwaway database and wait out a run in flight.
+    """Unschedule our policies on this throwaway database and wait out a run in flight.
 
     The fixed test scans are older than 90 days, so a retention run the scheduler starts
     could drop their samples under a test (S-105). The policies stay in place, with their
