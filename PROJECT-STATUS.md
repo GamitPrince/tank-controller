@@ -1,6 +1,6 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2026-12-29, by S-180.
+**Last updated:** 2026-12-30, by S-181.
 **Status:** Phase 1 code is built and tested locally; nothing is deployed. The uplink changed on 23 Dec 2026: the ESP32 is dropped from Phase 1 and the FRDM publishes over its own Ethernet port (S-161, amending ADR-0004 and ADR-0005). **The FRDM has sent its records to AWS IoT Core on the bench and lost none in the outage tests (S-177). Of its real inputs the application reads the 15 contacts (S-170)**, checked with ground wires and not yet with 24 V, **and the six PT100s (S-172)**, checked with one sensor on each chip select in turn and not yet with six at once. The driver for the two 4-20 mA inputs, through an AD4111, is written and tested with a simulated chip only (S-175). There is no real one yet, so both levels are recorded as `fault`.
 
 Where the FRDM's own uplink stands:
@@ -89,4 +89,4 @@ Not fixed; each needs scheduling by the tech lead.
 
 There is no approved order beyond the story in hand (AGENTS.md section 10); the tech lead chooses each one. Do not infer a roadmap or a completion percentage from this file — read `docs/stories/README.md` for what has actually merged.
 
-The FRDM's uplink is complete on the bench (S-162 to S-169), and the application reads the 15 contacts (S-170, S-171) and the six PT100s (S-172) and has the driver for the two 4-20 mA inputs (S-175). Candidates, none ordered: signed boot and the debug lock (ADR-0005 decision 8), needed before any site unit; watchdog proof on real hardware (S-151); the dashboard's deployment; and CHORE-03. ADR-0007's gates 1 and 2 are passed; gate 3 (Tiger Cloud) is measured and waits for the quote and the tech lead's decision (S-179). ADR-0002 waits on the EE.
+The FRDM's uplink is complete on the bench (S-162 to S-169), and the application reads the 15 contacts (S-170, S-171) and the six PT100s (S-172) and has the driver for the two 4-20 mA inputs (S-175). Candidates, none ordered: signed boot and the debug lock (ADR-0005 decision 8), needed before any site unit; watchdog proof on real hardware (S-151); the dashboard's deployment; and CHORE-03. ADR-0007's gates 1 and 2 are passed; gate 3 (Tiger Cloud) is measured and waits for the quote and the tech lead's decision (S-179). Storing each reading once and compressed is designed and approved (S-181) and is built in S-182 to S-187, after S-180; nothing with real data is deployed before S-186. ADR-0002 waits on the EE.

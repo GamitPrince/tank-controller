@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- The approved design for storing each reading once, in one compressed table (S-181, after S-179), in `docs/stories/S-181-store-readings-once.md`. Per-second readings stay 90 days, scans 30 days, per-minute summaries forever, and nothing is deleted that the raw archive does not hold. Calculated for 100 devices after a year: 434 to 757 US dollars a month instead of 1,668 to 6,926. No code yet; it is built in S-182 to S-187.
+
 - An index on `scan_records (device_id, unix_time_s)` (S-180, migration 0013), so that storing and reading stay fast as scans pile up. With 90 days of scans for one device, storing one message goes from 2.3 s to 0.1 s, `/latest` from 832 to 43 ms and the daily limit check from 920 to 11 ms. The build blocks writes to that table, about 13 seconds at that size.
 
 - The database was tried on Tiger Cloud's free service and measured (S-179, gate 3 of ADR-0007). `backend/bench/tiger_measure.py` measures size, insert rate and query times with simulator data, `backend/sql/backend-login.sql` makes the backend's own login, and the PostgreSQL tests can also run on a server that allows only one database (`TANKAPI_TEST_DEDICATED_DATABASE_URL`). Everything worked without a change to the migrations. Two faults were found and not fixed yet: `scan_records` has no index on its time, and every reading is stored twice without compression.
