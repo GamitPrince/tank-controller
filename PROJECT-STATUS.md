@@ -62,7 +62,7 @@ Read from GitHub on 2026-12-23, after PR #349 merged:
    Agents never open cloud accounts. Until gate 3 passes, the Cognito pool, IoT Core rule, SQS queue, Terraform `apply` and the S3 buckets the audit copy and raw archive target stay code and local/mocked tests only (S-113 to S-117, S-124).
 2. **The EE's remaining hardware work:** ADR-0002 is unwritten.
 3. **Whether the pilot site provides Ethernet at the panel is not confirmed.** Without it Phase 1 has no path to the cloud.
-4. **Two faults in the database tables** (S-179): no index on the time of `scan_records`, so storing gets slower with every day of data, and every reading stored twice without compression, about 0.63 GB per device and day. Neither is fixed yet.
+4. **Every reading is stored twice without compression** (S-179), about 0.63 GB per device and day. Not fixed yet. The other fault S-179 found, no index on the time of `scan_records`, is fixed by migration 0013 (S-180).
 5. **The dashboard has no deployment target** while gate 3 is open.
 
 ---
@@ -73,6 +73,7 @@ Not fixed; each needs scheduling by the tech lead.
 
 | Item | Detail |
 |---|---|
+| Daily limit check uses the local date | `backend/tankapi/limits.py` takes the computer's local date and treats it as UTC (found in S-180). On a machine set to Indian time it counts nothing from 00:00 to 05:30, so the limit does not apply then. A server set to UTC is not affected. No story yet |
 | Broken workflow | **Fixed by S-144** (PR #305). `.github/workflows/audit-bucket-setup.yml`, added with S-117, held only comments � a manual AWS CLI runbook with no `on:`, `jobs:` or `name:` key � so GitHub started it on every push to `develop` and failed it each time. The runbook moved to `infrastructure/audit-bucket-setup.md` and no workflow replaced it. Nothing in it has been run and no AWS account exists. |
 | All npm vulnerabilities | **Fully cleared by S-145 and S-146**: S-145 cleared the `@vitest/mocker` path-traversal (medium); S-146 upgraded `eslint` to 9.39.5 and `@typescript-eslint/*` to 8.75.0, clearing 11 vulnerabilities (5 moderate glob ReDoS, 6 high minimatch ReDoS). All devDependencies; `npm audit` shows zero vulnerabilities. |
 | Stale remote branches | Six survived their squash-merges: `feature/S-081-refresh-agents-md`, `feature/S-082-backend-level-volume`, `feature/S-125-main-tank-screen`, `feature/S-126-colour-code-with-text`, `feature/S-131-board-overlay`, `feature/S-134-upgrade-cbor2` (the last from closed PR #279). Harmless, but branch auto-delete is not catching everything. |
