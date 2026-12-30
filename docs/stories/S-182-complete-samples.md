@@ -86,6 +86,19 @@ None. No endpoint and no OpenAPI change.
 - **Runs:** `PYTHON=python bash scripts/ci/run-component.sh backend`, without and with `TANKAPI_TEST_DATABASE_URL`, then CI. The full PostgreSQL run is done on the final code.
 - **Test data:** made up in the tests, and the simulator's batch. No bench test; nothing on the board changes.
 
+## Results
+
+30 Dec 2026, on the development PC with PostgreSQL 18.6 and TimescaleDB 2.30.0, on the final code:
+
+| Run | Result | Line coverage |
+|---|---|---|
+| Without `TANKAPI_TEST_DATABASE_URL` | 741 passed, 257 skipped | 97.1 % |
+| With it | 997 passed, 1 skipped | 97.1 % |
+
+- The minutes were the same after going up, down and up again, with the refresh policy run after each step. One of them was 100 days old and its samples were already dropped.
+- The change is about 400 added lines of code, 270 of them tests, so it is over the 300 that S-181 aimed for. Splitting the migration from its tests or from the store would leave a step that does not work.
+- Not tried: a large table, and Tiger Cloud. The migration's running time on a big table is not measured.
+
 ## Out of scope
 
 - Reading from this table alone (S-183), and removing or renaming `readings` (S-184)
