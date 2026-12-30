@@ -10,7 +10,7 @@ from sqlalchemy import Engine, func, select, text
 from sqlalchemy.orm import Session
 
 from bench import tiger_measure as bench
-from tankapi.db import CustomerRow, ReadingRow, SampleRow, ScanRow
+from tankapi.db import CustomerRow, SampleRow, ScanRow, UntimedReadingRow
 
 ON_POSTGRES = pytest.mark.parametrize("dialect", [POSTGRES])
 DEVICE = "BENCH-1"
@@ -39,6 +39,14 @@ def batches() -> list[str]:
         for n in range(SCANS)
     ]
     return [cbor2.dumps(scans[n : n + BATCH]).hex() for n in range(0, SCANS, BATCH)]
+
+
+def untimed_scan() -> str:
+    """A scan from before the clock was set, alone in its batch."""
+    [scan] = cbor2.loads(bytes.fromhex(batches()[0]))[:1]
+    scan |= {"seq": SCANS, "tk": False, "r": scan["r"][:1]}
+    del scan["t"]
+    return cbor2.dumps([scan]).hex()
 
 
 def count(engine: Engine, row: type) -> int:
@@ -86,16 +94,24 @@ def test_every_query_is_timed(engine: Engine) -> None:
 
 @ON_POSTGRES
 def test_filling_copies_the_hour_back_in_time(engine: Engine) -> None:
-    bench.load(engine, batches(), [DEVICE])
-    assert bench.fill(engine, DEVICE, copies=2, noise=0, scans_only=False) == 2 * SCANS
-    assert bench.fill(engine, DEVICE, copies=1, noise=3, scans_only=False) == SCANS
-    assert count(engine, ScanRow) == 4 * SCANS
-    assert count(engine, ReadingRow) == count(engine, SampleRow) == 4 * SCANS * 2
+    bench.load(engine, [*batches(), untimed_scan()], [DEVICE])
+    assert bench.fill(engine, DEVICE, copies=2, noise=0, scans_only=False) == 2 * (SCANS + 1)
+    assert bench.fill(engine, DEVICE, copies=1, noise=3, scans_only=False) == SCANS + 1
+    assert count(engine, ScanRow) == 4 * (SCANS + 1)
+    assert count(engine, SampleRow) == 4 * SCANS * 2
+    assert count(engine, UntimedReadingRow) == 4
     with Session(engine) as session:
-        times = set(session.scalars(select(ScanRow.unix_time_s)))
-        assert times == {START + n - 3600 * k for n in range(SCANS) for k in range(4)}
+        timed = select(ScanRow.unix_time_s).where(ScanRow.time_known)
+        times = {START + n - 3600 * k for n in range(SCANS) for k in range(4)}
+        assert set(session.scalars(timed)) == times
+        # Every sample is a copy of its own scan's.
+        of_scan = (SampleRow.sequence == ScanRow.sequence) & (
+            func.extract("epoch", SampleRow.t) == ScanRow.unix_time_s
+        )
+        matching = select(func.count()).select_from(SampleRow).join(ScanRow, of_scan)
+        assert session.scalar(matching) == 4 * SCANS * 2
         # The copies without noise repeat the values exactly.
-        same = select(func.count()).where(ReadingRow.value_int == 12000)
+        same = select(func.count()).where(SampleRow.value_int == 12000)
         assert session.scalar(same) >= 3
 
 
@@ -107,12 +123,12 @@ def test_compressing_keeps_every_row(engine: Engine) -> None:
     after = {row["table"]: row for row in bench.sizes(engine)}
     assert {name: row["rows"] for name, row in before.items()} == {
         "scan_records": SCANS,
-        "readings": SCANS * 2,
         "reading_samples": SCANS * 2,
+        "untimed_readings": 0,
         "reading_minutes": 2,
     }
     assert {n: r["rows"] for n, r in after.items()} == {n: r["rows"] for n, r in before.items()}
-    assert all(row["data"] > 0 for row in after.values())
+    assert all(row["data"] > 0 for row in after.values() if row["rows"])
     with engine.connect() as db:
         chunks = text("SELECT bool_and(is_compressed) FROM timescaledb_information.chunks")
         assert db.scalar(chunks)

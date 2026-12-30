@@ -13,7 +13,7 @@ from sqlalchemy import Engine, func, select, text
 from sqlalchemy.orm import Session
 from test_store import BOOT, SIMULATOR_BATCH, store
 
-from tankapi.db import ReadingRow, SampleRow, ScanRow
+from tankapi.db import SampleRow, ScanRow
 from tankapi.records import Quality, Reading, ScanRecord
 
 ON_TIMESCALE = pytest.mark.parametrize("dialect", [POSTGRES])
@@ -90,7 +90,7 @@ def test_a_sample_holds_everything_about_its_reading(engine: Engine) -> None:
         assert [
             (
                 *(row.device_id, row.boot_id, row.sequence, row.signal_list_version, row.position),
-                ReadingRow.to_reading(row),
+                row.to_reading(),
             )
             for row in rows
         ] == expected

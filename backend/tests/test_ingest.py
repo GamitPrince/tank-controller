@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
-from tankapi.db import GapRow, ReadingRow, ScanRow
+from tankapi.db import GapRow, SampleRow, ScanRow, UntimedReadingRow
 from tankapi.ingest import Accepted, IngestResult, Refused, device_from_topic, ingest_message
 
 pytestmark = pytest.mark.postgres
@@ -23,11 +23,12 @@ def ingest(engine: Engine, topic: str, payload: bytes) -> IngestResult:
         return ingest_message(session, topic, payload)
 
 
-def row_counts(engine: Engine) -> tuple[int, int, int]:
+def row_counts(engine: Engine) -> tuple[int, int, int, int]:
+    """Scans, readings with a known time, readings without, and gaps."""
     with Session(engine) as session:
         return tuple(
             session.scalar(select(func.count()).select_from(model))
-            for model in (ScanRow, ReadingRow, GapRow)
+            for model in (ScanRow, SampleRow, UntimedReadingRow, GapRow)
         )
 
 
@@ -40,14 +41,14 @@ def with_device(index: int, device_id: str) -> bytes:
 
 def test_simulator_message_on_its_own_topic_is_stored(engine: Engine) -> None:
     assert ingest(engine, TOPIC, PAYLOAD) == Accepted(stored=5, skipped=0)
-    assert row_counts(engine) == (5, 5 * 27, 0)
+    assert row_counts(engine) == (5, 2 * 27, 3 * 27, 0)
 
 
 def test_same_message_twice_skips_everything_the_second_time(engine: Engine) -> None:
     ingest(engine, TOPIC, PAYLOAD)
 
     assert ingest(engine, TOPIC, PAYLOAD) == Accepted(stored=0, skipped=5)
-    assert row_counts(engine) == (5, 5 * 27, 0)
+    assert row_counts(engine) == (5, 2 * 27, 3 * 27, 0)
 
 
 @pytest.mark.parametrize(
@@ -70,7 +71,7 @@ def test_wrong_topic_shape_is_refused_and_nothing_is_stored(engine: Engine, topi
     assert isinstance(result, Refused)
     assert result.device_id is None
     assert "is not tank/<device id>/records" in result.reason
-    assert row_counts(engine) == (0, 0, 0)
+    assert row_counts(engine) == (0, 0, 0, 0)
 
 
 def test_device_id_follows_the_schema_rule_in_bytes() -> None:
@@ -86,7 +87,7 @@ def test_topic_of_another_device_is_refused(engine: Engine) -> None:
     assert result == Refused(
         device_id="SIM-0002", reason="record 0: from device 'SIM-0001', not the topic's device"
     )
-    assert row_counts(engine) == (0, 0, 0)
+    assert row_counts(engine) == (0, 0, 0, 0)
 
 
 def test_one_foreign_record_refuses_the_whole_message(engine: Engine) -> None:
@@ -94,7 +95,7 @@ def test_one_foreign_record_refuses_the_whole_message(engine: Engine) -> None:
 
     assert isinstance(result, Refused)
     assert result.reason.startswith("record 4: from device 'SIM-0002'")
-    assert row_counts(engine) == (0, 0, 0)
+    assert row_counts(engine) == (0, 0, 0, 0)
 
 
 @pytest.mark.parametrize(
@@ -114,7 +115,7 @@ def test_malformed_payload_is_refused_with_the_decoder_reason(
     assert isinstance(result, Refused)
     assert result.device_id == "SIM-0001"
     assert result.reason.startswith(reason)
-    assert row_counts(engine) == (0, 0, 0)
+    assert row_counts(engine) == (0, 0, 0, 0)
 
 
 def test_refusal_leaves_a_stored_database_unchanged(engine: Engine) -> None:
@@ -126,7 +127,7 @@ def test_refusal_leaves_a_stored_database_unchanged(engine: Engine) -> None:
 
     assert isinstance(ingest(engine, TOPIC, cbor2.dumps(batch)), Refused)
     assert isinstance(ingest(engine, "tank/SIM-0001/x", PAYLOAD), Refused)
-    assert row_counts(engine) == (5, 5 * 27, 0)
+    assert row_counts(engine) == (5, 2 * 27, 3 * 27, 0)
 
 
 def test_refusal_is_logged_without_the_payload(

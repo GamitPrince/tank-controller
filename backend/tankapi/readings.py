@@ -15,8 +15,8 @@ A scan whose wall-clock time was not known (``tk`` false) has no ``t``, so it
 cannot be placed in a range. It is never stamped with its arrival time: it is
 left out and counted in ``untimed``. ``[Confirm]``
 
-The points come from ``reading_samples`` alone, where each timed reading is complete
-(S-183); only the count of untimed ones needs ``readings``. Scans of one second are
+The points come from ``reading_samples``, which holds every timed reading (S-183), and the
+count of untimed ones from ``untimed_readings`` (S-184). Scans of one second are
 ordered by their sequence (S-181).
 
 Gaps are returned as gaps, and nothing is filled in across one (S-040). A gap
@@ -48,7 +48,7 @@ from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from tankapi.auth import Caller, Role, require_caller
-from tankapi.db import GapRow, ReadingRow, SampleRow, ScanRow
+from tankapi.db import GapRow, SampleRow, ScanRow, UntimedReadingRow
 from tankapi.ownership import OverlappingAssignmentsError, Window, customer_windows
 from tankapi.records import DEVICE_ID_MAX_BYTES, GapRecord, LostScan, Quality
 from tankapi.sample_time import range_bound, to_unix_s
@@ -224,13 +224,9 @@ def _point(row: SampleRow) -> Point:
 def _untimed_points(session: Session, device_id: str, signal_id: int) -> int:
     query = (
         select(func.count())
-        .select_from(ReadingRow)
-        .join(ScanRow, ReadingRow.scan_record_id == ScanRow.id)
-        .where(
-            ScanRow.device_id == device_id,
-            ReadingRow.signal_id == signal_id,
-            ~ScanRow.time_known,
-        )
+        .select_from(UntimedReadingRow)
+        .join(ScanRow, UntimedReadingRow.scan_record_id == ScanRow.id)
+        .where(ScanRow.device_id == device_id, UntimedReadingRow.signal_id == signal_id)
     )
     return session.scalar(query)
 

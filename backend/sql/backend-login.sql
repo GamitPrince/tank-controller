@@ -7,7 +7,7 @@
 --   \password tankapi_app
 --
 -- tankapi_app owns nothing and has no right of its own: it may do exactly what
--- tankapi_backend may do. Migrations and the 90-day trim run as the owner instead.
+-- tankapi_backend may do. Migrations run as the owner instead.
 
 CREATE ROLE tankapi_backend NOLOGIN;
 CREATE ROLE tankapi_app LOGIN NOCREATEDB NOCREATEROLE CONNECTION LIMIT 20;
