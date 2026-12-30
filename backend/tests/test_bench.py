@@ -116,6 +116,17 @@ def test_filling_copies_the_hour_back_in_time(engine: Engine) -> None:
 
 
 @ON_POSTGRES
+def test_filling_packed_makes_the_same_rows_and_compresses_them(engine: Engine) -> None:
+    bench.load(engine, batches(), [DEVICE])
+    assert bench.fill_packed(engine, DEVICE, copies=30, noise=3) == 30 * SCANS
+    assert count(engine, SampleRow) == 31 * SCANS * 2
+    with engine.connect() as db:
+        chunks = text("SELECT bool_and(is_compressed) FROM timescaledb_information.chunks")
+        assert db.scalar(chunks)
+        assert db.scalar(text("SELECT count(*) FROM reading_minutes")) == 31 * 2
+
+
+@ON_POSTGRES
 def test_compressing_keeps_every_row(engine: Engine) -> None:
     bench.load(engine, batches(), [DEVICE])
     before = {row["table"]: row for row in bench.sizes(engine)}
