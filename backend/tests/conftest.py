@@ -27,7 +27,8 @@ TERMINATE_OWN_CONNECTIONS = (
     "SELECT pg_terminate_backend(pid) FROM pg_stat_activity"
     " WHERE datname = :database AND usename = current_user AND pid <> pg_backend_pid()"
 )
-# S-100's retention and refresh policies, and the two that compress since S-185.
+# S-100's refresh policy, and the two that compress since S-185. Before migration 0017 also
+# S-100's retention policy.
 TIMESCALE_JOBS = (
     "FROM timescaledb_information.jobs"
     " WHERE hypertable_name IN ('reading_samples', 'reading_minutes')"
@@ -179,9 +180,9 @@ def has_timescale(engine: Engine) -> bool:
 def pause_timescale_policies(engine: Engine) -> None:
     """Unschedule our policies on this throwaway database and wait out a run in flight.
 
-    The fixed test scans are older than 90 days, so a retention run the scheduler starts
-    could drop their samples under a test (S-105). The policies stay in place, with their
-    settings; a test that needs one runs it itself with ``CALL run_job``.
+    The fixed test scans are older than 90 days, so before migration 0017 a retention run the
+    scheduler starts could drop their samples under a test (S-105). The policies stay in
+    place, with their settings; a test that needs one runs it itself with ``CALL run_job``.
     """
     with engine.execution_options(isolation_level="AUTOCOMMIT").connect() as db:
         db.execute(text(f"SELECT alter_job(job_id, scheduled => false) {TIMESCALE_JOBS}"))
@@ -192,3 +193,25 @@ def pause_timescale_policies(engine: Engine) -> None:
             assert time.monotonic() < deadline, "a TimescaleDB policy run never ended"
             quiet_polls = 0 if db.scalar(text(POLICY_RUNNING)) else quiet_polls + 1
             time.sleep(POLL_S)
+
+
+def let_refresh_policy_run(engine: Engine) -> None:
+    """One run by the scheduler itself: TimescaleDB records no success for ``CALL run_job``,
+    and the trim asks when the last one was (S-186)."""
+    query = text(
+        "SELECT job_id, now() AS asked FROM timescaledb_information.jobs"
+        " WHERE proc_name = 'policy_refresh_continuous_aggregate'"
+    )
+    succeeded = text(
+        "SELECT last_successful_finish >= :asked FROM timescaledb_information.job_stats"
+        " WHERE job_id = :job"
+    )
+    schedule = "SELECT alter_job(:job, scheduled => {}, next_start => now())"
+    with engine.execution_options(isolation_level="AUTOCOMMIT").connect() as db:
+        job, asked = db.execute(query).one()
+        db.execute(text(schedule.format("true")), {"job": job})
+        deadline = time.monotonic() + SETTLE_TIMEOUT_S
+        while not db.scalar(succeeded, {"job": job, "asked": asked}):
+            assert time.monotonic() < deadline, "the refresh policy never ran"
+            time.sleep(POLL_S / 4)
+        db.execute(text(schedule.format("false")), {"job": job})

@@ -27,7 +27,7 @@ Phase 1, read-only for plant data. Only how long the cloud keeps readings change
 
 | | Up | Down |
 |---|---|---|
-| TimescaleDB's 90-day policy on `reading_samples` | Removed | Restored as 0009 made it |
+| TimescaleDB's 90-day policy on `reading_samples` | Removed | Restored with its settings; its first run is a day later |
 | `ix_alarm_events_scan_record_id` on `alarm_events (scan_record_id)` | Made | Dropped |
 | `ix_scan_records_not_archived` on `scan_records (unix_time_s)`, only rows without an archive key | Made | Dropped |
 

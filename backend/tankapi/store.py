@@ -15,7 +15,9 @@ overwritten and never an error.
   ``first`` mark but not its ``last`` or ``lost``, so it is stored.
 
 Each reading of a new scan goes to exactly one table (S-184): ``reading_samples`` when the
-scan's time is known, ``untimed_readings`` when it is not. A skipped scan adds none.
+scan's time is known, ``untimed_readings`` when it is not. A skipped scan adds none. The trim
+deletes scans before their readings (S-186), so a scan delivered again after that is new, and
+those of its readings that are still stored are skipped one by one.
 
 Exactly what was decoded is stored: the device's own uptime and time, never the
 time of arrival, and a faulted reading without a value. Nothing is added
@@ -28,6 +30,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from sqlalchemy import ColumnElement, insert, select
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
 from tankapi.db import GapRow, SampleRow, ScanRow, UntimedReadingRow
@@ -41,6 +44,9 @@ class StoredScan:
     id: int
     record: ScanRecord
 
+
+# Only these two have ON CONFLICT DO NOTHING, each in a form of its own.
+INSERT_NEW = {"postgresql": postgresql.insert, "sqlite": sqlite.insert}
 
 NewScans = Callable[[Session, Sequence[StoredScan]], object]
 
@@ -99,11 +105,13 @@ def _add_readings(session: Session, scans: Sequence[StoredScan]) -> None:
             timed += SampleRow.for_scan(scan.record)
         else:
             untimed += UntimedReadingRow.for_scan(scan.id, scan.record)
-    for model, rows in ((SampleRow, timed), (UntimedReadingRow, untimed)):
-        if rows:
-            # Into the table, not the model: the ORM would leave out each empty value and so
-            # split the rows into dozens of statements.
-            session.execute(insert(model.__table__), rows)
+    # Into the tables, not the models: the ORM would leave out each empty value and so split
+    # the rows into dozens of statements.
+    if timed:
+        insert_new = INSERT_NEW[session.get_bind().dialect.name]
+        session.execute(insert_new(SampleRow.__table__).on_conflict_do_nothing(), timed)
+    if untimed:
+        session.execute(insert(UntimedReadingRow.__table__), untimed)
 
 
 def _row(record: Message) -> ScanRow | GapRow:

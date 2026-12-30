@@ -36,9 +36,9 @@ migration's triggers refuse UPDATE and DELETE. ``alarm_acknowledgements``
 configuration, with the values before and after; append-only as well.
 
 ``reading_samples`` (S-100) holds each reading at its scan's time, for TimescaleDB:
-there it is a hypertable whose samples are dropped after 90 days, summarised per minute
-in ``reading_minutes`` (migration 0009). Each row is complete and refers to no other
-table (S-182).
+there it is a hypertable, summarised per minute in ``reading_minutes`` (migration 0009).
+Each row is complete and refers to no other table (S-182). ``tankapi.trim`` deletes old
+samples and scans once they are archived (S-186).
 
 Only the mapping lives here. Writing records, de-duplication and ingest are
 later stories.
@@ -109,6 +109,8 @@ OPEN_ASSIGNMENT = text("valid_to_unix_s IS NULL")
 OPEN_CONFIGURATION = OPEN_ASSIGNMENT
 # And one current threshold per measure, signal, direction and class (S-087).
 OPEN_THRESHOLD = OPEN_ASSIGNMENT
+# The raw archive may not hold this scan, so the trim must not delete it (S-186).
+NOT_ARCHIVED = text("archive_key IS NULL")
 THRESHOLD_KEY = ("tank_id", "measure", "signal_id", "direction", "alarm_class")
 
 
@@ -123,6 +125,12 @@ class ScanRow(Base):
     __table_args__ = (
         UniqueConstraint("device_id", "boot_id", "sequence"),
         Index("ix_scan_records_device_time", "device_id", "unix_time_s"),
+        Index(
+            "ix_scan_records_not_archived",
+            "unix_time_s",
+            sqlite_where=NOT_ARCHIVED,
+            postgresql_where=NOT_ARCHIVED,
+        ),
     )
 
     id: Mapped[int] = mapped_column(ROW_ID, primary_key=True)
@@ -432,7 +440,10 @@ class AlarmEventRow(Base):
     force at the scan's time, whose limit and deadband it copies. Never updated (S-089)."""
 
     __tablename__ = "alarm_events"
-    __table_args__ = (UniqueConstraint("threshold_id", "scan_record_id"),)
+    __table_args__ = (
+        UniqueConstraint("threshold_id", "scan_record_id"),
+        Index("ix_alarm_events_scan_record_id", "scan_record_id"),
+    )
 
     id: Mapped[int] = mapped_column(ROW_ID, primary_key=True)
     threshold_id: Mapped[int] = mapped_column(ForeignKey("alarm_thresholds.id"))

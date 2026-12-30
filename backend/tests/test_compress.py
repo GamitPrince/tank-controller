@@ -111,7 +111,8 @@ def test_the_settings_are_those_of_the_design(engine: Engine) -> None:
     assert (every, minutes["compress_after"]) == (timedelta(days=1), "7 days")
     # A minute must never be made again from readings that were dropped (S-181).
     assert jobs[REFRESH, MINUTES][1]["start_offset"] == "90 days"
-    assert jobs[RETENTION, SAMPLES][1]["drop_after"] == "90 days"
+    # Only our own trim drops readings (S-186).
+    assert (RETENTION, SAMPLES) not in jobs
 
 
 def test_the_policies_compress_what_ended_long_enough_ago(engine: Engine, site: Engine) -> None:
