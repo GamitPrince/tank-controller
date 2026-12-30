@@ -188,6 +188,7 @@ Not on the story card. Repo infrastructure identified while working through Phas
 | S-185 | Compress the readings and the minutes | 2 | **Not started** (S-185, #391) | Step 4 of [`S-181-store-readings-once.md`](S-181-store-readings-once.md). Migration 0016 |
 | S-186 | Delete old readings and scans only once archived | 3 | **Not started** (S-186, #392) | Step 5 of [`S-181-store-readings-once.md`](S-181-store-readings-once.md). Migration 0017 |
 | S-187 | Measure the database again and amend ADR-0007 | 1 | **Not started** (S-187, #393) | Step 6 of [`S-181-store-readings-once.md`](S-181-store-readings-once.md). No migration |
+| S-188 | The daily record limit starts its day at the wrong time | 1 | **Done** (S-188, #395, PR #396) | Spec: [`S-188-utc-daily-limit.md`](S-188-utc-daily-limit.md). A bug: the limit used the computer's local date. The day now starts at 00:00 UTC on any machine |
 
 Decided 26 Nov 2026 and done as their own stories: removing `gateway/` (S-055), moving the link library to `shared/link-protocol/` (S-056), blocking cppcheck and caching the Zephyr tree (S-057).
 

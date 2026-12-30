@@ -11,12 +11,13 @@ from the current UTC day.
 from __future__ import annotations
 
 import json
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from tankapi.db import PlantRow, ScanRow, TankRow
+from tankapi.liveness import server_now
 
 # Default limits when none are set.
 DEFAULT_MAX_DEVICES = 10000
@@ -95,8 +96,8 @@ def set_tank_limits(
 
 def _today_start_unix_s() -> int:
     """Unix seconds at the start of today in UTC (00:00:00 UTC)."""
-    today = date.today()
-    return int(datetime.combine(today, datetime.min.time(), UTC).timestamp())
+    now = datetime.fromtimestamp(server_now(), UTC)
+    return int(now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
 
 
 def count_plant_records_today(session: Session, plant_id: int) -> int:
