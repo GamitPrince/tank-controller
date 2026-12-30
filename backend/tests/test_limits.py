@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
+from tankapi import limits
 from tankapi.db import AssignmentRow, CustomerRow, DeviceRow, PlantRow, TankRow
 from tankapi.ingest import Accepted, Refused, ingest_message
 from tankapi.limits import (
@@ -296,3 +297,54 @@ def test_count_tank_records_today(session: Session, tank: TankRow, device_on_tan
     session.commit()
     count = count_tank_records_today(session, tank.id)
     assert count == 2
+
+
+# 29 Dec 2026, 00:00 UTC. At 19:00 UTC it is already 30 Dec in India.
+DAY_START = 1_798_502_400
+NEXT_DAY = DAY_START + 86_400
+
+
+def _store_scan(session: Session, device_id: str, sequence: int, unix_time_s: int) -> None:
+    scan = ScanRecord(
+        device_id=device_id,
+        signal_list_version=1,
+        boot_id=b"\x00" * 16,
+        sequence=sequence,
+        uptime_ms=1000 * sequence,
+        time_known=True,
+        unix_time_s=unix_time_s,
+        readings=(),
+    )
+    store_message(session, (scan,))
+    session.commit()
+
+
+@pytest.mark.parametrize(
+    ("now", "counted"),
+    [
+        (DAY_START, 2),
+        (DAY_START + 19 * 3600, 2),
+        (NEXT_DAY - 1, 2),
+        (NEXT_DAY, 0),
+    ],
+)
+def test_the_day_starts_at_midnight_utc(
+    session: Session,
+    plant: PlantRow,
+    tank: TankRow,
+    device_on_tank: str,
+    monkeypatch: pytest.MonkeyPatch,
+    now: int,
+    counted: int,
+) -> None:
+    """The server clock's UTC day decides, whatever the computer's own time zone (S-188)."""
+    monkeypatch.setattr(limits, "server_now", lambda: float(now))
+    for sequence, t in enumerate([DAY_START - 1, DAY_START, NEXT_DAY - 1]):
+        _store_scan(session, device_on_tank, sequence, t)
+    set_tank_limits(session, tank.id, 100, 2)
+    set_plant_limits(session, plant.id, 100, 2)
+    session.commit()
+
+    within_limit = counted < 2
+    assert check_tank_limit(session, tank.id) == (within_limit, counted, 2)
+    assert check_plant_limit(session, plant.id) == (within_limit, counted, 2)
