@@ -33,7 +33,16 @@ from sqlalchemy.orm import Session
 from tankapi.db import GapRow, SampleRow, ScanRow
 from tankapi.records import GapRecord, Message, ScanRecord
 
-NewScans = Callable[[Session, Sequence[ScanRow]], object]
+
+@dataclass(frozen=True)
+class StoredScan:
+    """A scan this message added: its row in ``scan_records`` and what was decoded."""
+
+    id: int
+    record: ScanRecord
+
+
+NewScans = Callable[[Session, Sequence[StoredScan]], object]
 
 
 @dataclass(frozen=True)
@@ -58,7 +67,7 @@ def store_message(
     what it writes is committed with them or not at all. ``archive_key`` is the
     message's raw archive key (S-124), stored on each new scan.
     """
-    new_scans: list[ScanRow] = []
+    new_scans: list[tuple[ScanRow, ScanRecord]] = []
     stored = 0
     with session.begin():
         for record in records:
@@ -71,11 +80,11 @@ def store_message(
             if isinstance(record, ScanRecord):
                 row.archive_key = archive_key
                 session.add_all(SampleRow.for_scan(record))
-                new_scans.append(row)
+                new_scans.append((row, record))
             stored += 1
         if then is not None and new_scans:
             session.flush()
-            then(session, new_scans)
+            then(session, [StoredScan(row.id, record) for row, record in new_scans])
     return StoreResult(stored=stored, skipped=len(records) - stored)
 
 

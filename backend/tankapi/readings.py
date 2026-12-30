@@ -15,6 +15,10 @@ A scan whose wall-clock time was not known (``tk`` false) has no ``t``, so it
 cannot be placed in a range. It is never stamped with its arrival time: it is
 left out and counted in ``untimed``. ``[Confirm]``
 
+The points come from ``reading_samples`` alone, where each timed reading is complete
+(S-183); only the count of untimed ones needs ``readings``. Scans of one second are
+ordered by their sequence (S-181).
+
 Gaps are returned as gaps, and nothing is filled in across one (S-040). A gap
 is returned when it overlaps the range or may overlap it: an end whose time
 was not known is treated as open. A gap with neither time known is counted in
@@ -40,13 +44,14 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import ColumnElement, Select, and_, exists, func, or_, select
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from tankapi.auth import Caller, Role, require_caller
-from tankapi.db import GapRow, ReadingRow, ScanRow
+from tankapi.db import GapRow, ReadingRow, SampleRow, ScanRow
 from tankapi.ownership import OverlappingAssignmentsError, Window, customer_windows
 from tankapi.records import DEVICE_ID_MAX_BYTES, GapRecord, LostScan, Quality
+from tankapi.sample_time import range_bound, to_unix_s
 from tankapi.session import get_session
 
 # One hour of one-second scans per request; longer trends will read per-minute
@@ -171,18 +176,16 @@ def within_window(column: ColumnElement, window: Window) -> ColumnElement[bool]:
     return after_start if window.end is None else and_(after_start, column < window.end)
 
 
+def sampled_within(start: int, end: int | None) -> ColumnElement[bool]:
+    """A sample taken in ``[start, end)``, in Unix seconds; ``end`` None leaves it open."""
+    after_start = SampleRow.t >= range_bound(start)
+    return after_start if end is None else and_(after_start, SampleRow.t < range_bound(end))
+
+
 def _device_known(session: Session, device_id: str) -> bool:
     scans = exists().where(ScanRow.device_id == device_id)
     gaps = exists().where(GapRow.device_id == device_id)
     return bool(session.scalar(select(or_(scans, gaps))))
-
-
-def _signal_scans(device_id: str, signal_id: int) -> Select:
-    return (
-        select(ScanRow, ReadingRow)
-        .join(ReadingRow, ReadingRow.scan_record_id == ScanRow.id)
-        .where(ScanRow.device_id == device_id, ReadingRow.signal_id == signal_id)
-    )
 
 
 def _points(
@@ -193,21 +196,25 @@ def _points(
     end: int,
     windows: list[Window] | None,
 ) -> list[Point]:
-    t = ScanRow.unix_time_s
-    query = _signal_scans(device_id, signal_id).where(ScanRow.time_known, t >= start, t < end)
+    query = select(SampleRow).where(
+        SampleRow.device_id == device_id,
+        SampleRow.signal_id == signal_id,
+        sampled_within(start, end),
+    )
     if windows is not None:
-        query = query.where(or_(*(within_window(t, window) for window in windows)))
-    query = query.order_by(t, ScanRow.boot_id, ScanRow.sequence).limit(MAX_POINTS + 1)
-    return [_point(scan, reading) for scan, reading in session.execute(query)]
+        query = query.where(or_(*(sampled_within(w.start, w.end) for w in windows)))
+    # The order of the primary key.
+    order = (SampleRow.t, SampleRow.sequence, SampleRow.boot_id, SampleRow.position)
+    return [_point(row) for row in session.scalars(query.order_by(*order).limit(MAX_POINTS + 1))]
 
 
-def _point(scan: ScanRow, row: ReadingRow) -> Point:
+def _point(row: SampleRow) -> Point:
     reading = row.to_reading()
     return Point(
-        t=scan.unix_time_s,
-        boot_id=scan.boot_id.hex(),
-        sequence=scan.sequence,
-        signal_list_version=scan.signal_list_version,
+        t=to_unix_s(row.t),
+        boot_id=row.boot_id.hex(),
+        sequence=row.sequence,
+        signal_list_version=row.signal_list_version,
         quality=reading.quality.name.lower(),
         age_ms=reading.age_ms,
         value=reading.value,
@@ -215,8 +222,17 @@ def _point(scan: ScanRow, row: ReadingRow) -> Point:
 
 
 def _untimed_points(session: Session, device_id: str, signal_id: int) -> int:
-    query = _signal_scans(device_id, signal_id).where(~ScanRow.time_known).subquery()
-    return session.scalar(select(func.count()).select_from(query))
+    query = (
+        select(func.count())
+        .select_from(ReadingRow)
+        .join(ScanRow, ReadingRow.scan_record_id == ScanRow.id)
+        .where(
+            ScanRow.device_id == device_id,
+            ReadingRow.signal_id == signal_id,
+            ~ScanRow.time_known,
+        )
+    )
+    return session.scalar(query)
 
 
 def _untimed_gaps(session: Session, device_id: str) -> int:
