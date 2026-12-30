@@ -1,7 +1,7 @@
 # S-181: Store each reading once, in one compressed table
 
-- **Story ID:** S-181 (issue: made when this spec is approved). Type: story. Points: 2 for this spec; the work is split into stories of its own (see The split).
-- **Status:** **waiting for the tech lead's approval. No code is written.**
+- **Story ID:** S-181 (#387). Type: story. Points: 2 for this spec; the work is split into stories of its own (see The split).
+- **Status:** **approved by the tech lead on 30 Dec 2026.** No code is written yet; it comes in S-182 to S-187.
 - **Component:** backend (`backend/`), title scope `dashboard` (S-066 [Confirm] 1)
 - **Phase check:** Phase 1, read-only for plant data. Only how the cloud stores readings changes. Nothing is sent to a device, no new signal, nothing touches trips, interlocks, safe states or the hardwired safety chain.
 - **Review flags:** one approval from a collaborator other than the author. Not a safety path; `interfaces/`, `.github/` and Terraform are not changed.
@@ -63,7 +63,7 @@ A scan already older than 90 days when it arrives is stored, left out of the min
 
 ### Compression timing
 
-Uncompressed rows are 270 bytes against about 3, so the newest, uncompressed part matters most. Proposed: time slices (chunks) of 6 hours instead of 1 day, compressed 1 hour after a slice ends. Then about 4 hours are uncompressed on average, not 1.5 days: 0.09 GB per device instead of 0.8 GB.
+Uncompressed rows are 270 bytes against about 3, so the newest, uncompressed part matters most. Decided: time slices (chunks) of 6 hours instead of 1 day, compressed 1 hour after a slice ends. Then about 4 hours are uncompressed on average, not 1.5 days: 0.09 GB per device instead of 0.8 GB.
 
 `reading_minutes` is compressed after 7 days. Its refresh still covers the last 90 days.
 
@@ -83,7 +83,7 @@ If the trim does not run, the database grows, but nothing is lost.
 
 Once the readings are compressed, this is the biggest table: 377 bytes per scan with S-180's index, about 33 MB per device and day.
 
-Proposed: **30 days**, only if the scan is in the raw archive. These are kept longer:
+Decided: **30 days**, only if the scan is in the raw archive. These are kept longer:
 
 - a scan that an alarm event refers to (alarm events are append-only)
 - the newest scan and the newest scan with a known time of each device, so that a silent device still shows as `stale` and not as unknown
@@ -151,16 +151,16 @@ S-179 estimated 456 to 866 for its simpler version of this design.
 
 ## The split
 
-One issue and one pull request each, in this order, about 300 changed lines at most. Every step leaves a working backend. The numbers are given when the issues are made. Until step 3, readings are still stored twice.
+One issue and one pull request each, in this order, about 300 changed lines at most. Every step leaves a working backend. Each gets a short spec of its own before its code. Until step 3, readings are still stored twice.
 
-| Step | Content | Migration | Points |
+| Story | Content | Migration | Points |
 |---|---|---|---|
-| 1. Complete samples | New columns and primary key, existing rows filled in, `scan_record_id` removed, store writes the full row | 0014 | 3 |
-| 2. Read from one table | `readings.py`, `latest.py`, the time helper, alarms judged from the decoded record | none | 3 |
-| 3. Store once | Rows with a known time checked against `reading_samples`, then removed from `readings`; rename to `untimed_readings`; grants; the old trim removed | 0015 | 3 |
-| 4. Compress | Compression of both tables, 6-hour slices, tests with late and duplicate rows | 0016 | 2 |
-| 5. Keep and delete | 90-day policy removed, the new trim, 30 days of scans, `ON CONFLICT DO NOTHING`, an index on the scan in `alarm_events` and one on scans without an archive key | 0017 | 3 |
-| 6. Measure again | S-179's measurements repeated locally, and on Tiger Cloud's free service if the tech lead agrees; ADR-0007 amended with the result | none | 1 |
+| 1. S-182 (#388), complete samples | New columns and primary key, existing rows filled in, `scan_record_id` removed, store writes the full row | 0014 | 3 |
+| 2. S-183 (#389), read from one table | `readings.py`, `latest.py`, the time helper, alarms judged from the decoded record | none | 3 |
+| 3. S-184 (#390), store once | Rows with a known time checked against `reading_samples`, then removed from `readings`; rename to `untimed_readings`; grants; the old trim removed | 0015 | 3 |
+| 4. S-185 (#391), compress | Compression of both tables, 6-hour slices, tests with late and duplicate rows | 0016 | 2 |
+| 5. S-186 (#392), keep and delete | 90-day policy removed, the new trim, 30 days of scans, `ON CONFLICT DO NOTHING`, an index on the scan in `alarm_events` and one on scans without an archive key | 0017 | 3 |
+| 6. S-187 (#393), measure again | S-179's measurements repeated locally, and on Tiger Cloud's free service if the tech lead agrees; ADR-0007 amended with the result | none | 1 |
 
 Between steps 3 and 5 TimescaleDB's own 90-day policy still works, without looking at the archive. **So nothing with real data may be deployed before step 5.**
 
@@ -168,7 +168,7 @@ Migrations 0014 and 0015 move existing rows and are tested with rows in the tabl
 
 ## Files to create or change
 
-This story: this spec and its row in `docs/stories/README.md`. After approval, `PROJECT-STATUS.md`, `CHANGELOG.md` and `AGENTS.md` too.
+This story: this spec, its row in `docs/stories/README.md`, `PROJECT-STATUS.md`, `CHANGELOG.md` and `AGENTS.md`.
 
 The later stories: the files in "Everything that uses the two tables", `backend/migrations/versions/0014` to `0017`, the tests beside them, `backend/README.md`, and the status files each time.
 
@@ -180,7 +180,7 @@ None. No endpoint, no OpenAPI change, no change to the records.
 
 For this story:
 
-1. The tech lead has answered every question below, and the answers are in this spec.
+1. The tech lead has answered every question, and the answers are in this spec.
 2. One issue exists for each step.
 
 For the steps together:
@@ -207,17 +207,21 @@ This story: none, it is a document. The steps: `PYTHON=python bash scripts/ci/ru
 - A shorter archive key (92 characters in every scan)
 - Moving old data to cheap storage
 
-## Open questions [Confirm]
+## Answers of the tech lead (30 Dec 2026)
 
-1. **Where do readings of scans without a known time go?** *Recommended:* the present plain table, renamed `untimed_readings`. The other way, dropping them because the raw archive has them, loses the count of untimed readings that our service staff see.
-2. **Copy boot ID and sequence into each reading?** *Recommended:* yes. It costs almost nothing once compressed, and reading needs no second table.
-3. **6-hour slices, compressed 1 hour after they end?** *Recommended:* yes. One-day slices also work, with about 0.2 GB more per device.
-4. **How long are scans kept?** *Recommended:* 30 days with the exceptions above. 90 days is simpler to explain and costs 38 to 193 US dollars more a month at 100 devices.
-5. **Delete untimed scans 90 days after arrival, once archived?** *Recommended:* yes. S-124 keeps them forever.
-6. **May our own trim replace TimescaleDB's 90-day policy?** *Recommended:* yes. Only so is nothing dropped that the raw archive does not hold.
-7. **Compress the minutes after 7 days?** *Recommended:* yes. They are kept forever, and shrink from 5.7 to about 0.3 MB per device and day.
-8. **All six steps before anything is deployed?** *Recommended:* yes. With no real data, a mistake costs nothing.
+The tech lead took every recommendation:
+
+1. **Readings of scans without a known time** stay in the present plain table, renamed `untimed_readings`. Dropping them would lose the count that our service staff see.
+2. **Boot ID and sequence are copied into each reading.** It costs almost nothing once compressed, and reading needs no second table.
+3. **6-hour slices, compressed 1 hour after they end.** One-day slices would need about 0.2 GB more per device.
+4. **Scans are kept 30 days**, with the exceptions above. 90 days would cost 38 to 193 US dollars more a month at 100 devices.
+5. **Untimed scans are deleted 90 days after arrival, once archived.** This replaces S-124, which kept them forever.
+6. **Our own trim replaces TimescaleDB's 90-day policy.** Only so is nothing dropped that the raw archive does not hold.
+7. **The minutes are compressed after 7 days.** They are kept forever, and shrink from 5.7 to about 0.3 MB per device and day.
+8. **All six steps come before anything is deployed.** With no real data, a mistake costs nothing.
+
+**Per-second readings stay 90 days**, as in ADR-0007 decision 5; after that the per-minute summary serves analysis. One month was considered. The number of days is a setting of the trim, so it can be shortened later; the refresh period of the minutes must then be shortened first (see the trap above), and ADR-0007 amended.
 
 ## PR checklist notes
 
-Branch `feature/S-181-store-readings-once`, title `docs(docs): specify storing each reading once (S-181)`, `Closes` this story's issue. No safety path, no `interfaces/` change.
+Branch `feature/S-181-store-readings-once`, title `docs(docs): specify storing each reading once (S-181)`, `Closes #387`. No safety path, no `interfaces/` change.

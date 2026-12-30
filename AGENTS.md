@@ -1,7 +1,7 @@
 # AGENTS.md — Tank-AI project rules for coding agents
 
 Read this file completely at the start of every session. It is the standing brief for Tank-AI (AI-assisted smart tank controller, repo `GamitPrince/tank-controller`).
-Last updated: 29 Dec 2026 (S-179). Source of truth for decisions is the ADRs in `docs/adr/` once pushed, then the per-feature spec you are given. If this file and a spec disagree, STOP and ask.
+Last updated: 30 Dec 2026 (S-181). Source of truth for decisions is the ADRs in `docs/adr/` once pushed, then the per-feature spec you are given. If this file and a spec disagree, STOP and ask.
 
 ---
 
@@ -117,7 +117,7 @@ State as of 29 Dec 2026 (S-179). Stories up to S-037 and S-098 are closed as not
 
 **Waiting on people, not on code.** ADR-0007's gates. **The customers have agreed to the proposed hosting** (28 Dec 2026, S-176). **The free IoT Core test with the FRDM is passed** (29 Dec 2026, S-177). Still open: Tiger Cloud. Its trial is over; the database was proven on its free service and measured, and the quote for Scale in Mumbai and the tech lead's decision are still to come (S-179; the tech lead does every account step; agents never open accounts). Until it passes, cloud stories build and test only locally, whatever AWS resource names their code already defines. ADR-0002 itself (the hardware ADR document) is still the EE's to write, even though the EE already delivered the pin mapping it will record (2026-12-08, used in S-131) and the private hardware test records that go with it.
 
-**Order.** There is no approved order beyond the story in hand: ask before starting each. The FRDM's uplink is complete on the bench (S-162 to S-169), AWS IoT Core included (S-177). Open candidates, not ordered: signed boot and the debug lock (ADR-0005 decision 8), watchdog proof on real hardware (S-151), the dashboard's deployment, and CHORE-03. **The bench test with a real AD4111 (S-175) comes at the end, after the backend is complete, AWS included** (tech lead, 28 Dec 2026): do not propose it earlier. ADR-0007's gate 3 comes before any test or production environment is created and before anything is paid for. Work one story per session, from its spec in `docs/stories/`.
+**Order.** There is no approved order beyond the story in hand: ask before starting each. The FRDM's uplink is complete on the bench (S-162 to S-169), AWS IoT Core included (S-177). Open candidates, not ordered: signed boot and the debug lock (ADR-0005 decision 8), watchdog proof on real hardware (S-151), the dashboard's deployment, and CHORE-03. **The bench test with a real AD4111 (S-175) comes at the end, after the backend is complete, AWS included** (tech lead, 28 Dec 2026): do not propose it earlier. ADR-0007's gate 3 comes before any test or production environment is created and before anything is paid for. **Storing each reading once and compressed** is approved (S-181, 30 Dec 2026) and split into S-182 to S-187, in that order, after S-180: per-second readings 90 days, scans 30 days, minutes forever, and nothing with real data deployed before S-186 is merged. Work one story per session, from its spec in `docs/stories/`.
 
 ## 11. Things you must not do
 
