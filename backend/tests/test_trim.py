@@ -15,8 +15,8 @@ import cbor2
 import pytest
 from alembic import command
 from alembic.config import Config
-from conftest import ALEMBIC_INI, POSTGRES, SQLITE, has_timescale, let_refresh_policy_run
-from sqlalchemy import Engine, create_engine, func, select, text
+from conftest import ALEMBIC_INI, POSTGRES, SQLITE, let_refresh_policy_run
+from sqlalchemy import Engine, create_engine, func, inspect, select, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 from test_alarm_recording import TOPIC, events, site  # noqa: F401  (a fixture)
@@ -104,7 +104,8 @@ def everything(engine: Engine) -> dict[str, list]:
 
 def run(engine: Engine, days: int = module.READINGS_DAYS) -> Trimmed:
     """One trim, after the refresh of the minutes that it needs on TimescaleDB."""
-    if engine.dialect.name == POSTGRES and has_timescale(engine):
+    # Not whether TimescaleDB is there: CI's server has it in every new database.
+    if inspect(engine).has_table("reading_minutes"):
         let_refresh_policy_run(engine)
     return trim(engine, days)
 

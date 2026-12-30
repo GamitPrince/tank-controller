@@ -129,6 +129,7 @@ None. No endpoint and no OpenAPI change.
 - **Each rule was broken on purpose**, 15 changes one at a time in a copy: the archive key, both newest scans, the alarm events, the hold-back, the lock, the refusal and the others. A test failed each time.
 - **Speed:** 228,000 scans of three devices were deleted in 10 s; the second run took 1.5 s. The dropping of large slices was not timed.
 - **A fault in the test setup, not in the trim:** it pauses TimescaleDB's policies, and if one is in its first run at that moment, TimescaleDB takes that for a crash and does not start it again for minutes. The tests of the trim replace the refresh job by an equal one instead. `more than one bgw job stat found`, seen once in CI on pull request 396, did not come up.
+- **CI's first run failed in three tests with plain tables**, because its server has TimescaleDB installed in every new database and a test helper took that for TimescaleDB tables. The trim itself told them apart. The helper now looks for the minutes; CI's setup was repeated locally, where the three failed before and pass after.
 - The change is about 360 added lines of code, 253 of them `trim.py` with its explanations, so it is over the 300 that S-181 aimed for; and about 820 lines of tests.
 - Not tried: 90 full days of data, and TimescaleDB 2.32 on Tiger Cloud.
 
