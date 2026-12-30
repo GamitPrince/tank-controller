@@ -4,7 +4,8 @@ These alarms are reports for people, never actions: nothing here writes to a
 device or to the hardwired safety chain (AGENTS.md section 1).
 
 :func:`record_alarm_events` runs inside the ingest transaction, after a
-message's records are stored (S-070), on the scans that were new. A duplicate
+message's records are stored (S-070), on the scans that were new, as they were
+decoded (S-183): no stored reading is read back for it. A duplicate
 is skipped before it gets here, so it never raises an alarm twice, and an
 event is committed only with the scan it was judged from ``[Confirm]``.
 
@@ -45,6 +46,7 @@ from tankapi.db import AlarmEventRow, AlarmThresholdRow, ScanRow
 from tankapi.liveness import Liveness, StaleRules, reading_liveness
 from tankapi.ownership import OverlappingAssignmentsError, Unowned, owner_at
 from tankapi.records import Reading
+from tankapi.store import StoredScan
 from tankapi.tank_level import LevelState, TankLevel, tank_level
 from tankapi.thresholds import AlarmKey, ThresholdError, ThresholdInForce, thresholds_at
 
@@ -92,17 +94,17 @@ class _History:
 
 
 def record_alarm_events(
-    session: Session, scans: Sequence[ScanRow], now_s: float, rules: StaleRules
+    session: Session, scans: Sequence[StoredScan], now_s: float, rules: StaleRules
 ) -> int:
     """Judge the newly stored ``scans``, oldest first, and add a row per change of state."""
     history = _History(session)
     newest: dict[str, int | None] = {}
     added = 0
     for scan in scans:
-        device = scan.device_id
+        device = scan.record.device_id
         if device not in newest:
             newest[device] = _newest_judged(session, device, scans, now_s, rules)
-        t, seen = scan.unix_time_s, newest[device]
+        t, seen = scan.record.unix_time_s, newest[device]
         credible = t is not None and t - now_s <= rules.clock_ahead_s
         if credible and seen is not None and t < seen:
             log.warning(
@@ -118,7 +120,7 @@ def record_alarm_events(
 
 
 def _newest_judged(
-    session: Session, device_id: str, scans: Sequence[ScanRow], now_s: float, rules: StaleRules
+    session: Session, device_id: str, scans: Sequence[StoredScan], now_s: float, rules: StaleRules
 ) -> int | None:
     """The newest credible time among the device's scans stored before this message."""
     query = select(func.max(ScanRow.unix_time_s)).where(
@@ -131,7 +133,7 @@ def _newest_judged(
 
 def _judge(
     session: Session,
-    scan: ScanRow,
+    scan: StoredScan,
     at: int,
     credible: bool,
     now_s: float,
@@ -140,12 +142,14 @@ def _judge(
 ) -> int:
     """Judge one scan against the thresholds of its device's tank at ``at``."""
     try:
-        owner = owner_at(session, scan.device_id, at)
+        owner = owner_at(session, scan.record.device_id, at)
         found = [] if isinstance(owner, Unowned) else thresholds_at(session, owner.tank_id, at)
     except (OverlappingAssignmentsError, ThresholdError) as error:
-        log.error("alarms of scan %s of device %s not judged: %s", scan.id, scan.device_id, error)
+        log.error(
+            "alarms of scan %s of device %s not judged: %s", scan.id, scan.record.device_id, error
+        )
         return 0
-    readings = {row.signal_id: row.to_reading() for row in scan.readings}
+    readings = {reading.signal_id: reading for reading in scan.record.readings}
     added = 0
     for item in found:
         reading = readings.get(item.threshold.signal_id)
@@ -156,14 +160,14 @@ def _judge(
 
 def _sample(
     session: Session,
-    scan: ScanRow,
+    scan: StoredScan,
     threshold: Threshold,
     reading: Reading | None,
     credible: bool,
     rules: StaleRules,
 ) -> Sample:
     """The threshold's value from this scan, judged at the scan's own time."""
-    t = scan.unix_time_s
+    t = scan.record.unix_time_s
     if not credible or t is None:
         return Sample(threshold.measure, threshold.signal_id, None, Unavailable.TIME_UNKNOWN)
     if threshold.measure is Measure.SIGNAL:
@@ -171,7 +175,7 @@ def _sample(
         return reading_sample(threshold.signal_id, reading, liveness)
     radar = None if reading is None else (t, reading)
     try:
-        return level_sample(tank_level(session, scan.device_id, radar, t, rules))
+        return level_sample(tank_level(session, scan.record.device_id, radar, t, rules))
     except HTTPException:
         # tank_level has logged the broken configuration; level % cannot be computed.
         return level_sample(TankLevel(status=LevelState.UNCONFIGURED))
@@ -179,7 +183,7 @@ def _sample(
 
 def _record(
     session: Session,
-    scan: ScanRow,
+    scan: StoredScan,
     item: ThresholdInForce,
     sample: Sample,
     reading: Reading | None,
@@ -195,7 +199,7 @@ def _record(
         AlarmEventRow(
             threshold_id=item.id,
             scan_record_id=scan.id,
-            unix_time_s=scan.unix_time_s,
+            unix_time_s=scan.record.unix_time_s,
             state=result.state.value,
             reason=None if result.reason is None else result.reason.value,
             value=None if result.reason is not None else float(sample.value),

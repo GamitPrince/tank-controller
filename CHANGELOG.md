@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- `/readings` and `/latest` read their values from `reading_samples` alone, and new alarms are judged from the decoded record instead of the stored copy (S-183, step 2 of S-181). The answers stay the same, with one difference: two scans of a device in the same second are ordered by their sequence. On TimescaleDB readings older than 90 days no longer appear, also when they are not archived yet; S-186 closes that before anything with real data is deployed. No migration; readings are still stored twice until S-184.
+
 - Each row of `reading_samples` holds everything about its reading (S-182, step 1 of S-181, migration 0014): its age and its scan's boot ID, sequence and signal list version are filled in for existing rows too, the new primary key also serves the reads, and the rules of `readings` apply. The table is changed in place, so the per-minute summaries stay as they are. The migration rewrites every row and blocks the table while it runs, and stops before changing anything if a row cannot be filled in. No endpoint answer changes, and readings are still stored twice until S-184.
 
 - The approved design for storing each reading once, in one compressed table (S-181, after S-179), in `docs/stories/S-181-store-readings-once.md`. Per-second readings stay 90 days, scans 30 days, per-minute summaries forever, and nothing is deleted that the raw archive does not hold. Calculated for 100 devices after a year: 434 to 757 US dollars a month instead of 1,668 to 6,926. No code yet; it is built in S-182 to S-187.

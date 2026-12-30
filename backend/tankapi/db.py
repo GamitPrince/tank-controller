@@ -37,8 +37,8 @@ configuration, with the values before and after; append-only as well.
 ``reading_samples`` (S-100) repeats each reading of a time-known scan with the
 scan's time, for TimescaleDB: there it is a hypertable whose samples are dropped
 after 90 days, summarised per minute in ``reading_minutes`` (migration 0009).
-Each row is complete and refers to no other table (S-182), because it is to become
-the only copy of the reading (S-181).
+Each row is complete and refers to no other table (S-182), and the endpoints read
+timed readings from it alone (S-183), because it is to become their only copy (S-181).
 
 Only the mapping lives here. Writing records, de-duplication and ingest are
 later stories.
@@ -192,8 +192,7 @@ class ReadingRow(Base):
         )
 
     def to_reading(self) -> Reading:
-        value = self.value_bool if self.value_bool is not None else self.value_int
-        return Reading(self.signal_id, Quality(self.quality), self.age_ms, value)
+        return _reading(self)
 
 
 class SampleRow(Base):
@@ -239,6 +238,14 @@ class SampleRow(Base):
             )
             for row in rows
         ]
+
+    def to_reading(self) -> Reading:
+        return _reading(self)
+
+
+def _reading(row: ReadingRow | SampleRow) -> Reading:
+    value = row.value_bool if row.value_bool is not None else row.value_int
+    return Reading(row.signal_id, Quality(row.quality), row.age_ms, value)
 
 
 class GapRow(Base):

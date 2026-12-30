@@ -6,7 +6,9 @@ database or sends anything to a device.
 
 For each signal it returns the newest reading the caller may see, from the
 scans in the ``LOOKBACK_S`` seconds up to the newest timed one, so a signal sent
-once a minute is found too. Each carries its quality, age and value as stored
+once a minute is found too. The values come from ``reading_samples`` alone (S-183),
+and of two scans in one second the one with the higher sequence is newer (S-181).
+The device's state comes from its scans. Each value carries its quality, age and value as stored
 (``tankapi.readings``) and its ``liveness`` against the server clock
 (``tankapi.liveness``, S-083): a value that is no longer current comes back
 ``stale`` or ``time-unknown``, never ``live`` and never dropped ``[Confirm]``.
@@ -29,11 +31,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, Field
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from tankapi.auth import Caller, require_caller
-from tankapi.db import ReadingRow, ScanRow
+from tankapi.db import SampleRow, ScanRow
 from tankapi.level import RADAR_LEVEL_SIGNAL_ID
 from tankapi.liveness import (
     Liveness,
@@ -43,14 +45,17 @@ from tankapi.liveness import (
     scan_liveness,
     server_now,
 )
+from tankapi.ownership import Window
 from tankapi.readings import (
     HTTP_NOT_FOUND,
     NOT_FOUND,
     QualityName,
     caller_windows,
+    sampled_within,
     within_window,
 )
-from tankapi.records import DEVICE_ID_MAX_BYTES, Reading
+from tankapi.records import DEVICE_ID_MAX_BYTES
+from tankapi.sample_time import to_unix_s
 from tankapi.session import get_session
 from tankapi.tank_level import TankLevel, tank_level
 
@@ -115,7 +120,8 @@ def get_latest(
     )
     if windows == [] or newest_known is None:
         raise HTTPException(HTTP_NOT_FOUND, NOT_FOUND)
-    shown = [] if windows is None else [within_window(ScanRow.unix_time_s, windows[0])]
+    window = None if windows is None else windows[0]
+    shown = [] if window is None else [within_window(ScanRow.unix_time_s, window)]
     last_t = session.scalar(
         select(func.max(ScanRow.unix_time_s)).where(
             ScanRow.device_id == device_id, ScanRow.time_known, *shown
@@ -125,10 +131,10 @@ def get_latest(
         device = Liveness.TIME_UNKNOWN
     else:
         device = Liveness.STALE if last_t is None else scan_liveness(last_t, now, rules)
-    newest = {} if last_t is None else _newest(session, device_id, last_t, shown)
-    values = [_value(*newest[signal], now, rules) for signal in sorted(newest)]
+    newest = {} if last_t is None else _newest(session, device_id, last_t, window)
+    values = [_value(newest[signal], now, rules) for signal in sorted(newest)]
     radar = newest.get(RADAR_LEVEL_SIGNAL_ID)
-    timed_radar = None if radar is None else (radar[0].unix_time_s, radar[1])
+    timed_radar = None if radar is None else (to_unix_s(radar.t), radar.to_reading())
     level = tank_level(session, device_id, timed_radar, now, rules)
     return Latest(
         device_id=device_id,
@@ -141,33 +147,31 @@ def get_latest(
 
 
 def _newest(
-    session: Session, device_id: str, last_t: int, shown: list[ColumnElement[bool]]
-) -> dict[int, tuple[ScanRow, Reading]]:
-    """Each signal's newest reading, with its scan, from the ``LOOKBACK_S`` up to ``last_t``."""
-    t = ScanRow.unix_time_s
-    query = (
-        select(ScanRow, ReadingRow)
-        .join(ReadingRow, ReadingRow.scan_record_id == ScanRow.id)
-        .where(ScanRow.device_id == device_id, ScanRow.time_known, *shown)
-        .where(t > last_t - LOOKBACK_S, t <= last_t)
-        .order_by(t.desc(), ScanRow.id.desc())
+    session: Session, device_id: str, last_t: int, window: Window | None
+) -> dict[int, SampleRow]:
+    """Each signal's newest reading from the ``LOOKBACK_S`` up to ``last_t``."""
+    query = select(SampleRow).where(
+        SampleRow.device_id == device_id, sampled_within(last_t - LOOKBACK_S + 1, last_t + 1)
     )
-    newest: dict[int, tuple[ScanRow, Reading]] = {}
-    for scan, row in session.execute(query):
-        reading = row.to_reading()
-        newest.setdefault(reading.signal_id, (scan, reading))
+    if window is not None:
+        query = query.where(sampled_within(window.start, window.end))
+    newest_first = (SampleRow.t.desc(), SampleRow.sequence.desc(), SampleRow.boot_id.desc())
+    newest: dict[int, SampleRow] = {}
+    for row in session.scalars(query.order_by(*newest_first, SampleRow.position)):
+        newest.setdefault(row.signal_id, row)
     return newest
 
 
-def _value(scan: ScanRow, reading: Reading, now: float, rules: StaleRules) -> LatestValue:
+def _value(row: SampleRow, now: float, rules: StaleRules) -> LatestValue:
+    t, reading = to_unix_s(row.t), row.to_reading()
     return LatestValue(
         signal_id=reading.signal_id,
-        t=scan.unix_time_s,
-        boot_id=scan.boot_id.hex(),
-        sequence=scan.sequence,
-        signal_list_version=scan.signal_list_version,
+        t=t,
+        boot_id=row.boot_id.hex(),
+        sequence=row.sequence,
+        signal_list_version=row.signal_list_version,
         quality=reading.quality.name.lower(),
         age_ms=reading.age_ms,
         value=reading.value,
-        liveness=reading_liveness(scan.unix_time_s, reading, now, rules),
+        liveness=reading_liveness(t, reading, now, rules),
     )
