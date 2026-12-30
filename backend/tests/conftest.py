@@ -195,23 +195,38 @@ def pause_timescale_policies(engine: Engine) -> None:
             time.sleep(POLL_S)
 
 
+REFRESH_JOB = (
+    "SELECT job_id, CAST(config AS text) AS config, now() AS asked"
+    " FROM timescaledb_information.jobs"
+    " WHERE proc_name = 'policy_refresh_continuous_aggregate'"
+)
+REPLACE_REFRESH_JOB = (
+    "SELECT remove_continuous_aggregate_policy('reading_minutes')",
+    "SELECT alter_job(add_continuous_aggregate_policy('reading_minutes', start_offset =>"
+    " INTERVAL '90 days', end_offset => INTERVAL '1 minute', schedule_interval =>"
+    " INTERVAL '1 minute'), config => CAST(:config AS jsonb))",
+)
+SUCCEEDED = (
+    "SELECT last_successful_finish >= :asked FROM timescaledb_information.job_stats"
+    " WHERE job_id = :job"
+)
+
+
 def let_refresh_policy_run(engine: Engine) -> None:
     """One run by the scheduler itself: TimescaleDB records no success for ``CALL run_job``,
-    and the trim asks when the last one was (S-186)."""
-    query = text(
-        "SELECT job_id, now() AS asked FROM timescaledb_information.jobs"
-        " WHERE proc_name = 'policy_refresh_continuous_aggregate'"
-    )
-    succeeded = text(
-        "SELECT last_successful_finish >= :asked FROM timescaledb_information.job_stats"
-        " WHERE job_id = :job"
-    )
-    schedule = "SELECT alter_job(:job, scheduled => {}, next_start => now())"
+    and the trim asks when the last one was (S-186).
+
+    The job is replaced by an equal one, which starts at once. If ``pause_timescale_policies``
+    hit the old one in its first run, TimescaleDB takes that for a crash and waits minutes.
+    """
+    with engine.begin() as db:
+        old = db.execute(text(REFRESH_JOB)).one()
+        for statement in REPLACE_REFRESH_JOB:
+            db.execute(text(statement), {"config": old.config} if ":config" in statement else {})
+        job = db.execute(text(REFRESH_JOB)).one().job_id
     with engine.execution_options(isolation_level="AUTOCOMMIT").connect() as db:
-        job, asked = db.execute(query).one()
-        db.execute(text(schedule.format("true")), {"job": job})
         deadline = time.monotonic() + SETTLE_TIMEOUT_S
-        while not db.scalar(succeeded, {"job": job, "asked": asked}):
+        while not db.scalar(text(SUCCEEDED), {"job": job, "asked": old.asked}):
             assert time.monotonic() < deadline, "the refresh policy never ran"
             time.sleep(POLL_S / 4)
-        db.execute(text(schedule.format("false")), {"job": job})
+        db.execute(text("SELECT alter_job(:job, scheduled => false)"), {"job": job})
