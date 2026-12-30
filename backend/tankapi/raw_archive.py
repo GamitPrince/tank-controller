@@ -18,7 +18,7 @@ import hashlib
 import os
 import tempfile
 from collections.abc import Callable, Mapping
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import quote
@@ -43,10 +43,15 @@ def archive_key(device_id: str, payload: bytes, received_s: float) -> str:
     The device ID is percent-encoded, dots included, so no key can name a
     parent folder or step outside its own device's folder.
     """
-    device = quote(device_id, safe="").replace(".", "%2E")
-    day = datetime.fromtimestamp(received_s, UTC).strftime("%Y/%m/%d")
     digest = hashlib.sha256(payload).hexdigest()
-    return f"{ARCHIVE_PREFIX}/{device}/{day}/{digest}{ARCHIVE_SUFFIX}"
+    day = datetime.fromtimestamp(received_s, UTC).date()
+    return f"{day_folder(device_id, day)}{digest}{ARCHIVE_SUFFIX}"
+
+
+def day_folder(device_id: str, day: date) -> str:
+    """``raw/<device>/<YYYY>/<MM>/<DD>/``: where a device's messages of one UTC day are."""
+    device = quote(device_id, safe="").replace(".", "%2E")
+    return f"{ARCHIVE_PREFIX}/{device}/{day:%Y/%m/%d}/"
 
 
 class FileArchive:

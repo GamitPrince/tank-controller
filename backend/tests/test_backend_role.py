@@ -130,6 +130,9 @@ def test_the_role_cannot_change_an_append_only_table(granted, table, change) -> 
     [
         "UPDATE alarm_thresholds SET limit_value = 0 WHERE false",
         "DELETE FROM alarm_thresholds",
+        "DELETE FROM scan_records",
+        "UPDATE scan_records SET archive_key = 'raw/k' WHERE false",
+        "TRUNCATE scan_records",
         "DELETE FROM untimed_readings",
         "UPDATE untimed_readings SET age_ms = 0 WHERE false",
         "TRUNCATE untimed_readings",

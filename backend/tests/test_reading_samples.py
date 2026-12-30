@@ -1,11 +1,10 @@
-"""Per-second samples, their hypertable, the per-minute aggregate and retention (S-100).
+"""Per-second samples, their hypertable, and the per-minute aggregate (S-100).
 
 The store tests run on SQLite and, when TANKAPI_TEST_DATABASE_URL is set, on PostgreSQL.
 The TimescaleDB tests need that server (TimescaleDB is trusted there, S-100 [Confirm] 6).
 """
 
 import calendar
-import time
 from datetime import timedelta
 
 import pytest
@@ -14,8 +13,9 @@ from sqlalchemy import Engine, func, select, text
 from sqlalchemy.orm import Session
 from test_store import BOOT, SIMULATOR_BATCH, store
 
-from tankapi.db import SampleRow, ScanRow
+from tankapi.db import SampleRow
 from tankapi.records import Quality, Reading, ScanRecord
+from tankapi.trim import READINGS_DAYS
 
 ON_TIMESCALE = pytest.mark.parametrize("dialect", [POSTGRES])
 DAY_S = 86_400
@@ -128,22 +128,15 @@ def test_the_policies_stay_in_place_but_paused_under_test(engine: Engine) -> Non
         ("policy_compression", False),
         ("policy_compression", False),
         ("policy_refresh_continuous_aggregate", False),
-        ("policy_retention", False),
     ]
     assert running == 0
 
 
 @ON_TIMESCALE
-def test_retention_drops_samples_after_90_days(engine: Engine) -> None:
+def test_a_late_backlog_is_summarised_as_long_as_its_samples_are_kept(engine: Engine) -> None:
+    proc = {"proc": "policy_refresh_continuous_aggregate", "key": "start_offset"}
     with engine.connect() as db:
-        drop_after = db.scalar(text(JOB_SETTING), {"proc": "policy_retention", "key": "drop_after"})
-        refreshed_back = db.scalar(
-            text(JOB_SETTING),
-            {"proc": "policy_refresh_continuous_aggregate", "key": "start_offset"},
-        )
-    assert drop_after == "90 days"
-    # A late backlog is summarised as long as its samples are kept.
-    assert refreshed_back == "90 days"
+        assert db.scalar(text(JOB_SETTING), proc) == f"{READINGS_DAYS} days"
 
 
 @ON_TIMESCALE
@@ -170,26 +163,3 @@ def test_minutes_summarise_good_samples_only(engine: Engine) -> None:
         (SWITCH, 5, 3, Quality.FAULT, None, None, None, 2),
         (LEVEL, 1, 0, Quality.FAULT, None, None, None, 0),
     ]
-
-
-@ON_TIMESCALE
-def test_retention_keeps_recent_samples_and_every_minute(engine: Engine) -> None:
-    now = int(time.time()) // 60 * 60
-    store(engine, (scan(0, now - 100 * DAY_S, level(Quality.GOOD, 7)), scan(1, now - DAY_S)))
-    store(engine, (scan(2, now - DAY_S + 1, level(Quality.GOOD, 8)),))
-    refresh_minutes(engine)
-
-    with engine.execution_options(isolation_level="AUTOCOMMIT").connect() as db:
-        job = db.scalar(
-            text(
-                "SELECT job_id FROM timescaledb_information.jobs"
-                " WHERE proc_name = 'policy_retention' AND hypertable_name = 'reading_samples'"
-            )
-        )
-        db.execute(text("CALL run_job(:job)"), {"job": job})
-        kept = db.scalars(text("SELECT value_int FROM reading_samples")).all()
-        minutes = db.scalars(text("SELECT max_value FROM reading_minutes ORDER BY minute")).all()
-    assert kept == [8]
-    assert minutes == [7, 8]
-    with Session(engine) as session:
-        assert session.scalar(select(func.count()).select_from(ScanRow)) == 3
