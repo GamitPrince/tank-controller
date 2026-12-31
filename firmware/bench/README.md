@@ -1,6 +1,6 @@
 # FRDM bench tests (S-164, S-169, S-170, S-171, S-172, S-173, S-174, S-175, S-177)
 
-How to test the FRDM's connection against Mosquitto on a PC, its contact inputs (section 6), its PT100s (section 7), its network at startup (section 8), its device key (section 9), its 4-20 mA inputs (section 10), and its connection to AWS IoT Core (section 11). For the bench only: a site uses its own broker and certificates, and units with signed boot and a locked debug port.
+How to test the FRDM's connection against Mosquitto on a PC, its contact inputs (section 6), its PT100s (section 7), its network at startup (section 8), its device key (section 9), its 4-20 mA inputs (section 10), and its connection to AWS IoT Core (section 11). For the bench only: a site uses its own broker and certificates ([docs/certificate-authority.md](../../docs/certificate-authority.md)), and units with signed boot and a locked debug port.
 
 Keep the certificates, the keys, the board's request and every address **outside the repository**.
 

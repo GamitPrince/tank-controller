@@ -78,7 +78,7 @@ None.
 
 ## Out of scope
 
-- **The written procedure for making the CA** (ADR-0005 decision 3). It also has to settle how long the CA is valid and where its key and backup are kept, so it is a small story of its own. It is needed before the first `apply`, not before.
+- **The written procedure for making the CA** (ADR-0005 decision 3). It also has to settle how long the CA is valid and where its key and backup are kept, so it is a small story of its own. It is needed before the first `apply`, not before. Written in [S-195](S-195-own-ca-procedure.md).
 - The archive and audit buckets: step 4.
 - An alarm when something lies in the queue for rule errors or the dead-letter queue, and a way to feed those messages back in.
 

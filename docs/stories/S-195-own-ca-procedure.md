@@ -1,7 +1,7 @@
 # S-195: The procedure for our own certificate authority
 
 - **Story ID:** S-195 (issue: created after approval). Points: 2.
-- **Status:** waiting for the tech lead's approval. Nothing below is decided until then
+- **Status:** approved by the tech lead on 31 Dec 2026, with all five recommendations. Written
 - **Component:** documents only. Title scope `docs`
 - **Review flags:** one approval from a collaborator other than the author. Not a safety path; `interfaces/` and `.github/` are not changed.
 
@@ -76,13 +76,27 @@ None.
 
 ## Open questions
 
-For the tech lead. All five wait for approval.
+All five recommendations were approved by the tech lead on 31 Dec 2026.
 
 1. **How long is the CA valid?** Recommended: **20 years, and it is replaced after 10.** Device certificates last 5 years, so the old CA still covers everything it signed. A shorter life means changing the CA sooner; a longer one leaves an old key valid for longer.
 2. **Where are the key and its backup?** Recommended: **two encrypted USB sticks, locked away in two different buildings,** and the passphrase in a sealed envelope apart from the backup. A hardware token is stronger, because its key cannot be copied, but it costs money and needs a second token as the backup.
 3. **On which computer is the key used?** Recommended: **a PC started from an Ubuntu USB stick with the network off.** It forgets everything when it is switched off. The other way is the daily Windows PC with its network off; that is quicker, but the PC goes online again later.
 4. **Who holds the second access?** Recommended: **the QA owner,** who keeps the sealed envelope and knows where the backup stick is and how to get it. The electrical engineer is the other choice, with the advantage of working with the boards already. Opening the envelope is always written down.
 5. **Separate CAs for test and live?** Recommended: **yes,** as S-191 lists it, each with its own stick and passphrase. A leaked test key then cannot reach live. The test CA needs no backup: if it is lost, a new one is made and the test devices are signed again.
+
+## Results
+
+On 31 Dec 2026, on Ubuntu 22.04 with OpenSSL 3.0.2, with throwaway keys outside the repository. A script took the commands out of the document and ran them in order in a terminal, typing the passphrases.
+
+- **From start to end:** CA made, backup compared, device signed, signed again for a renewal, CA restored from the backup, passphrase changed. All as the document says.
+- **Device certificate:** passes `openssl verify`, subject exactly `CN=<device ID>`, 5 years, for client use only. The renewed one has the same key and another serial number.
+- **Restore:** a device signed with the restored CA passes against the original CA's certificate.
+- **Refused as it should be:** the old passphrase after a change, a request for another device, a damaged request, a CA with 4 years left, a key that does not fit the certificate.
+- **No unencrypted key** was on any stick at the end.
+- **One mistake found and fixed:** the first version of the check "key and certificate belong together" showed the passphrase on the screen while it was typed.
+- **OpenSSL 3.5.6:** making the CA and its checks work there too.
+
+**Not tried:** starting a PC from the Ubuntu stick, its network and clock commands, the encrypted sticks, and every step in AWS. Making the test CA is the rehearsal for the first three.
 
 ## PR checklist notes
 

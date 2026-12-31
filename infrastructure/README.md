@@ -45,7 +45,7 @@ For the tech lead, after gate 3, once for each of the two AWS accounts. The exam
    bash bootstrap-state.sh test 123456789012
    ```
 
-2. Copy the settings and fill in the account ID and the certificate of our own CA for this environment, never its key. Git ignores the copy; never commit it.
+2. Copy the settings and fill in the account ID and the certificate of our own CA for this environment, never its key ([how the CA is made](../docs/certificate-authority.md)). Git ignores the copy; never commit it.
 
    ```bash
    cp terraform-test.tfvars.example terraform-test.tfvars
@@ -74,7 +74,7 @@ Terraform refuses to run if the login belongs to another account than `aws_accou
 
 A device whose certificate was signed by our CA registers itself at its first connection. Its device ID is the common name in the certificate. The very first attempt may be refused; the device tries again by itself.
 
-**To block a device,** set its certificate to "inactive" in IoT Core. Never delete the certificate: the device would register itself again.
+**To block a device,** set its certificate to "inactive" in IoT Core. Never delete the certificate: the device would register itself again. Signing, renewing and blocking step by step: [docs/certificate-authority.md](../docs/certificate-authority.md).
 
 ## Messages that did not get through
 
