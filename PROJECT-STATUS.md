@@ -1,6 +1,6 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2026-12-31, by S-194.
+**Last updated:** 2026-12-31, by S-195.
 **Status:** Phase 1 code is built and tested locally; nothing is deployed. The uplink changed on 23 Dec 2026: the ESP32 is dropped from Phase 1 and the FRDM publishes over its own Ethernet port (S-161, amending ADR-0004 and ADR-0005). **The FRDM has sent its records to AWS IoT Core on the bench and lost none in the outage tests (S-177). Of its real inputs the application reads the 15 contacts (S-170)**, checked with ground wires and not yet with 24 V, **and the six PT100s (S-172)**, checked with one sensor on each chip select in turn and not yet with six at once. The driver for the two 4-20 mA inputs, through an AD4111, is written and tested with a simulated chip only (S-175). There is no real one yet, so both levels are recorded as `fault`.
 
 Where the FRDM's own uplink stands:
@@ -82,7 +82,7 @@ Not fixed; each needs scheduling by the tech lead.
 | FRDM contacts: a flickering alarm can read as healthy | **Fixed by S-171.** A safety or alarm contact that flickers, like a loose terminal, now reads as alarm until it has been closed for 2 s without a break. An alarm shorter than a second, which could be missing from the records, is now in at least one. |
 | Backend: one impossible scan time lost its whole message | **Fixed by S-189.** A scan time after the year 9998 is kept as "not known", so the other scans of the message are stored. |
 | Backend: one message that fails delays its neighbours | **Fixed by S-191.** Each message from the queue succeeds or fails alone, and a number too large for the database refuses its message. A refused message is kept in the raw archive; before, it was only logged. |
-| Terraform files cannot be used | **Fixed by S-192 to S-194:** they pass Terraform's checks, also in CI, and cover the way from a device to the queue, the raw archive and the audit copy. The written procedure for making the CA is still missing (S-195). Never applied, so the first connection, the topic rule and the locks of the buckets have not met the real AWS. |
+| Terraform files cannot be used | **Fixed by S-192 to S-194:** they pass Terraform's checks, also in CI, and cover the way from a device to the queue, the raw archive and the audit copy. The procedure for making the CA is written (S-195, [`docs/certificate-authority.md`](docs/certificate-authority.md)); the CA itself is not made yet. Never applied, so the first connection, the topic rule and the locks of the buckets have not met the real AWS. |
 | Backend: the daily limit check is slow in a large plant | **Fixed by S-190** (migration 0018). The backend keeps a running count per device and day instead of counting the whole plant's scans for every message. |
 | FRDM 4-20 mA inputs: no real AD4111 tried | **Open (S-175), planned for the end:** after the backend is complete, AWS included (tech lead, 28 Dec 2026). The driver has only met a simulated chip. On the real board without one, both levels are `fault` and the PT100, contacts and scans work as before. Needed: an AD4111 board, the EE's word on the chip select (D6 proposed), the inputs and their protection, then the bench test in `firmware/bench/README.md` section 10. |
 

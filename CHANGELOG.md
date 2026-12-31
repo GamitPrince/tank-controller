@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- The procedure for our own certificate authority (S-195), in `docs/certificate-authority.md`: make it offline, back it up, sign, renew and block a device, restore it, replace it, and what to do if the key leaks or a person leaves. Every OpenSSL command was tried with throwaway keys. The CA itself is not made yet.
+
 - The Terraform files describe the two write-once buckets (S-194, the last step of S-191): the raw archive, locked for 10 years in live, and the daily audit copy, locked for 365 days; in test both locks end after a day. Both are encrypted and not public, accept encrypted connections only, and nothing in them expires. The backend may only add objects and cannot read, delete or unlock them. ADR-0007 decision 6 is amended: only the backend writes the archive, not IoT Core. The manual steps in `infrastructure/audit-bucket-setup.md` are removed. Nothing is deployed.
 
 - The Terraform files describe the whole way of a message from the device to the ingest queue (S-193, step 3 of S-191). A device whose certificate our own CA signed registers itself at its first connection, and may only connect under its own ID and publish its own records. The topic rule writes each message in the form the queue consumer reads; one shared example, `backend/tests/fixtures/topic-rule-message.json`, is tested on both sides. What the rule cannot deliver goes to a new queue for rule errors. The ingest queue now allows 5 tries instead of 3 and keeps messages 7 days instead of 4, and no longer lets IoT Core of other AWS accounts send. The certificate of the CA is a new setting, `device_ca_certificate`; Terraform refuses it if it holds a private key. Nothing is deployed.
