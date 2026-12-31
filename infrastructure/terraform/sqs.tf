@@ -11,7 +11,7 @@ resource "aws_sqs_queue" "ingest_dlq" {
 # Main ingest queue
 resource "aws_sqs_queue" "ingest" {
   name                       = "tank-ai-ingest-${var.environment}"
-  visibility_timeout_seconds = 300  # 5 minutes to process
+  visibility_timeout_seconds = 300    # 5 minutes to process
   message_retention_seconds  = 345600 # 4 days
   max_message_size           = 262144 # 256 KB
 

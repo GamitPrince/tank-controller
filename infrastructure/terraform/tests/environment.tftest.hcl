@@ -1,0 +1,56 @@
+# terraform test: no AWS account and no login, the provider is mocked.
+mock_provider "aws" {}
+
+variables {
+  environment    = "test"
+  aws_region     = "ap-south-1"
+  aws_account_id = "123456789012"
+}
+
+run "the_names_carry_the_environment" {
+  command = plan
+
+  assert {
+    condition = alltrue([for name in [
+      aws_sqs_queue.ingest.name,
+      aws_sqs_queue.ingest_dlq.name,
+      aws_iam_role.iot_sqs_role.name,
+      aws_iam_role.backend_ecs_task_role.name,
+    ] : endswith(name, "-test")])
+    error_message = "A name without the environment."
+  }
+}
+
+run "only_iot_core_of_our_account_may_use_the_rule_role" {
+  command = plan
+
+  assert {
+    condition = jsondecode(aws_iam_role.iot_sqs_role.assume_role_policy).Statement == [{
+      Effect    = "Allow"
+      Principal = { Service = "iot.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+      Condition = { StringEquals = { "aws:SourceAccount" = "123456789012" } }
+    }]
+    error_message = "The rule's role is open to others, or closed to IoT Core."
+  }
+}
+
+run "an_unknown_environment_is_refused" {
+  command = plan
+
+  variables {
+    environment = "staging"
+  }
+
+  expect_failures = [var.environment]
+}
+
+run "a_wrong_account_id_is_refused" {
+  command = plan
+
+  variables {
+    aws_account_id = "1234"
+  }
+
+  expect_failures = [var.aws_account_id]
+}

@@ -10,32 +10,19 @@ variable "environment" {
 variable "aws_region" {
   description = "AWS region for resources"
   type        = string
-  default     = "ap-southeast-2"
 }
 
 variable "aws_account_id" {
-  description = "AWS account ID (required for OIDC and cross-account access)"
+  description = "The 12-digit ID of this environment's own AWS account"
   type        = string
-}
-
-variable "terraform_state_bucket" {
-  description = "S3 bucket name for Terraform remote state"
-  type        = string
-}
-
-variable "terraform_lock_table" {
-  description = "DynamoDB table name for Terraform state lock"
-  type        = string
+  validation {
+    condition     = can(regex("^[0-9]{12}$", var.aws_account_id))
+    error_message = "The AWS account ID must have 12 digits."
+  }
 }
 
 variable "cost_center" {
   description = "Cost center tag for resource billing"
   type        = string
   default     = "tank-ai"
-}
-
-variable "device_id_placeholder" {
-  description = "Placeholder device ID for IoT Core rule testing (not used in production)"
-  type        = string
-  default     = ""
 }

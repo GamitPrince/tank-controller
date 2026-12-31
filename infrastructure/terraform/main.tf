@@ -1,21 +1,24 @@
 terraform {
-  required_version = ">= 1.0"
+  required_version = "~> 1.11" # the first with S3's own state lock
 
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 5.0"
+      version = "~> 6.75"
     }
   }
 
   backend "s3" {
-    # Backend config provided via -backend-config flags in terraform init
-    # Prevents secrets in source code
+    # Bucket, key and region are given to terraform init (see ../README.md).
+    encrypt      = true
+    use_lockfile = true
   }
 }
 
 provider "aws" {
   region = var.aws_region
+  # Refuses to run with the login of another account, for example test instead of prod.
+  allowed_account_ids = [var.aws_account_id]
 
   default_tags {
     tags = {

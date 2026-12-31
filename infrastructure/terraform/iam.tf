@@ -13,7 +13,7 @@ resource "aws_iam_role" "iot_sqs_role" {
         Action = "sts:AssumeRole"
         Condition = {
           StringEquals = {
-            "iot:RootCA" = aws_iot_ca_certificate.root.arn
+            "aws:SourceAccount" = var.aws_account_id
           }
         }
       }
@@ -90,29 +90,4 @@ resource "aws_iam_role_policy" "backend_ecs_task_policy" {
       }
     ]
   })
-}
-
-# Self-signed root CA for IoT Core (note: in production, use AWS-managed CA or your own)
-resource "aws_iot_ca_certificate" "root" {
-  certificate_pem = file("${path.module}/certs/root-ca.pem")
-  active          = true
-
-  lifecycle {
-    ignore_changes = [certificate_pem]
-  }
-
-  depends_on = [null_resource.ensure_certs_exist]
-}
-
-# Local provisioner to check for required certificates
-resource "null_resource" "ensure_certs_exist" {
-  provisioner "local-exec" {
-    command = <<-EOT
-      if [ ! -f "${path.module}/certs/root-ca.pem" ]; then
-        echo "ERROR: ${path.module}/certs/root-ca.pem not found"
-        echo "Please run: infrastructure/bootstrap-state.sh to generate root CA"
-        exit 1
-      fi
-    EOT
-  }
 }

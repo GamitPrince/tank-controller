@@ -1,188 +1,70 @@
-# Tank-AI Infrastructure
+# Tank-AI infrastructure
 
-This directory contains Terraform infrastructure as code (IaC) for Tank-AI cloud deployment on AWS, following ADR-0007 and ADR-0009 decisions.
+The cloud setup on AWS as Terraform files (ADR-0007, ADR-0009). **Nothing here has ever been applied, and nothing may be until gate 3 of ADR-0007 has passed.** Only the tech lead logs in to AWS; agents never do.
 
-## Architecture
+| Path | What it is |
+|---|---|
+| `terraform/` | The Terraform files: today the queues and two roles. The device path and the buckets follow, see [S-191](../docs/stories/S-191-aws-data-path.md) |
+| `terraform/tests/` | Terraform's own tests, with a mocked AWS |
+| `check.sh` | The check below |
+| `bootstrap-state.sh` | Makes the bucket for Terraform's state |
+| `terraform-test.tfvars.example`, `terraform-prod.tfvars.example` | The settings of each environment, as templates |
+| `cognito/` | The Lambda function for the login tokens (S-113) |
+| `audit-bucket-setup.md` | Manual steps for the audit bucket (S-117), until Terraform makes it |
 
-- **Provider:** AWS (ap-southeast-2)
-- **Remote state:** S3 bucket with versioning and encryption
-- **State lock:** DynamoDB table
-- **Environments:** `test` and `prod` (separate state files)
-- **Resources:**
-  - SQS queues (ingest, dead-letter)
-  - IAM roles (IoT Core, ECS backend)
-  - S3 and DynamoDB for state management
+## Check the files
 
-## Prerequisites
-
-1. AWS CLI configured with credentials and default region
-2. Terraform >= 1.0
-3. Appropriate IAM permissions to create S3, DynamoDB, SQS, and IAM resources
-
-## Bootstrap (One-time setup)
-
-Before the first `terraform apply`, bootstrap the remote state infrastructure:
+No AWS account and no login are needed. With Terraform 1.17.3, the version that CI uses:
 
 ```bash
-chmod +x bootstrap-state.sh
-./bootstrap-state.sh test 123456789012      # test environment
-./bootstrap-state.sh prod 987654321098      # production environment
+bash infrastructure/check.sh
 ```
 
-This script:
-- Creates S3 buckets for state storage
-- Enables versioning and encryption on S3
-- Creates DynamoDB lock tables
-- Blocks public access to S3 buckets
+It checks the format, validates the files and runs the tests. If `terraform` is not on the PATH, name it with `TERRAFORM=/path/to/terraform`. The first run downloads the AWS provider, 179 MB, or 0.8 GB unpacked, into `terraform/.terraform/`, which Git ignores.
 
-## Setup
+The `infrastructure` job in `.github/workflows/ci.yml` runs the same script on every pull request that changes this folder, and a failure blocks the merge. GitHub deploys nothing.
 
-### 1. Create `.tfvars` files from templates
+## Versions
 
-```bash
-cp terraform-test.tfvars.example terraform-test.tfvars
-cp terraform-prod.tfvars.example terraform-prod.tfvars
-```
+`terraform/.terraform.lock.hcl` fixes the exact version of the AWS provider and its checksums for every system. To change it, run `terraform init -backend=false -upgrade` in `terraform/` and commit the file. Terraform's own version is in `ci.yml`, with its checksum.
 
-Edit each file with your AWS account IDs and settings.
+## Set up an environment
 
-**NEVER commit `.tfvars` files to Git.** They are ignored by `.gitignore`.
+For the tech lead, after gate 3, once for each of the two AWS accounts. The example is `test`; for live, write `prod` and its own account. Replace `123456789012` with the ID of the account, set the budget alert first, and work from `infrastructure/`.
 
-### 2. Initialize Terraform
+1. Make the bucket for the state. The script stops if the login or the bucket belongs to another account, and can be run again. It makes the bucket in Mumbai unless `AWS_REGION` says otherwise.
 
-```bash
-cd terraform
-terraform init \
-  -backend-config="bucket=tank-ai-terraform-state-test-123456789012" \
-  -backend-config="key=terraform-test.tfstate" \
-  -backend-config="region=ap-southeast-2" \
-  -backend-config="dynamodb_table=tank-ai-lock-test"
-```
+   ```bash
+   bash bootstrap-state.sh test 123456789012
+   ```
 
-Replace values with your actual S3 bucket name, key, and lock table.
+2. Copy the settings and fill in the account ID. Git ignores the copy; never commit it.
 
-### 3. Validate configuration
+   ```bash
+   cp terraform-test.tfvars.example terraform-test.tfvars
+   ```
 
-```bash
-terraform validate
-terraform fmt -check
-```
+3. Connect Terraform to the state. When changing between test and live, add `-reconfigure`.
 
-### 4. Plan changes
+   ```bash
+   cd terraform
+   terraform init \
+     -backend-config="bucket=tank-ai-terraform-state-test-123456789012" \
+     -backend-config="key=terraform-test.tfstate" \
+     -backend-config="region=ap-south-1"
+   ```
 
-```bash
-terraform plan -var-file=../terraform-test.tfvars -out=tfplan
-```
+4. Look at the plan, and apply it only if it is what you expect.
 
-### 5. Apply changes
+   ```bash
+   terraform plan -var-file=../terraform-test.tfvars -out=tfplan
+   terraform apply tfplan
+   ```
 
-```bash
-terraform apply tfplan
-```
+Terraform refuses to run if the login belongs to another account than `aws_account_id`.
 
-## Environments
+## The state
 
-### Test (`test`)
+The state is in S3: encrypted, not public, with old versions kept for 90 days. While Terraform changes something, it holds a lock file, `<key>.tflock`, in the same bucket, so two people cannot work at once. If a run was cut off and the lock stayed, first make sure that nobody is working, then run `terraform force-unlock <ID>` with the ID from the error message.
 
-- Used for development and testing
-- Lower retention on SQS messages (4 days)
-- State stored in separate S3 bucket
-- Deployed on merge to `develop` branch (via GitHub Actions)
-
-### Production (`prod`)
-
-- Used for live customer deployments
-- Higher retention on SQS messages (4 days same as test, can be adjusted)
-- State stored in separate S3 bucket
-- Deployed on tag from `main` branch with approval (via GitHub Actions)
-
-## GitHub Actions Workflow
-
-The `.github/workflows/terraform.yml` workflow:
-
-1. **On PR to `develop` or `main`:** Runs `terraform plan`
-2. **On merge to `develop`:** Applies plan to test environment
-3. **On tag to `main`:** Requires approval, then applies plan to production
-
-Environment variables and AWS credentials are managed via OIDC (no permanent keys).
-
-## State Management
-
-### Remote State
-
-Terraform state is stored in S3 with:
-- Versioning enabled (rollback capability)
-- Encryption enabled (AES256)
-- DynamoDB lock table for concurrency safety
-- Public access blocked
-
-### Disaster Recovery
-
-To inspect or recover state:
-
-```bash
-# List state file versions
-aws s3api list-object-versions --bucket tank-ai-terraform-state-test-123456789012
-
-# Download a specific version
-aws s3api get-object --bucket tank-ai-terraform-state-test-123456789012 \
-  --key terraform-test.tfstate \
-  --version-id <version-id> \
-  terraform-test.tfstate.backup
-```
-
-## Outputs
-
-After `terraform apply`, retrieve outputs:
-
-```bash
-terraform output sqs_ingest_queue_url
-terraform output iot_sqs_role_arn
-terraform output terraform_state_bucket
-```
-
-All outputs are stored in state and can be referenced by dependent resources or other Terraform modules.
-
-## Troubleshooting
-
-### "Resource already exists"
-
-If you encounter this error, the resource may have been created by a previous apply. Check S3 state:
-
-```bash
-terraform refresh
-terraform plan
-```
-
-### DynamoDB lock contention
-
-If `terraform apply` hangs on lock acquisition, check for running processes:
-
-```bash
-aws dynamodb scan --table-name tank-ai-lock-test
-```
-
-Delete stuck lock items if necessary (rarely needed):
-
-```bash
-aws dynamodb delete-item --table-name tank-ai-lock-test \
-  --key '{"LockID":{"S":"bucket-state-lock"}}'
-```
-
-### Credentials or region issues
-
-Verify AWS CLI configuration:
-
-```bash
-aws sts get-caller-identity
-aws configure get region
-```
-
-Ensure AWS credentials have permissions for S3, DynamoDB, SQS, and IAM.
-
-## References
-
-- ADR-0007: Cloud Architecture (docs/adr/0007-cloud.md)
-- ADR-0009: CI and Deployment (docs/adr/0009-ci.md)
-- S-114: IoT Core rule, SQS queue (docs/stories/S-114-iot-core-rule-sqs.md)
-- Terraform AWS Provider: https://registry.terraform.io/providers/hashicorp/aws/latest
+State and plan files can hold secrets. Never commit them or attach them to an issue.
