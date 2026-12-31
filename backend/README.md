@@ -54,9 +54,32 @@ Tiger Cloud allows one database per service, so the tests cannot make `tankai_te
 
 - Host, port and login name are in the PostgreSQL service file (`%APPDATA%\postgresql\.pg_service.conf`, with `sslmode=verify-full`), and the password is in `pgpass.conf`. The URL then names only the service: `postgresql+psycopg:///?service=<name>`.
 - On Windows, name the list of trusted certificates: `export PGSSLROOTCERT="$(python -c 'import certifi; print(certifi.where())')"`.
-- `sql/backend-login.sql` makes the backend's login `tankapi_app`, without a password; run it once, before `sql/backend-role-grants.sql`. The owner sets the password with `\password tankapi_app`.
+- `python -m tankapi.migrate` (below) prepares it, the backend's login `tankapi_app` included.
 - Each test takes about 45 seconds over a long distance. Run one test file at a time.
 - `bench/README.md` describes the measurements.
+
+### The database step (S-197)
+
+```bash
+python -m tankapi.migrate
+```
+
+Run as the owner of the tables, it brings a database to the state the backend needs: the newest migrations, the login `tankapi_app` with the password from `TANKAPI_APP_PASSWORD`, and its rights. Its settings are in `env.example`; the driver reads the `PG...` ones itself. The production image has everything it needs.
+
+- **It can be repeated at any time.** To change the password, set the new one, run the step and restart the services.
+- **If it fails,** the tables stay at the old version, or they are new and the login and its rights are as before. Run it again. A second step at the same time is refused.
+- **With a new migration, stop the consumer and the web API first.** If a table is still in use, the step gives up after 10 seconds without a change. Without a new migration the backend can go on running.
+- **The connection** is encrypted and the server's certificate checked (`verify-full`). For another machine nothing weaker is accepted. For a local server without TLS set `PGSSLMODE=disable`.
+
+Its PostgreSQL tests make roles, which belong to the whole server. They use names of their own and need a superuser, as in CI; with `tankai_dev` they are skipped. To run them on a PC, use a throwaway server in a temporary folder:
+
+```bash
+initdb -D <folder> -U tankai_dev --auth=trust -E UTF8 --locale=C
+# In <folder>/postgresql.conf: port = 55432, shared_preload_libraries = 'timescaledb',
+# timescaledb.telemetry_level = 'off'
+pg_ctl -D <folder> -l <folder>/start.log start
+psql -h localhost -p 55432 -U tankai_dev postgres -c "CREATE ROLE tankapi_backend NOLOGIN"
+```
 
 ### TimescaleDB (S-100)
 

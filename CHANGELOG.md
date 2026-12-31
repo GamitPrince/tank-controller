@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- The backend's image can prepare a database by itself (S-197, step 2 of S-196). `python -m tankapi.migrate`, run as the owner of the tables, brings the tables to the newest version, makes the login `tankapi_app` with the password from `TANKAPI_APP_PASSWORD`, and sets its rights. It can be repeated at any time, also to change that password, and a step that failed half way is finished by the next run. The password is sent in scrambled form only, and a connection to another machine must be encrypted with the server's certificate checked; the image sets this for all its commands. `backend/sql/backend-login.sql` can be repeated now, and refuses a login that has more rights than it may have. CI checks that the image holds the migrations, the SQL files and the list of certificates. Nothing is deployed.
+
 - A monthly budget with alerts is the first thing made in a new AWS account (S-196, the first of six steps of the backend on AWS in `docs/stories/S-196-backend-on-aws.md`). `infrastructure/bootstrap-state.sh` now also takes the amount and an email address, and sends emails at 50, 80 and 100 % and at a forecast of 100 %. Tried against a stand-in for AWS only; nothing is deployed.
 
 - The procedure for our own certificate authority (S-195), in `docs/certificate-authority.md`: make it offline, back it up, sign, renew and block a device, restore it, replace it, and what to do if the key leaks or a person leaves. Every OpenSSL command was tried with throwaway keys. The CA itself is not made yet.
