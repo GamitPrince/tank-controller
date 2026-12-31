@@ -1,6 +1,6 @@
 # S-190: The daily limit check is slow in a large plant
 
-- **Story ID:** S-190 (issue #TBD, label `bug`). Points: 2.
+- **Story ID:** S-190 (issue #404, label `bug`). Points: 2.
 - **Status:** ordered by the tech lead on 31 Dec 2026, before the AWS data path
 - **Component:** backend (`backend/`), title scope `dashboard` (S-066 [Confirm] 1)
 - **Review flags:** one approval from a collaborator other than the author. **The backend's database role gets one new right**, see Design. Not a safety path; `interfaces/` and `.github/` are not changed.
@@ -101,4 +101,4 @@ None.
 
 ## PR checklist notes
 
-Branch `bugfix/S-190-daily-limit-count`, title `fix(dashboard): keep a running count for the daily limit (S-190)`, `Closes #TBD`. No `safety` label. Built on S-189, so it is merged after it, with `develop` merged in first. No merge and no auto-merge by the agent.
+Branch `bugfix/S-190-daily-limit-count`, title `fix(dashboard): keep a running count for the daily limit (S-190)`, `Closes #404`. No `safety` label. Built on S-189, so it is merged after it, with `develop` merged in first. No merge and no auto-merge by the agent.
