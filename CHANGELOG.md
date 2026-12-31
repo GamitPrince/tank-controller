@@ -62,6 +62,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Fixed
 
+- The daily limit check takes the same short time in a plant of any size (S-190, migration 0018). It counted all of the plant's scans of the day for every message. Now the store keeps a count per device and day in `daily_scan_counts`, in the same transaction as the scans, and the check adds those up. The limits themselves are unchanged. The backend's database role gets the right to update that one count, so run `backend/sql/backend-role-grants.sql` after the migration.
+
 - One scan with an impossible time no longer loses the message it came in (S-189). A time after the year 9998 made the backend fail on the whole message at every delivery, and up to four good scans went with it. The scan is now kept with its readings as a scan of unknown time, and a warning is logged; the raw archive keeps what the device sent.
 
 - The daily record limit of a plant or tank starts its day at 00:00 UTC on any machine (S-188). It used the computer's local date, so on a machine set to Indian time the limit did not apply from 00:00 to 05:30, and west of UTC messages could be refused too early.
