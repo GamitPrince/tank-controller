@@ -1,6 +1,6 @@
 # ADR-0007: Cloud architecture: hosting, provider, databases, retention, backend and updates
 
-- Status: **Accepted.** Confirmed by the tech lead on 18 Nov 2026 as the direction, including the three proposed rules; approved by prinz-assists, a collaborator other than the author, and merged on 20 Nov 2026 in PR #15. The three gates still hold: no account is opened and nothing is bought until the customers' answers (see Questions for the customers), the early cloud test (see To verify) and a Tiger Cloud quote for 100 and 1,000 devices are in. If a gate fails, we use the fallback in decision 4 or reopen the decision. **Amended on 26 Nov 2026** (S-054), **28 Dec 2026** (S-176)**, 29 Dec 2026** (S-177, S-179) **and 30 Dec 2026** (S-187) by the tech lead; see Amendments at the end.
+- Status: **Accepted.** Confirmed by the tech lead on 18 Nov 2026 as the direction, including the three proposed rules; approved by prinz-assists, a collaborator other than the author, and merged on 20 Nov 2026 in PR #15. The three gates still hold: no account is opened and nothing is bought until the customers' answers (see Questions for the customers), the early cloud test (see To verify) and a Tiger Cloud quote for 100 and 1,000 devices are in. If a gate fails, we use the fallback in decision 4 or reopen the decision. **Amended on 26 Nov 2026** (S-054), **28 Dec 2026** (S-176)**, 29 Dec 2026** (S-177, S-179)**, 30 Dec 2026** (S-187) **and 31 Dec 2026** (S-194) by the tech lead; see Amendments at the end.
 - Date: 17 Nov 2026
 - Story: P1-00 (issue S-002); shapes P1-12, P1-13, P1-14, P1-16 and the cloud-side stories (to be created)
 - Deciders: GamitPrince (project manager / tech lead)
@@ -125,3 +125,10 @@ The database measured again after readings are stored once and compressed (S-181
 5. **Retention (decision 5) is kept as written.** A trim of our own drops readings after 90 days only once the raw archive holds them, and never a minute. The other record of a scan (its time and archive key) is kept 30 days. The trim must run on a schedule from the first month on.
 6. **To solve before a large plant is connected:** the daily limit check counts all of the plant's scans of the day for every message. With 20 devices in a plant one message takes about 0.7 s late in the day.
 7. **Not shown:** real plant data, Tiger Cloud with the new tables, and the speed in Mumbai.
+
+## Amendments (tech lead, 31 Dec 2026, S-194)
+
+Decided with S-191 and written as Terraform files in S-194. Nothing is deployed, and gate 3 is still open.
+
+1. **Only the backend writes the raw archive (decision 6).** IoT Core hands each message to the queue only, no longer to the archive as well. The backend archives the original bytes before it stores the scans, and deletes the message from the queue only after both. Nothing is lost while the backend restarts, because the message waits in the queue, up to 7 days. Two reasons: a reading may be dropped from the database only when the key of its archived message is known (S-186), and a second copy would double the archive's write requests, the largest cost of the data path.
+2. **The raw archive is write-once (decision 5):** S3 Object Lock in governance mode, 10 years, and no expiry after that. No role of ours can delete from it. The owner of the account can, for example when a customer leaves.

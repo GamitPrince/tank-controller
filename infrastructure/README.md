@@ -4,13 +4,12 @@ The cloud setup on AWS as Terraform files (ADR-0007, ADR-0009). **Nothing here h
 
 | Path | What it is |
 |---|---|
-| `terraform/` | The Terraform files: the way from a device to the queue. The buckets follow, see [S-191](../docs/stories/S-191-aws-data-path.md) |
+| `terraform/` | The Terraform files: the way from a device to the queue, and the buckets for the raw archive and the audit copy. The design is in [S-191](../docs/stories/S-191-aws-data-path.md) |
 | `terraform/tests/` | Terraform's own tests, with a mocked AWS |
 | `check.sh` | The check below |
 | `bootstrap-state.sh` | Makes the bucket for Terraform's state |
 | `terraform-test.tfvars.example`, `terraform-prod.tfvars.example` | The settings of each environment, as templates |
 | `cognito/` | The Lambda function for the login tokens (S-113) |
-| `audit-bucket-setup.md` | Manual steps for the audit bucket (S-117), until Terraform makes it |
 
 ## Check the files
 
@@ -84,6 +83,19 @@ A device whose certificate was signed by our CA registers itself at its first co
 | `tank-ai-ingest-dlq-<environment>` | What the backend could not store in 5 tries |
 
 Both keep a message for 14 days. The second counts from the first arrival in the ingest queue. Nothing reads them by itself and no alarm exists yet, so look at both from time to time. The devices do not send these messages again.
+
+## The write-once buckets
+
+| Bucket | What is in it | Lock in live | Lock in test |
+|---|---|---|---|
+| `tank-ai-archive-<environment>-<account ID>` | Every original message, refused ones under `refused/`. After 90 days the only copy of the readings | Governance, 3650 days | Governance, 1 day |
+| `tank-ai-audit-<environment>-<account ID>` | One file a day with the audit trail | Compliance, 365 days | Compliance, 1 day |
+
+The backend may only add objects. Nothing expires: when a lock ends, the object stays. The settings the backend needs are in `backend/env.example`; `terraform output` shows the names of the buckets.
+
+- **Archive:** to delete an object before its time, for example when a customer leaves, the owner of the account needs the right `s3:BypassGovernanceRetention`. No role in these files has it. Give it for that task only and take it back.
+- **Audit copy:** nobody can delete an object before its time, not even the owner of the account. So try the copy in test before it is switched on in live.
+- `terraform destroy` cannot remove a bucket that still holds something. The lock of a bucket can never be turned off.
 
 ## The state
 

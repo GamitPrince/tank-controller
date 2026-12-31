@@ -1,7 +1,7 @@
 # S-194: The archive and audit buckets
 
 - **Story ID:** S-194 (issue #ISSUE). Points: 2.
-- **Status:** waits for the tech lead's approval
+- **Status:** approved by the tech lead on 31 Dec 2026, with a lock of 1 day for the audit copy in test. Built
 - **Component:** `infrastructure/`, one amendment in `docs/adr/`. Title scope `dashboard`, as in S-192 and S-193
 - **Review flags:** one approval from a collaborator other than the author. It amends an accepted ADR. Not a safety path; `interfaces/` and `.github/` are not changed.
 
@@ -28,7 +28,7 @@ Phase 1, read-only for plant data. It only stores what the devices have sent. No
 |---|---|---|
 | Name | `tank-ai-archive-<environment>-<account ID>` | `tank-ai-audit-<environment>-<account ID>` |
 | Lock in live | Governance, 3650 days | Compliance, 365 days |
-| Lock in test | Governance, 1 day | Compliance, 1 day (open question 1) |
+| Lock in test | Governance, 1 day | Compliance, 1 day |
 | The backend may add | `raw/*` and `refused/*` | `audit-*` |
 
 **The same for both:**
@@ -60,7 +60,7 @@ Phase 1, read-only for plant data. It only stores what the devices have sent. No
 | `backend/env.example` | The names of the buckets, only comments and example values |
 | `PROJECT-STATUS.md`, `CHANGELOG.md`, `AGENTS.md`, `docs/stories/README.md`, `S-191-aws-data-path.md` | This story; S-193 becomes Done |
 
-About 260 added lines without the documents, 110 of them Terraform and 150 tests.
+About 250 added lines without the documents, 110 of them Terraform and 140 tests.
 
 ## Interfaces touched
 
@@ -91,7 +91,15 @@ None.
 
 ## Open questions
 
-1. **May the audit copy's lock in the test environment be 1 day?** Recommended: yes. S-117 says 365 days and does not speak of a test environment. With 365 days nobody could clear the test bucket for a year, except by closing the test account.
+1. **May the audit copy's lock in the test environment be 1 day?** Approved. S-117 says 365 days and does not speak of a test environment. With 365 days nobody could clear the test bucket for a year, except by closing the test account.
+
+## Results
+
+On 31 Dec 2026, on a Windows PC, without an AWS login:
+
+- **`check.sh`:** passes, 14 tests, four of them new.
+- **Broken on purpose:** 23 faults, one at a time in a copy, and each made a test fail. Locks: the other mode, a wrong time in live or in test (4). Buckets: no lock, Terraform may empty them, each of the four blocks on public access off, other keys, unencrypted connections, a rule that lets everybody in, a name without the environment, a rule that lets objects expire. Rights: the backend may delete, unlock, read, do everything, or write outside its prefixes; the topic rule may write to a bucket. The rule for expiry was not noticed at first, so a check was added.
+- **Backend:** 828 passed, 358 skipped, 96 % line coverage. Only comments and an example value in `env.example` changed.
 
 ## PR checklist notes
 

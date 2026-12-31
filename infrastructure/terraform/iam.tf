@@ -115,6 +115,18 @@ resource "aws_iam_role_policy" "backend_ecs_task_policy" {
         ]
       },
       {
+        # Adds objects, and cannot read, delete or unlock them
+        Effect = "Allow"
+        Action = [
+          "s3:PutObject"
+        ]
+        Resource = [
+          "${aws_s3_bucket.write_once["archive"].arn}/raw/*",
+          "${aws_s3_bucket.write_once["archive"].arn}/refused/*",
+          "${aws_s3_bucket.write_once["audit"].arn}/audit-*"
+        ]
+      },
+      {
         Effect = "Allow"
         Action = [
           "logs:CreateLogGroup",
