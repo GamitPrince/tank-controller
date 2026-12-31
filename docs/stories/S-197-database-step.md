@@ -1,6 +1,6 @@
 # S-197: The image can prepare a database
 
-- **Story ID:** S-197 (step 2 of [S-196](S-196-backend-on-aws.md)). Points: 3
+- **Story ID:** S-197 (issue #419, step 2 of [S-196](S-196-backend-on-aws.md)). Points: 3
 - **Status:** covered by the tech lead's approval of S-196 on 31 Dec 2026
 - **Component:** backend (`backend/`), title scope `dashboard`
 - **Review flags:** one approval from a collaborator other than the author. Not a safety path; `interfaces/` is not changed. One workflow under `.github/`, approved in S-196 (decision 11)
