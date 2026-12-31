@@ -1,7 +1,7 @@
 # S-196: The backend on AWS, as code
 
 - **Story ID:** S-196 (issue #ISSUE). Points: 1 for this story, about 13 with the five that follow.
-- **Status:** draft, waits for the tech lead's approval. Nothing is built
+- **Status:** approved by the tech lead on 31 Dec 2026, with all recommendations below. S-196 is built; steps 2 to 6 follow
 - **Component:** `infrastructure/` and backend (`backend/`). Title scope `dashboard`, as in S-191 to S-194
 - **Review flags:** one approval from a collaborator other than the author. Not a safety path; `interfaces/` is not changed. `.github/` only in step 2, one workflow, named below.
 
@@ -128,7 +128,8 @@ Only the web API, the consumer and the audit copy can open the first safe, only 
 
 - Emails at 50, 80 and 100 % of the month's amount, and when the forecast passes 100 %. The forecast starts after about 5 weeks.
 - Free credits are not subtracted, so that spending shows while credits still pay for it.
-- Amount and email address are given at the start and are never in the repository.
+- Amount and email address are given at the start. The address is never in the repository.
+- A second run changes the amount. The addresses are changed in the AWS console.
 - **It warns, and it does not stop anything.** AWS updates the figures up to three times a day. Tiger Cloud's bill is not in it.
 
 ## Split
@@ -144,7 +145,7 @@ One issue and one pull request each. The numbers are given when the issues are c
 | 5 | **Network, load balancer, safes, logs and roles** | 350 lines | 3 |
 | 6 | **The services and the daily jobs,** and the switch for test | 350 lines | 3 |
 
-Steps 1 to 5 do not depend on each other. Step 6 needs all of 2, 3 and 5. Steps 5 and 6 are over the 300 lines we aim for, half of them tests; if they grow, they are split again.
+Steps 1 to 5 do not depend on each other. Step 6 needs all of them. Steps 5 and 6 are over the 300 lines we aim for, half of them tests; if they grow, they are split again.
 
 **After gate 3,** as a story of its own: the private way to the database (VPC peering). It needs Tiger's side first.
 
@@ -192,7 +193,7 @@ None in `interfaces/`. No endpoint and no migration.
 2. A second run changes the budget to the new amount and makes no second one.
 3. The script stops before the budget if the login belongs to another account.
 4. The alerts are at 50, 80 and 100 % and at a forecast of 100 %. Credits are not subtracted.
-5. No email address, amount of ours or account number is in the repository.
+5. No email address of ours and no account number is in the repository.
 
 **Steps 2 to 6:**
 
@@ -243,9 +244,23 @@ US dollars a month in Mumbai, without tax, for 730 hours. Prices from AWS's pric
 - ADR-0007 estimated 370 to 860 for 100 devices. Storing ten messages in one archive object (decision 4 of S-191) would save about 230.
 - **Assumed:** the size of the web API at 100 devices (about 20 open screens), 15 KB between backend and database per message, one capacity unit of the load balancer. CloudFront and alarms are not included.
 
+## Results of S-196
+
+On 31 Dec 2026, on a Windows PC, against a stand-in for `aws`, with the real command and any login out of reach:
+
+| Run | Result |
+|---|---|
+| New account | Login checked, then the budget, then the bucket |
+| Second run with another amount | The budget is changed, no second one is made |
+| Login of another account | Stops, no budget and no bucket |
+| AWS refuses to show or to make the budget | Stops with AWS's message, no bucket |
+| Amount, email or environment missing or wrong | Stops before the first call |
+
+The budget's calls fit AWS's own description of the service (checked without a network). **Not shown:** a real budget and a real email.
+
 ## What only the tech lead can do, later
 
-1. Decide gate 3 and create the two AWS accounts. Confirm the budget's emails.
+1. Decide gate 3 and create the two AWS accounts. Check the budget in the console.
 2. Run `bootstrap-state.sh` and `terraform apply`.
 3. Type the values of the two safes, start the database step, and create the first users.
 4. Order the database at Tiger Cloud. Ask in the quote what the private way (VPC peering) costs.
@@ -261,6 +276,8 @@ US dollars a month in Mumbai, without tax, for 730 hours. Prices from AWS's pric
 - Limits per plant or tank for a user (ADR-0008 decision 3), and server-sent events.
 
 ## Open questions
+
+All eleven recommendations were approved by the tech lead on 31 Dec 2026.
 
 1. **The split into six stories,** budget first? Recommended: yes. Each can be reviewed by itself, and the alert is the first thing an account needs.
 2. **ECS with Fargate?** Recommended: yes. No server to look after. A server of our own would be cheaper, but we would have to patch it.

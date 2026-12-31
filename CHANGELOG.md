@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- A monthly budget with alerts is the first thing made in a new AWS account (S-196, the first of six steps of the backend on AWS in `docs/stories/S-196-backend-on-aws.md`). `infrastructure/bootstrap-state.sh` now also takes the amount and an email address, and sends emails at 50, 80 and 100 % and at a forecast of 100 %. Tried against a stand-in for AWS only; nothing is deployed.
+
 - The procedure for our own certificate authority (S-195), in `docs/certificate-authority.md`: make it offline, back it up, sign, renew and block a device, restore it, replace it, and what to do if the key leaks or a person leaves. Every OpenSSL command was tried with throwaway keys. The CA itself is not made yet.
 
 - The Terraform files describe the two write-once buckets (S-194, the last step of S-191): the raw archive, locked for 10 years in live, and the daily audit copy, locked for 365 days; in test both locks end after a day. Both are encrypted and not public, accept encrypted connections only, and nothing in them expires. The backend may only add objects and cannot read, delete or unlock them. ADR-0007 decision 6 is amended: only the backend writes the archive, not IoT Core. The manual steps in `infrastructure/audit-bucket-setup.md` are removed. Nothing is deployed.
