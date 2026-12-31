@@ -15,6 +15,15 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY tankapi/ ./tankapi/
 RUN pip install --no-cache-dir --no-deps .
 
+# What the database step needs: python -m tankapi.migrate (S-197).
+COPY alembic.ini ./
+COPY migrations/ ./migrations/
+COPY sql/ ./sql/
+
+# Every start command reaches the database encrypted, with its certificate checked (S-196).
+ENV PGSSLMODE=verify-full \
+    PGSSLROOTCERT=/etc/ssl/certs/ca-certificates.crt
+
 USER appuser
 
 EXPOSE 8000

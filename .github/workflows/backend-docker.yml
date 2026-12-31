@@ -81,6 +81,24 @@ jobs:
             "${IMAGE}:build" \
             python -c "from tankapi.main import app; print('ok')"
 
+      # What the start commands of S-196 need (S-197): every migration and SQL file as in the
+      # repository, the list of certificates, and commands that start as far as their settings.
+      - name: Check the contents
+        if: "!(startsWith(github.ref, 'refs/tags/v') && steps.check.outputs.exists == 'true')"
+        run: |
+          files="alembic.ini migrations/env.py migrations/versions/*.py sql/*.sql"
+          diff <(cd backend && sha256sum $files) \
+            <(docker run --rm "${IMAGE}:build" sh -c "sha256sum $files")
+          docker run --rm "${IMAGE}:build" sh -ec '
+            test "$PGSSLMODE" = verify-full
+            python -c "import os, ssl; roots = ssl.create_default_context(cafile=os.environ[\"PGSSLROOTCERT\"]); assert roots.cert_store_stats()[\"x509_ca\"]"
+            python -m alembic heads | grep "(head)"
+            uvicorn --version
+            python -c "import tankapi.audit_copy, tankapi.trim"
+            for part in migrate consumer; do
+              python -m "tankapi.$part" 2>&1 | grep "cannot start, not set"
+            done'
+
       # Push sha-<short> tag on every merge to develop.
       - name: Push sha tag (develop)
         if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
