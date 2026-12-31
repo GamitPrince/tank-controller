@@ -1,6 +1,6 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2026-12-30, by S-186.
+**Last updated:** 2026-12-30, by S-187.
 **Status:** Phase 1 code is built and tested locally; nothing is deployed. The uplink changed on 23 Dec 2026: the ESP32 is dropped from Phase 1 and the FRDM publishes over its own Ethernet port (S-161, amending ADR-0004 and ADR-0005). **The FRDM has sent its records to AWS IoT Core on the bench and lost none in the outage tests (S-177). Of its real inputs the application reads the 15 contacts (S-170)**, checked with ground wires and not yet with 24 V, **and the six PT100s (S-172)**, checked with one sensor on each chip select in turn and not yet with six at once. The driver for the two 4-20 mA inputs, through an AD4111, is written and tested with a simulated chip only (S-175). There is no real one yet, so both levels are recorded as `fault`.
 
 Where the FRDM's own uplink stands:
@@ -57,12 +57,12 @@ Read from GitHub on 2026-12-23, after PR #349 merged:
    |---|---|
    | 1. Customers agree to the hosting | **Passed.** They agree to the proposed setup |
    | 2. Free IoT Core test | **Passed.** The FRDM sent its records to IoT Core and lost none in the outage tests, for 0.03 US dollars of free credits (S-177) |
-   | 3. Tiger Cloud | **Open, for the tech lead to decide.** Proven on the free service and measured; the trial is over. The quote for Scale in Mumbai is still to come (S-179) |
+   | 3. Tiger Cloud | **Open, for the tech lead to decide.** Proven on the free service and measured; the trial is over. Measured again with the new tables: 431 to 744 US dollars a month calculated for 100 devices after a year (S-187). The quote for Scale in Mumbai is still to come |
 
    Agents never open cloud accounts. Until gate 3 passes, the Cognito pool, IoT Core rule, SQS queue, Terraform `apply` and the S3 buckets the audit copy and raw archive target stay code and local/mocked tests only (S-113 to S-117, S-124).
 2. **The EE's remaining hardware work:** ADR-0002 is unwritten.
 3. **Whether the pilot site provides Ethernet at the panel is not confirmed.** Without it Phase 1 has no path to the cloud.
-4. **Nothing runs the trim yet.** Old readings and scans are deleted only once the raw archive holds them, by `tankapi/trim.py` (S-186, migration 0017). It has to be put on a schedule with the deployment; until it runs, the database only grows. Steps 1 to 5 of S-181's 6 are built: each reading is stored once, not twice (S-184), and TimescaleDB compresses the readings and the minutes (S-185). The size and the cost are measured again in S-187. The other fault S-179 found, no index on the time of `scan_records`, is fixed by migration 0013 (S-180).
+4. **Nothing runs the trim yet.** Old readings and scans are deleted only once the raw archive holds them, by `tankapi/trim.py` (S-186, migration 0017). It has to be put on a schedule with the deployment; until it runs, the database only grows. All 6 steps of S-181 are built and measured: each reading is stored once, not twice (S-184), and TimescaleDB compresses the readings and the minutes (S-185). A device needs 38 MB a day instead of 630 (S-187). The other fault S-179 found, no index on the time of `scan_records`, is fixed by migration 0013 (S-180).
 5. **The dashboard has no deployment target** while gate 3 is open.
 
 ---
@@ -80,6 +80,7 @@ Not fixed; each needs scheduling by the tech lead.
 | FRDM Ethernet: first message stuck at startup | **Fixed by S-173** with our own one-line patch, because Zephyr has no fix yet. The driver switched the transmitter off and on again too fast for the hardware. Remove the patch once Zephyr has its own fix. |
 | FRDM crypto: two threads at once crash the board | **Open, found in S-174; the application does not do this.** The lock in NXP's crypto driver does nothing in Zephyr 4.5.0. Only one thread at a time may use PSA crypto or TLS. Look at it again before a second thread needs them. |
 | FRDM contacts: a flickering alarm can read as healthy | **Fixed by S-171.** A safety or alarm contact that flickers, like a loose terminal, now reads as alarm until it has been closed for 2 s without a break. An alarm shorter than a second, which could be missing from the records, is now in at least one. |
+| Backend: the daily limit check is slow in a large plant | **Open, found in S-187.** For every message it counts all of the plant's scans of the day. With 20 devices in one plant, storing one message takes about 0.7 s late in the day. Harmless with a few devices; to fix before a large plant is connected. |
 | FRDM 4-20 mA inputs: no real AD4111 tried | **Open (S-175), planned for the end:** after the backend is complete, AWS included (tech lead, 28 Dec 2026). The driver has only met a simulated chip. On the real board without one, both levels are `fault` and the PT100, contacts and scans work as before. Needed: an AD4111 board, the EE's word on the chip select (D6 proposed), the inputs and their protection, then the bench test in `firmware/bench/README.md` section 10. |
 
 ---
@@ -88,4 +89,4 @@ Not fixed; each needs scheduling by the tech lead.
 
 There is no approved order beyond the story in hand (AGENTS.md section 10); the tech lead chooses each one. Do not infer a roadmap or a completion percentage from this file — read `docs/stories/README.md` for what has actually merged.
 
-The FRDM's uplink is complete on the bench (S-162 to S-169), and the application reads the 15 contacts (S-170, S-171) and the six PT100s (S-172) and has the driver for the two 4-20 mA inputs (S-175). Candidates, none ordered: signed boot and the debug lock (ADR-0005 decision 8), needed before any site unit; watchdog proof on real hardware (S-151); the dashboard's deployment; and CHORE-03. ADR-0007's gates 1 and 2 are passed; gate 3 (Tiger Cloud) is measured and waits for the quote and the tech lead's decision (S-179). Storing each reading once and compressed is designed and approved (S-181) and is built in S-182 to S-187, one after the other; S-182 to S-186 are built; nothing with real data is deployed before S-186 is merged. ADR-0002 waits on the EE.
+The FRDM's uplink is complete on the bench (S-162 to S-169), and the application reads the 15 contacts (S-170, S-171) and the six PT100s (S-172) and has the driver for the two 4-20 mA inputs (S-175). Candidates, none ordered: signed boot and the debug lock (ADR-0005 decision 8), needed before any site unit; watchdog proof on real hardware (S-151); the dashboard's deployment; and CHORE-03. ADR-0007's gates 1 and 2 are passed; gate 3 (Tiger Cloud) is measured and waits for the quote and the tech lead's decision (S-179, S-187). Storing each reading once and compressed (S-181) is built and measured, S-182 to S-187. ADR-0002 waits on the EE.

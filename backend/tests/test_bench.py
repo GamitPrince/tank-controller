@@ -16,6 +16,7 @@ ON_POSTGRES = pytest.mark.parametrize("dialect", [POSTGRES])
 DEVICE = "BENCH-1"
 START = 1_763_683_200
 SCANS, BATCH = 60, 5
+EMPTY_INDEX_BYTES = 8192
 
 
 def batches() -> list[str]:
@@ -113,6 +114,22 @@ def test_filling_copies_the_hour_back_in_time(engine: Engine) -> None:
         # The copies without noise repeat the values exactly.
         same = select(func.count()).where(SampleRow.value_int == 12000)
         assert session.scalar(same) >= 3
+
+
+@ON_POSTGRES
+def test_filling_packed_makes_the_same_rows_and_compresses_them(engine: Engine) -> None:
+    bench.load(engine, batches(), [DEVICE])
+    # The second call fills the rest of a slice that the first has compressed.
+    assert bench.fill_packed(engine, DEVICE, copies=27, noise=3) == 27 * SCANS
+    assert bench.fill_packed(engine, DEVICE, copies=3, noise=3) == 3 * SCANS
+    assert count(engine, SampleRow) == 31 * SCANS * 2
+    with engine.connect() as db:
+        chunks = text("SELECT bool_and(is_compressed) FROM timescaledb_information.chunks")
+        assert db.scalar(chunks)
+        assert db.scalar(text("SELECT count(*) FROM reading_minutes")) == 31 * 2
+        # Nothing is left of the uncompressed rows, not even their empty index pages.
+        left = db.scalars(text("SELECT pg_indexes_size(c) FROM show_chunks('reading_samples') c"))
+        assert set(left) == {EMPTY_INDEX_BYTES}
 
 
 @ON_POSTGRES

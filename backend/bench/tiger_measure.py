@@ -35,6 +35,7 @@ PREFIX = "BENCH-"
 FIRST_HEALTH_SIGNAL = 9000
 RADAR = 1001
 SECONDS_PER_DAY, SECONDS_PER_HOUR = 86_400, 3_600
+HOURS_PER_DAY = 24
 # Copies get sequences far above the loaded ones, so no two scans share a key.
 SEQUENCE_STEP = 10_000_000
 REPEATS = 50
@@ -156,7 +157,9 @@ def fill(engine: Engine, device_id: str, copies: int, noise: int, scans_only: bo
     with engine.begin() as db:
         source = db.execute(
             text(
-                "SELECT min(id) AS first, max(id) AS last, count(*) AS scans FROM scan_records"
+                "SELECT min(id) AS first, max(id) AS last, count(*) AS scans,"
+                " to_timestamp(min(unix_time_s)) AS start, to_timestamp(max(unix_time_s)) AS until"
+                " FROM scan_records"
                 " WHERE device_id = :d AND sequence < :step"
             ),
             {"d": device_id, "step": SEQUENCE_STEP},
@@ -169,6 +172,8 @@ def fill(engine: Engine, device_id: str, copies: int, noise: int, scans_only: bo
             "d": device_id,
             "first": source.first,
             "last": source.last,
+            "start": source.start,
+            "until": source.until,
             "from_copy": first_copy,
             "to_copy": first_copy + copies - 1,
             "shift": top + 1 - source.first - first_copy * span,
@@ -201,15 +206,43 @@ FILL_VALUES = [
     " signal_list_version, quality, age_ms, value_int, value_bool) SELECT r.device_id,"
     " r.signal_id, r.t - k * INTERVAL '1 hour', r.sequence + k * :step, r.boot_id, r.position,"
     f" r.signal_list_version, r.quality, r.age_ms, {NOISY_VALUE}, r.value_bool"
-    f" FROM reading_samples r{COPIES} WHERE r.device_id = :d AND r.sequence < :step",
+    f" FROM reading_samples r{COPIES} WHERE r.device_id = :d AND r.sequence < :step"
+    # The time spares TimescaleDB from unpacking every older slice.
+    " AND r.t BETWEEN :start AND :until",
 ]
+
+
+def fill_packed(engine: Engine, device_id: str, copies: int, noise: int) -> int:
+    """``fill`` a day at a time and compress after each, so that many days fit on the disk."""
+    made = 0
+    for start in range(0, copies, HOURS_PER_DAY):
+        made += fill(engine, device_id, min(HOURS_PER_DAY, copies - start), noise, False)
+        refresh_minutes(engine)
+        compress(engine)
+    _rebuild_indexes(engine)
+    return made
+
+
+def _rebuild_indexes(engine: Engine) -> None:
+    """Free the empty index pages of a slice that was filled and compressed in two halves.
+    The database's own policy does that (S-187); ``compress_chunk`` alone does not."""
+    with engine.execution_options(isolation_level="AUTOCOMMIT").connect() as db:
+        for name in ("reading_samples", "reading_minutes"):
+            for chunk in db.scalars(text(f"SELECT show_chunks('{name}')::text")).all():
+                db.execute(text(f"REINDEX TABLE {chunk}"))
+
+
+def refresh_minutes(engine: Engine) -> None:
+    """Make the minutes of every reading there is, also those older than the policy looks at."""
+    with engine.execution_options(isolation_level="AUTOCOMMIT").connect() as db:
+        db.execute(text("CALL refresh_continuous_aggregate('reading_minutes', NULL, NULL)"))
 
 
 def sizes(engine: Engine) -> list[dict[str, object]]:
     """Rows and bytes of each stored table, its indexes apart, and bytes per row."""
     result = []
-    with engine.execution_options(isolation_level="AUTOCOMMIT").connect() as db:
-        db.execute(text("CALL refresh_continuous_aggregate('reading_minutes', NULL, NULL)"))
+    refresh_minutes(engine)
+    with engine.connect() as db:
         for name in STORED_TABLES:
             table, is_hypertable = _storage_of(db, name)
             size = HYPERTABLE_SIZE if is_hypertable else TABLE_SIZE
@@ -334,7 +367,9 @@ def _parser() -> argparse.ArgumentParser:
     step.add_argument("device")
     step.add_argument("--hours", type=int, default=24)
     step.add_argument("--noise", type=int, default=0)
-    step.add_argument("--scans-only", action="store_true")
+    kind = step.add_mutually_exclusive_group()
+    kind.add_argument("--scans-only", action="store_true")
+    kind.add_argument("--pack", action="store_true", help="compress after each day")
     steps.add_parser("sizes", help="rows and bytes per table")
     steps.add_parser("compress", help="compress samples and minutes")
     steps.add_parser("one-table", help="size of S-179's smaller table")
@@ -357,7 +392,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(load(engine, lines, [PREFIX + name for name in args.devices]))
         elif args.step == "fill":
             device = PREFIX + args.device
-            print("scans:", fill(engine, device, args.hours, args.noise, args.scans_only))
+            if args.pack:
+                made = fill_packed(engine, device, args.hours, args.noise)
+            else:
+                made = fill(engine, device, args.hours, args.noise, args.scans_only)
+            print("scans:", made)
         elif args.step == "sizes":
             print(*sizes(engine), sep="\n")
         elif args.step == "compress":
