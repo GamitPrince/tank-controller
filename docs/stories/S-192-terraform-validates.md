@@ -92,7 +92,7 @@ None.
 - **`check.sh`** passes with four tests, in 14 seconds once the provider is there, with no AWS login within reach.
 - **Eight faults made on purpose,** one at a time, each failed the check: a wrong format, a wrong argument, provider 5, the rule's role without its condition, a name without the environment, a short account number, an unknown environment, and no Terraform at all.
 - **The bootstrap script** against a stand-in for `aws`: a new bucket and a second run work, without DynamoDB. It stops at another account's login before changing anything, at somebody else's bucket, and at an unknown environment.
-- The committed lock file holds HashiCorp's published checksums of the provider for Windows and Linux.
+- **The first run in CI failed:** the lock file had been made on Windows and lacked one checksum that Terraform needs on Linux. `terraform providers lock` added it, and `infrastructure/README.md` now says how.
 
 ## Out of scope
 

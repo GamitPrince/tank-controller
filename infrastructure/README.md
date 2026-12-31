@@ -26,7 +26,14 @@ The `infrastructure` job in `.github/workflows/ci.yml` runs the same script on e
 
 ## Versions
 
-`terraform/.terraform.lock.hcl` fixes the exact version of the AWS provider and its checksums for every system. To change it, run `terraform init -backend=false -upgrade` in `terraform/` and commit the file. Terraform's own version is in `ci.yml`, with its checksum.
+`terraform/.terraform.lock.hcl` fixes the exact version of the AWS provider and its checksums. To change it, run this in `terraform/` and commit the file. The second command is needed because CI runs on Linux: `init` alone records only the system it runs on, and the CI job then fails.
+
+```bash
+terraform init -backend=false -upgrade
+terraform providers lock -platform=windows_amd64 -platform=linux_amd64
+```
+
+Terraform's own version is in `ci.yml`, with its checksum.
 
 ## Set up an environment
 
