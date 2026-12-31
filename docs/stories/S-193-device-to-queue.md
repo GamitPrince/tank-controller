@@ -1,7 +1,7 @@
 # S-193: From the device to the queue
 
 - **Story ID:** S-193 (no issue yet). Points: 2.
-- **Status:** draft, waits for the tech lead's approval. Nothing is built
+- **Status:** approved by the tech lead on 31 Dec 2026. Built
 - **Component:** `infrastructure/`, with one test in `backend/`. Title scope `dashboard`, as in S-192
 - **Review flags:** one approval from a collaborator other than the author. It sets which devices may connect and what they may send. Not a safety path; `interfaces/` and `.github/` are not changed.
 
@@ -39,7 +39,7 @@ Phase 1, read-only for plant data. A device may connect and publish its own reco
 - **The queues get no access list of their own.** Today's list lets IoT Core of any AWS account send. Without a list, only identities of our own account with an explicit right can use a queue, and in these files only the rule's role may send. A stricter list would also stop the tech lead from moving messages back from the dead-letter queue.
 - **The rule's name ends with the environment,** `tank_records_to_sqs_test`, like all other names.
 
-**One shared example** connects the two sides: `backend/tests/fixtures/iot-rule-message.json` holds the rule's text and a message as the rule writes it. Terraform's test compares the text with the rule. The backend's test gives the message to the consumer, and checks that the same text is in the Terraform file. So neither side can change alone.
+**One shared example** connects the two sides: `backend/tests/fixtures/topic-rule-message.json` holds the rule's text and a message as the rule writes it. Terraform's test compares the text with the rule. The backend's test gives the message to the consumer, and checks that the same text is in the Terraform file. So neither side can change alone.
 
 ## Files to create or change
 
@@ -49,10 +49,10 @@ Phase 1, read-only for plant data. A device may connect and publish its own reco
 | `infrastructure/terraform/iam.tf`, `sqs.tf`, `variables.tf`, `outputs.tf` | The roles, the queues, the CA certificate as a setting |
 | `infrastructure/terraform/tests/device_path.tftest.hcl` (new), `environment.tftest.hcl` | The tests below |
 | `infrastructure/README.md`, the two `.tfvars.example` files | The new setting, blocking a device, the queue for rule errors |
-| `backend/tests/fixtures/iot-rule-message.json` (new), `backend/tests/test_consumer.py` | The shared example |
+| `backend/tests/fixtures/topic-rule-message.json` (new), `backend/tests/test_consumer.py` | The shared example |
 | `PROJECT-STATUS.md`, `CHANGELOG.md`, `AGENTS.md`, `docs/stories/README.md` | This story; S-192 becomes Done |
 
-About 400 added lines, 150 of them Terraform and 180 tests, over the 300 we aim for.
+About 400 added lines without the documents, 190 of them Terraform and 180 tests, over the 300 we aim for.
 
 ## Interfaces touched
 
@@ -84,7 +84,16 @@ None.
 
 ## Open questions
 
-None beyond this approval.
+None.
+
+## Results
+
+On 31 Dec 2026, on a Windows PC, without an AWS login:
+
+- **`check.sh`:** passes, 10 tests.
+- **Broken on purpose:** 16 faults, one at a time in a copy, and each made a test fail. Device: any client ID, any topic, a right to subscribe, another name, an inactive certificate, no self-registration. Rule: raw payload, wrong queue, switched off. Roles: each opened to more callers, the rule's role with all rights on the queues. Queues: 3 tries, 4 days, no encryption. Settings: a private key accepted.
+- **Order:** no test can see it. Terraform's own graph shows that the CA depends on the rule, the rule on its role's rights, and those on the queues.
+- **Backend:** 828 passed, 358 skipped, 96.9 % line coverage. The new test also passes on PostgreSQL.
 
 ## PR checklist notes
 
