@@ -3,11 +3,12 @@ from pathlib import Path
 
 import cbor2
 import pytest
-from sqlalchemy import Engine, func, select
+from sqlalchemy import Engine, func, select, text
 from sqlalchemy.orm import Session
 
 from tankapi.db import GapRow, SampleRow, ScanRow, UntimedReadingRow
 from tankapi.ingest import Accepted, IngestResult, Refused, device_from_topic, ingest_message
+from tankapi.sample_time import LAST_STORABLE_UNIX_S, to_unix_s
 
 pytestmark = pytest.mark.postgres
 
@@ -160,3 +161,66 @@ def test_accepted_message_logs_no_refusal(engine: Engine, caplog: pytest.LogCapt
         ingest(engine, TOPIC, PAYLOAD)
 
     assert caplog.records == []
+
+
+def with_time(index: int, unix_time_s: int) -> bytes:
+    """The fixture with one timed record's ``t`` changed."""
+    batch = cbor2.loads(PAYLOAD)
+    assert batch[index]["tk"]
+    batch[index]["t"] = unix_time_s
+    return cbor2.dumps(batch)
+
+
+# Just past the limit, past what Python and PostgreSQL hold, and too long to print.
+IMPOSSIBLE = [LAST_STORABLE_UNIX_S + 1, 253_402_300_800, 2**63, 2**64 - 1, 2**20_000]
+
+
+@pytest.mark.parametrize("t", IMPOSSIBLE, ids=["9999", "10000", "2**63", "2**64-1", "2**20000"])
+def test_an_impossible_time_costs_no_scan(
+    engine: Engine, caplog: pytest.LogCaptureFixture, t: int
+) -> None:
+    """S-189: before, storing the whole message failed at every delivery."""
+    payload = with_time(3, t)
+    with caplog.at_level(logging.WARNING, logger="tankapi.ingest"):
+        assert ingest(engine, TOPIC, payload) == Accepted(stored=5, skipped=0)
+
+    # The fixture has two timed scans; one of them now counts as untimed, with all its readings.
+    assert row_counts(engine) == (5, 27, 4 * 27, 0)
+    with Session(engine) as session:
+        bad = session.scalars(select(ScanRow).where(ScanRow.sequence == 3)).one()
+        good = session.scalars(select(ScanRow).where(ScanRow.sequence == 4)).one()
+    assert (bad.time_known, bad.unix_time_s) == (False, None)
+    assert (good.time_known, good.unix_time_s) == (True, cbor2.loads(PAYLOAD)[4]["t"])
+    assert [entry.getMessage() for entry in caplog.records] == [
+        "scan 3 of device 'SIM-0001' has a time after the year 9998: kept as a scan of unknown time"
+    ]
+    assert ingest(engine, TOPIC, payload) == Accepted(stored=0, skipped=5)
+
+
+def test_the_last_storable_time_is_stored_and_read_back(engine: Engine) -> None:
+    ingest(engine, TOPIC, with_time(3, LAST_STORABLE_UNIX_S))
+
+    with Session(engine) as session:
+        if session.get_bind().dialect.name == "postgresql":
+            # The zone furthest ahead of UTC.
+            session.execute(text("SET LOCAL TIME ZONE 'Pacific/Kiritimati'"))
+        read = session.scalars(select(SampleRow.t).where(SampleRow.sequence == 3)).all()
+    assert {to_unix_s(t) for t in read} == {LAST_STORABLE_UNIX_S}
+
+
+@pytest.mark.parametrize("ends", [("last",), ("first", "last")])
+def test_a_gap_with_an_impossible_time_is_kept(engine: Engine, ends: tuple[str, ...]) -> None:
+    mark = {"boot": bytes(16), "seq": 7, "up": 7000, "tk": True, "t": 1_763_683_200}
+    gap = {"lost": 3, "first": mark, "last": mark | {"seq": 9, "up": 9000}}
+    for end in ends:
+        gap[end] = gap[end] | {"t": 2**64 - 1}
+    payload = cbor2.dumps([{"v": 1, "dev": "SIM-0001", "gap": gap}, cbor2.loads(PAYLOAD)[4]])
+
+    assert ingest(engine, TOPIC, payload) == Accepted(stored=2, skipped=0)
+    assert ingest(engine, TOPIC, payload) == Accepted(stored=0, skipped=2)
+    with Session(engine) as session:
+        row = session.scalars(select(GapRow)).one().to_record()
+    for end in ("first", "last"):
+        known = end not in ends
+        scan = getattr(row, end)
+        assert (scan.time_known, scan.unix_time_s) == (known, 1_763_683_200 if known else None)

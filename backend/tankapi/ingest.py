@@ -16,6 +16,10 @@ Each device publishes only to its own topic (ADR-0005), so a record whose
 ``dev`` is not the topic's device refuses the whole message: no record is ever
 stored under a device it did not come from.
 
+A scan whose time is too far ahead to be stored (after the year 9998) is kept as a scan
+whose time is not known, and logged (S-189). Its readings are not lost, and neither are the
+other scans of the message. The raw archive keeps the time the device sent.
+
 The new scans' advisory alarms are recorded in the same transaction (S-090).
 
 Phase 1: the controller is send-only, so ingest publishes nothing and answers
@@ -27,8 +31,9 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
+from typing import TypeVar
 
 from sqlalchemy.orm import Session
 
@@ -37,7 +42,15 @@ from tankapi.limits import check_plant_limit, check_tank_limit
 from tankapi.liveness import get_stale_rules, server_now
 from tankapi.ownership import Unowned, owner_now
 from tankapi.raw_archive import RawArchive, archive_key
-from tankapi.records import DEVICE_ID_MAX_BYTES, DecodeError, Message, decode_message
+from tankapi.records import (
+    DEVICE_ID_MAX_BYTES,
+    DecodeError,
+    LostScan,
+    Message,
+    ScanRecord,
+    decode_message,
+)
+from tankapi.sample_time import LAST_STORABLE_UNIX_S
 from tankapi.store import store_message
 
 logger = logging.getLogger(__name__)
@@ -71,6 +84,7 @@ class Refused:
 
 
 IngestResult = Accepted | Refused
+Timed = TypeVar("Timed", ScanRecord, LostScan)
 
 
 def ingest_message(
@@ -98,6 +112,7 @@ def ingest_message(
         index, other = foreign
         reason = f"record {index}: from device {other!r}, not the topic's device"
         return _refuse(device_id, reason, payload)
+    records = tuple(_storable(record) for record in records)
     owner = owner_now(session, device_id)
     if not isinstance(owner, Unowned):
         tank_ok, tank_current, tank_limit = check_tank_limit(session, owner.tank_id)
@@ -146,6 +161,28 @@ def _first_foreign_record(records: tuple[Message, ...], device_id: str) -> tuple
         if record.device_id != device_id:
             return index, record.device_id
     return None
+
+
+def _storable(record: Message) -> Message:
+    """The record, with each time that cannot be stored marked as not known."""
+    if isinstance(record, ScanRecord):
+        return _with_storable_time(record, record.device_id)
+    return replace(
+        record,
+        first=_with_storable_time(record.first, record.device_id),
+        last=_with_storable_time(record.last, record.device_id),
+    )
+
+
+def _with_storable_time(scan: Timed, device_id: str) -> Timed:
+    if scan.unix_time_s is None or scan.unix_time_s <= LAST_STORABLE_UNIX_S:
+        return scan
+    logger.warning(
+        "scan %s of device %r has a time after the year 9998: kept as a scan of unknown time",
+        scan.sequence,
+        device_id,
+    )
+    return replace(scan, time_known=False, unix_time_s=None)
 
 
 def _refuse(device_id: str | None, reason: str, payload: bytes) -> Refused:

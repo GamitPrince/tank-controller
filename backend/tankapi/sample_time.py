@@ -13,6 +13,10 @@ from datetime import UTC, datetime, timedelta
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 LAST = datetime.max.replace(tzinfo=UTC)
 LAST_UNIX_S = (LAST - EPOCH) // timedelta(seconds=1)
+# The last second a reading can be stored at and read back (S-189): the end of the year 9998.
+# PostgreSQL returns ``t`` in the session's zone, where the last hours of the year 9999 can fall
+# into the year 10000, which Python cannot hold.
+LAST_STORABLE_UNIX_S = (datetime(9999, 1, 1, tzinfo=UTC) - EPOCH) // timedelta(seconds=1) - 1
 
 
 def to_unix_s(t: datetime) -> int:
