@@ -81,10 +81,10 @@ async def lifespan(app: FastAPI):  # noqa: ARG001
         enabled = os.environ.get("TANKAPI_AUDIT_COPY_ENABLED", "").lower() == "true"
         if enabled:
             bucket = os.environ.get("TANKAPI_AUDIT_COPY_S3_BUCKET")
-            region = os.environ.get("TANKAPI_AUDIT_COPY_S3_REGION", "ap-southeast-2")
+            region = os.environ.get("TANKAPI_AUDIT_COPY_S3_REGION")
             schedule_hour = int(os.environ.get("TANKAPI_AUDIT_COPY_SCHEDULE_HOUR", "2"))
-            if not bucket:
-                log.warning("TANKAPI_AUDIT_COPY_ENABLED but bucket not set; skipping")
+            if not bucket or not region:
+                log.warning("TANKAPI_AUDIT_COPY_ENABLED but bucket or region not set; skipping")
             else:
                 engine = get_engine()
                 scheduler = create_and_start_scheduler(engine, bucket, region, schedule_hour)

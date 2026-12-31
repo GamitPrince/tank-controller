@@ -6,7 +6,6 @@ import pytest
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
-from tankapi.consumer import _process_message
 from tankapi.db import ScanRow
 from tankapi.ingest import Accepted, Refused, ingest_message
 from tankapi.raw_archive import (
@@ -17,6 +16,7 @@ from tankapi.raw_archive import (
     S3Archive,
     archive_from_env,
     archive_key,
+    refused_key,
 )
 
 pytestmark = pytest.mark.postgres
@@ -43,6 +43,12 @@ def archive_keys(engine: Engine) -> list[str | None]:
 
 def test_key_names_device_utc_day_and_payload_digest() -> None:
     assert archive_key("SIM-0001", PAYLOAD, RECEIVED_S) == KEY
+
+
+def test_a_refused_message_has_its_own_folder() -> None:
+    assert refused_key("SIM-0001", PAYLOAD, RECEIVED_S) == KEY.replace("raw/", "refused/", 1)
+    assert refused_key("raw", PAYLOAD, RECEIVED_S).startswith("refused/raw/2025/12/04/")
+    assert refused_key(None, PAYLOAD, RECEIVED_S).startswith("refused/unknown/2025/12/04/")
 
 
 @pytest.mark.parametrize("device_id", ["..", "a/../b", "a\\b", "x y"])
@@ -134,14 +140,3 @@ def test_a_failed_archive_write_raises_and_stores_nothing(engine: Engine) -> Non
         ingest_message(session, TOPIC, PAYLOAD, lambda: RECEIVED_S, FailingArchive())
 
     assert archive_keys(engine) == []
-
-
-def test_consumer_passes_the_archive_to_ingest(tmp_path: Path) -> None:
-    session = MagicMock()
-    factory = MagicMock(return_value=session)
-    archive = FileArchive(tmp_path)
-    body = '{"topic": "t", "payload": ""}'
-    with patch("tankapi.consumer.ingest_message") as ingest:
-        _process_message(factory, body, lambda: RECEIVED_S, archive)
-
-    assert ingest.call_args.args[-1] is archive

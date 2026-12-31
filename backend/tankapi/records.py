@@ -15,6 +15,9 @@ not allow is refused rather than guessed at (AGENTS.md section 7).
 than interpreting the schema file. ``tests/test_records_schema.py`` reads the
 file and fails if the version or the quality codes here drift from it. A full
 schema check shared with the simulator is a later story.
+
+One check is stricter than the schema: a number that does not fit a 64-bit database column
+refuses the message (S-191), except a time, which ``ingest.py`` marks as not known (S-189).
 """
 
 from __future__ import annotations
@@ -33,6 +36,8 @@ MAX_BATCH_RECORDS = 5
 # `boot-id = bstr .size 16` and `device-id = tstr .size (1..64)`, in bytes.
 BOOT_ID_BYTES = 16
 DEVICE_ID_MAX_BYTES = 64
+# What a BIGINT column holds: from -MAX_STORABLE - 1 to MAX_STORABLE.
+MAX_STORABLE = 2**63 - 1
 
 
 class Quality(IntEnum):
@@ -155,6 +160,9 @@ def _decode_record(item: Any, index: int) -> Message:
         raise DecodeError("neither a scan record (no 'r') nor a gap record (no 'gap')")
     except DecodeError as error:
         raise DecodeError(error.reason, index) from error
+    except ValueError as error:
+        # A reason that quotes a number of over 4300 digits, which Python refuses to print.
+        raise DecodeError(f"a field cannot be shown ({error})", index) from error
 
 
 def _decode_scan(record: dict[Any, Any]) -> ScanRecord:
@@ -188,6 +196,8 @@ def _decode_reading(entry: Any, position: int) -> Reading:
     value = entry.get("val")
     if "val" in entry and not isinstance(value, int):
         raise DecodeError(f"{where}: 'val' must be an integer or a bool")
+    if value is not None and not -MAX_STORABLE - 1 <= value <= MAX_STORABLE:
+        raise DecodeError(f"{where}: 'val' does not fit into 64 bits")
     if quality in QUALITIES_WITHOUT_VALUE and "val" in entry:
         raise DecodeError(f"{where}: quality {quality.name.lower()} must carry no value")
     if quality not in QUALITIES_WITHOUT_VALUE and "val" not in entry:
@@ -235,6 +245,13 @@ def _check_keys(value: Any, keys: tuple[set[str], set[str]], where: str) -> None
 
 
 def _uint(value: dict[Any, Any], key: str, where: str) -> int:
+    number = _any_uint(value, key, where)
+    if number > MAX_STORABLE:
+        raise DecodeError(f"{where}: {key!r} is too large to store")
+    return number
+
+
+def _any_uint(value: dict[Any, Any], key: str, where: str) -> int:
     number = value[key]
     if not isinstance(number, int) or isinstance(number, bool) or number < 0:
         raise DecodeError(f"{where}: {key!r} must be an unsigned integer, got {number!r}")
@@ -248,7 +265,7 @@ def _time(value: dict[Any, Any], where: str) -> tuple[bool, int | None]:
     if time_known != ("t" in value):
         state = "known" if time_known else "not known"
         raise DecodeError(f"{where}: 't' must be present exactly when 'tk' is true (time {state})")
-    return time_known, _uint(value, "t", where) if time_known else None
+    return time_known, _any_uint(value, "t", where) if time_known else None
 
 
 def _boot_id(value: dict[Any, Any], where: str) -> bytes:

@@ -1,5 +1,5 @@
 # Pinned runtime dependencies for the production Docker image.
-# Dev-only packages (pytest, ruff, httpx2, psycopg, moto, boto3 test use)
+# Dev-only packages (pytest, ruff, httpx2, moto, boto3 test use)
 # are in requirements-dev.txt only. Keep these in step with the pinned
 # versions at the bottom of requirements-dev.txt.
 fastapi==0.165.0
@@ -7,6 +7,8 @@ uvicorn==0.54.0
 cbor2==6.3.0
 sqlalchemy==2.1.9
 alembic==1.20.1
+# The PostgreSQL driver (S-191). The binary wheel brings its own libpq.
+psycopg[binary]==3.3.9
 PyJWT[crypto]==2.15.1
 cryptography==50.0.2
 boto3==1.35.99
