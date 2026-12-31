@@ -32,9 +32,8 @@ pytestmark = [
 
 BACKEND = Path(__file__).parents[1]
 # The S-067 fixture: five simulator scans from device SIM-0001.
-PAYLOAD = bytes.fromhex(
-    (Path(__file__).parent / "fixtures" / "simulator-batch-cbor-hex.txt").read_text()
-)
+FIXTURES = Path(__file__).parent / "fixtures"
+PAYLOAD = bytes.fromhex((FIXTURES / "simulator-batch-cbor-hex.txt").read_text())
 TOPIC = "tank/SIM-0001/records"
 REGION = "ap-south-1"
 RECEIVED_S = 1_764_806_400.0  # 2025-12-04 00:00:00 UTC
@@ -117,6 +116,20 @@ def test_a_message_is_archived_stored_and_deleted(
     assert (stored_scans(engine), waiting(sqs, queue)) == (5, 0)
     [kept] = (tmp_path / "archive" / "raw").rglob("*.cbor")
     assert kept.read_bytes() == PAYLOAD
+
+
+def test_what_the_topic_rule_writes_is_stored(
+    sqs: Any, queue: str, engine: Engine, poll: Any
+) -> None:
+    """S-193: Terraform's test compares the rule itself with the same example."""
+    example = json.loads((FIXTURES / "topic-rule-message.json").read_text())
+    rule = BACKEND.parent / "infrastructure" / "terraform" / "iot.tf"
+    assert f'"{example["sql"]}"' in rule.read_text(encoding="utf-8")
+    assert re.findall(r"AS (\w+)", example["sql"]) == list(example["body"])
+
+    sqs.send_message(QueueUrl=queue, MessageBody=json.dumps(example["body"]))
+    assert poll() == Polled(handled=1, failed=0)
+    assert stored_scans(engine) == 5
 
 
 def test_an_empty_queue_is_no_failure(poll: Any) -> None:

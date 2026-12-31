@@ -1,4 +1,4 @@
-# IAM role for IoT Core to publish records to SQS
+# The role of the topic rule: it may only send to the ingest and the error queue
 resource "aws_iam_role" "iot_sqs_role" {
   name = "tank-ai-iot-sqs-role-${var.environment}"
 
@@ -14,6 +14,9 @@ resource "aws_iam_role" "iot_sqs_role" {
         Condition = {
           StringEquals = {
             "aws:SourceAccount" = var.aws_account_id
+          }
+          ArnLike = {
+            "aws:SourceArn" = "${local.iot_arn}:rule/${local.rule_name}"
           }
         }
       }
@@ -35,11 +38,43 @@ resource "aws_iam_role_policy" "iot_sqs_policy" {
         ]
         Resource = [
           aws_sqs_queue.ingest.arn,
-          aws_sqs_queue.ingest_dlq.arn
+          aws_sqs_queue.rule_errors.arn
         ]
       }
     ]
   })
+}
+
+# The role that IoT Core uses to register a device at its first connection
+resource "aws_iam_role" "device_registration" {
+  name = "tank-ai-device-registration-${var.environment}"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Principal = {
+          Service = "iot.amazonaws.com"
+        }
+        Action = "sts:AssumeRole"
+        Condition = {
+          StringEquals = {
+            "aws:SourceAccount" = var.aws_account_id
+          }
+          ArnLike = {
+            "aws:SourceArn" = "${local.iot_arn}:provisioningtemplate/${local.registration_template_name}"
+          }
+        }
+      }
+    ]
+  })
+}
+
+# AWS asks for this managed policy for the registration
+resource "aws_iam_role_policy_attachment" "device_registration" {
+  role       = aws_iam_role.device_registration.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSIoTThingsRegistration"
 }
 
 # Backend ECS task role (future use; not used in Phase 1)

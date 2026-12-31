@@ -18,6 +18,11 @@ output "sqs_ingest_dlq_arn" {
   value       = aws_sqs_queue.ingest_dlq.arn
 }
 
+output "sqs_rule_errors_queue_url" {
+  description = "URL of the queue with the messages that the topic rule could not deliver"
+  value       = aws_sqs_queue.rule_errors.url
+}
+
 output "iot_sqs_role_arn" {
   description = "ARN of the IoT Core to SQS service role"
   value       = aws_iam_role.iot_sqs_role.arn
