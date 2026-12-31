@@ -7,7 +7,7 @@ The cloud setup on AWS as Terraform files (ADR-0007, ADR-0009). **Nothing here h
 | `terraform/` | The Terraform files: the way from a device to the queue, and the buckets for the raw archive and the audit copy. The design is in [S-191](../docs/stories/S-191-aws-data-path.md) |
 | `terraform/tests/` | Terraform's own tests, with a mocked AWS |
 | `check.sh` | The check below |
-| `bootstrap-state.sh` | Makes the bucket for Terraform's state |
+| `bootstrap-state.sh` | Runs first in a new account: sets the budget alert, then makes the bucket for Terraform's state |
 | `terraform-test.tfvars.example`, `terraform-prod.tfvars.example` | The settings of each environment, as templates |
 | `cognito/` | The Lambda function for the login tokens (S-113) |
 
@@ -36,13 +36,15 @@ Terraform's own version is in `ci.yml`, with its checksum.
 
 ## Set up an environment
 
-For the tech lead, after gate 3, once for each of the two AWS accounts. The example is `test`; for live, write `prod` and its own account. Replace `123456789012` with the ID of the account, set the budget alert first, and work from `infrastructure/`.
+For the tech lead, after gate 3, once for each of the two AWS accounts. The example is `test`; for live, write `prod` and its own account. Replace `123456789012` with the ID of the account, and work from `infrastructure/`.
 
-1. Make the bucket for the state. The script stops if the login or the bucket belongs to another account, and can be run again. It makes the bucket in Mumbai unless `AWS_REGION` says otherwise.
+1. Set the monthly budget and make the bucket for the state. Give the budget in US dollars and the email address for its alerts. The script stops if the login or the bucket belongs to another account, and can be run again. It makes the bucket in Mumbai unless `AWS_REGION` says otherwise.
 
    ```bash
-   bash bootstrap-state.sh test 123456789012
+   bash bootstrap-state.sh test 123456789012 50 name@example.com
    ```
+
+   Emails come at 50, 80 and 100 % of the budget, and when AWS expects the month to pass 100 %, which it can only tell after about 5 weeks. **The alert warns and does not stop anything.** AWS updates the figures up to three times a day. Free credits are not subtracted, so spending shows while they still pay for it. Tiger Cloud's bill is not in it. To change the amount, run the script again; to change the addresses, use the AWS console.
 
 2. Copy the settings and fill in the account ID and the certificate of our own CA for this environment, never its key ([how the CA is made](../docs/certificate-authority.md)). Git ignores the copy; never commit it.
 
