@@ -32,3 +32,13 @@ output "backend_ecs_task_role_arn" {
   description = "ARN of the backend ECS task role (future use)"
   value       = aws_iam_role.backend_ecs_task_role.arn
 }
+
+output "archive_bucket" {
+  description = "Name of the bucket with the raw archive"
+  value       = aws_s3_bucket.write_once["archive"].bucket
+}
+
+output "audit_bucket" {
+  description = "Name of the bucket with the daily audit copy"
+  value       = aws_s3_bucket.write_once["audit"].bucket
+}
