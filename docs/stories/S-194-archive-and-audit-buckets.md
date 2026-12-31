@@ -1,6 +1,6 @@
 # S-194: The archive and audit buckets
 
-- **Story ID:** S-194 (issue #ISSUE). Points: 2.
+- **Story ID:** S-194 (issue #413). Points: 2.
 - **Status:** approved by the tech lead on 31 Dec 2026, with a lock of 1 day for the audit copy in test. Built
 - **Component:** `infrastructure/`, one amendment in `docs/adr/`. Title scope `dashboard`, as in S-192 and S-193
 - **Review flags:** one approval from a collaborator other than the author. It amends an accepted ADR. Not a safety path; `interfaces/` and `.github/` are not changed.
