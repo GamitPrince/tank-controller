@@ -118,6 +118,43 @@ def test_deep_nesting_through_shared_references_is_refused() -> None:
         decode_message(payload)
 
 
+TOO_LARGE = 2**63
+SCAN_NUMBERS = {
+    "sl": lambda n: scan(sl=n),
+    "seq": lambda n: scan(seq=n),
+    "up": lambda n: scan(up=n),
+    "id": lambda n: reading(id=n, val=1),
+    "age": lambda n: reading(age=n, val=1),
+    "val": lambda n: reading(val=n),
+    "lost": lambda n: gap(lost=n),
+    "gap seq": lambda n: gap(first={"boot": BOOT, "seq": n, "up": 1, "tk": False}),
+    "gap up": lambda n: gap(last={"boot": BOOT, "seq": 1, "up": n, "tk": False}),
+}
+
+
+@pytest.mark.parametrize("field", SCAN_NUMBERS)
+def test_a_number_that_the_database_cannot_hold_is_refused(field: str) -> None:
+    """S-191: before, storing the message failed at every delivery."""
+    record = SCAN_NUMBERS[field]
+    decode_message(cbor2.dumps([record(TOO_LARGE - 1)]))
+    for number in (TOO_LARGE, 2**64 - 1, 2**20_000):
+        with pytest.raises(DecodeError, match=f"'{field.split()[-1]}'.*(too large|64 bits)"):
+            decode_message(cbor2.dumps([record(number)]))
+
+
+def test_a_negative_value_has_the_same_limit() -> None:
+    (record,) = decode_message(cbor2.dumps([reading(val=-TOO_LARGE)]))
+    assert record.readings[0].value == -TOO_LARGE
+    with pytest.raises(DecodeError, match="'val' does not fit into 64 bits"):
+        decode_message(cbor2.dumps([reading(val=-TOO_LARGE - 1)]))
+
+
+@pytest.mark.parametrize("record", [scan(v=2**20_000), scan(seq=-(2**20_000)), scan(tk=2**20_000)])
+def test_a_wrong_number_too_long_to_print_is_refused(record: Any) -> None:
+    with pytest.raises(DecodeError, match="record 0: a field cannot be shown"):
+        decode_message(cbor2.dumps([record]))
+
+
 def test_payload_must_be_bytes() -> None:
     with pytest.raises(DecodeError, match="payload must be bytes, got str"):
         decode_message("[]")  # type: ignore[arg-type]

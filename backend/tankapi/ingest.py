@@ -1,6 +1,6 @@
 """Ingesting one MQTT message (S-071).
 
-:func:`ingest_message` is what a future queue consumer calls for each message a
+:func:`ingest_message` is what the queue consumer (S-114) calls for each message a
 device published on ``tank/{device_id}/records`` (ADR-0004 decision 7 and
 amendment 4). It checks the topic, decodes the payload (S-067), checks that
 every record came from the topic's device, and stores the records (S-070).
@@ -23,8 +23,8 @@ other scans of the message. The raw archive keeps the time the device sent.
 The new scans' advisory alarms are recorded in the same transaction (S-090).
 
 Phase 1: the controller is send-only, so ingest publishes nothing and answers
-no device. Refused messages are not kept; a dead-letter store is a later story.
-An accepted message is kept in the raw archive when one is given (S-124).
+no device. An accepted message is kept in the raw archive when one is given
+(S-124); the queue consumer keeps a refused one (S-191).
 """
 
 from __future__ import annotations

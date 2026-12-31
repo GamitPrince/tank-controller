@@ -4,7 +4,8 @@ ADR-0007 decision 5(a): every original record is archived in file storage
 forever, and a deep check on older detail reloads records from it. The archive
 holds each message's payload exactly as it arrived, keyed by device, the UTC day
 of receipt and the payload's SHA-256, so the same bytes delivered twice land on
-the same key and overwrite it with identical content.
+the same key and overwrite it with identical content. The queue consumer keeps a
+refused message in the same way under ``refused/`` (S-191); no scan points to it.
 
 Two implementations share one small interface: :class:`FileArchive`, a local
 directory for development and tests, and :class:`S3Archive`, which follows
@@ -24,6 +25,9 @@ from typing import Any, Protocol
 from urllib.parse import quote
 
 ARCHIVE_PREFIX = "raw"
+REFUSED_PREFIX = "refused"
+# The folder of a refused message whose topic names no device.
+NO_DEVICE = "unknown"
 ARCHIVE_SUFFIX = ".cbor"
 ENV_DIR = "TANKAPI_RAW_ARCHIVE_DIR"
 ENV_BUCKET = "TANKAPI_RAW_ARCHIVE_S3_BUCKET"
@@ -46,6 +50,12 @@ def archive_key(device_id: str, payload: bytes, received_s: float) -> str:
     digest = hashlib.sha256(payload).hexdigest()
     day = datetime.fromtimestamp(received_s, UTC).date()
     return f"{day_folder(device_id, day)}{digest}{ARCHIVE_SUFFIX}"
+
+
+def refused_key(device_id: str | None, payload: bytes, received_s: float) -> str:
+    """``refused/<device>/<YYYY>/<MM>/<DD>/<sha256>.cbor`` for a message that was refused."""
+    key = archive_key(device_id or NO_DEVICE, payload, received_s)
+    return REFUSED_PREFIX + key.removeprefix(ARCHIVE_PREFIX)
 
 
 def day_folder(device_id: str, day: date) -> str:

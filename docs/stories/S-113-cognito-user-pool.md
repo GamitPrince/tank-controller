@@ -123,7 +123,7 @@ aws lambda add-permission --function-name tank-ai-pre-token \
   --statement-id cognito-invoke \
   --action lambda:InvokeFunction \
   --principal cognito-idp.amazonaws.com \
-  --source-arn arn:aws:cognito-idp:ap-southeast-2:246996487496:userpool/<pool-id> \
+  --source-arn arn:aws:cognito-idp:ap-southeast-2:123456789012:userpool/<pool-id> \
   --region ap-southeast-2
 
 # 5. Update pool to add V2 pre-token trigger
