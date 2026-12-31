@@ -1,6 +1,6 @@
 # S-191: The AWS data path, as code
 
-- **Story ID:** S-191 (issue #ISSUE). Points: 3 for this story, about 9 with the three that follow.
+- **Story ID:** S-191 (issue #407). Points: 3 for this story, about 9 with the three that follow.
 - **Status:** approved by the tech lead on 31 Dec 2026, with all recommendations below. S-191 is built; steps 2 to 4 are not
 - **Component:** backend (`backend/`), later `infrastructure/`. Title scope `dashboard` (S-066 [Confirm] 1; there is no scope for infrastructure, and S-116 used this one)
 - **Review flags:** one approval from a collaborator other than the author. Not a safety path; `interfaces/` is not changed. `.github/` only in step 2.
