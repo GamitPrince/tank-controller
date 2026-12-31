@@ -4,7 +4,7 @@ The cloud setup on AWS as Terraform files (ADR-0007, ADR-0009). **Nothing here h
 
 | Path | What it is |
 |---|---|
-| `terraform/` | The Terraform files: today the queues and two roles. The device path and the buckets follow, see [S-191](../docs/stories/S-191-aws-data-path.md) |
+| `terraform/` | The Terraform files: the way from a device to the queue. The buckets follow, see [S-191](../docs/stories/S-191-aws-data-path.md) |
 | `terraform/tests/` | Terraform's own tests, with a mocked AWS |
 | `check.sh` | The check below |
 | `bootstrap-state.sh` | Makes the bucket for Terraform's state |
@@ -45,7 +45,7 @@ For the tech lead, after gate 3, once for each of the two AWS accounts. The exam
    bash bootstrap-state.sh test 123456789012
    ```
 
-2. Copy the settings and fill in the account ID. Git ignores the copy; never commit it.
+2. Copy the settings and fill in the account ID and the certificate of our own CA for this environment, never its key. Git ignores the copy; never commit it.
 
    ```bash
    cp terraform-test.tfvars.example terraform-test.tfvars
@@ -69,6 +69,21 @@ For the tech lead, after gate 3, once for each of the two AWS accounts. The exam
    ```
 
 Terraform refuses to run if the login belongs to another account than `aws_account_id`.
+
+## Devices
+
+A device whose certificate was signed by our CA registers itself at its first connection. Its device ID is the common name in the certificate. The very first attempt may be refused; the device tries again by itself.
+
+**To block a device,** set its certificate to "inactive" in IoT Core. Never delete the certificate: the device would register itself again.
+
+## Messages that did not get through
+
+| Queue | What is in it |
+|---|---|
+| `tank-ai-rule-errors-<environment>` | What the topic rule could not put into the ingest queue, with the reason |
+| `tank-ai-ingest-dlq-<environment>` | What the backend could not store in 5 tries |
+
+Both keep a message for 14 days. The second counts from the first arrival in the ingest queue. Nothing reads them by itself and no alarm exists yet, so look at both from time to time. The devices do not send these messages again.
 
 ## The state
 

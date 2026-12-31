@@ -5,6 +5,8 @@ variables {
   environment    = "test"
   aws_region     = "ap-south-1"
   aws_account_id = "123456789012"
+
+  device_ca_certificate = "-----BEGIN CERTIFICATE-----made up"
 }
 
 run "the_names_carry_the_environment" {
@@ -14,8 +16,13 @@ run "the_names_carry_the_environment" {
     condition = alltrue([for name in [
       aws_sqs_queue.ingest.name,
       aws_sqs_queue.ingest_dlq.name,
+      aws_sqs_queue.rule_errors.name,
       aws_iam_role.iot_sqs_role.name,
       aws_iam_role.backend_ecs_task_role.name,
+      aws_iam_role.device_registration.name,
+      aws_iot_policy.device.name,
+      aws_iot_provisioning_template.devices.name,
+      replace(aws_iot_topic_rule.records.name, "_", "-"),
     ] : endswith(name, "-test")])
     error_message = "A name without the environment."
   }
@@ -29,7 +36,10 @@ run "only_iot_core_of_our_account_may_use_the_rule_role" {
       Effect    = "Allow"
       Principal = { Service = "iot.amazonaws.com" }
       Action    = "sts:AssumeRole"
-      Condition = { StringEquals = { "aws:SourceAccount" = "123456789012" } }
+      Condition = {
+        StringEquals = { "aws:SourceAccount" = "123456789012" }
+        ArnLike      = { "aws:SourceArn" = "arn:aws:iot:ap-south-1:123456789012:rule/tank_records_to_sqs_test" }
+      }
     }]
     error_message = "The rule's role is open to others, or closed to IoT Core."
   }

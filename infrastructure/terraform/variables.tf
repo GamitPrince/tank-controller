@@ -21,6 +21,18 @@ variable "aws_account_id" {
   }
 }
 
+variable "device_ca_certificate" {
+  description = "The certificate (PEM) of our own CA that signs the devices, never its key"
+  type        = string
+  validation {
+    condition = (
+      length(regexall("-----BEGIN CERTIFICATE-----", var.device_ca_certificate)) == 1 &&
+      !strcontains(var.device_ca_certificate, "PRIVATE KEY")
+    )
+    error_message = "Give exactly one certificate in PEM form, and never a private key."
+  }
+}
+
 variable "cost_center" {
   description = "Cost center tag for resource billing"
   type        = string
