@@ -60,6 +60,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Fixed
 
+- One scan with an impossible time no longer loses the message it came in (S-189). A time after the year 9998 made the backend fail on the whole message at every delivery, and up to four good scans went with it. The scan is now kept with its readings as a scan of unknown time, and a warning is logged; the raw archive keeps what the device sent.
+
 - The daily record limit of a plant or tank starts its day at 00:00 UTC on any machine (S-188). It used the computer's local date, so on a machine set to Indian time the limit did not apply from 00:00 to 05:30, and west of UTC messages could be refused too early.
 
 - The FRDM's first network message goes out at every start (S-173, closes the known issue of S-168). It often got stuck, and the board then had its address about 14 seconds after the start instead of 2 to 3. Zephyr's Ethernet driver switched the transmitter off and on again within half a microsecond, which is too fast for the hardware, so the transmitter often stayed off. `firmware/patches/0002-enet-qos-mac-write-gap.patch` makes the driver wait 10 microseconds in between. This is our own patch, because Zephyr has no fix yet. Checked on the real board: 40 of 40 starts in a row and 6 of 6 cable reconnects had the address within 0.7 seconds after the link.

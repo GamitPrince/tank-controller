@@ -47,7 +47,7 @@ later stories.
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import (
     BigInteger,
@@ -77,6 +77,7 @@ from tankapi.records import (
     Reading,
     ScanRecord,
 )
+from tankapi.sample_time import EPOCH
 
 # SQLite only auto-numbers an INTEGER primary key; Postgres gets BIGINT.
 ROW_ID = BigInteger().with_variant(Integer(), "sqlite")
@@ -203,7 +204,8 @@ class SampleRow(Base):
         """The rows of a time-known scan, ready for a bulk insert."""
         scan = {
             "device_id": record.device_id,
-            "t": datetime.fromtimestamp(record.unix_time_s, UTC),
+            # Not fromtimestamp: on Windows that stops at the year 3000 (S-189).
+            "t": EPOCH + timedelta(seconds=record.unix_time_s),
             "sequence": record.sequence,
             "boot_id": record.boot_id,
             "signal_list_version": record.signal_list_version,
