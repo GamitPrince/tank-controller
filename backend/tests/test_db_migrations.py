@@ -26,6 +26,7 @@ TABLES = {"scan_records", "untimed_readings", "gap_records", "reading_samples"} 
     "alarm_events",
     "alarm_acknowledgements",
     "config_changes",
+    "daily_scan_counts",
 }
 
 SCANS = "scan_records"

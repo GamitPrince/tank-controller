@@ -389,7 +389,9 @@ def test_a_duplicate_of_a_deleted_scan_changes_nothing_that_is_shown(site: Engin
     # Its value is another one, so a second reading would show.
     assert send(2, 19_900, start + 2) == Accepted(stored=1, skipped=0)
     after = everything(site)
-    assert after.pop("scan_records") != before.pop("scan_records")
+    # The scan's row is back, and with it the count of its day (S-190), until the next trim.
+    for table in ("scan_records", "daily_scan_counts"):
+        assert after.pop(table) != before.pop(table)
     assert after == before
 
     send(4, 10_200, ago(0))
