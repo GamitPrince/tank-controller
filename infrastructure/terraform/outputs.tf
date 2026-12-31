@@ -27,13 +27,3 @@ output "backend_ecs_task_role_arn" {
   description = "ARN of the backend ECS task role (future use)"
   value       = aws_iam_role.backend_ecs_task_role.arn
 }
-
-output "terraform_state_bucket" {
-  description = "S3 bucket storing Terraform remote state"
-  value       = aws_s3_bucket.terraform_state.id
-}
-
-output "terraform_lock_table" {
-  description = "DynamoDB table storing Terraform state locks"
-  value       = aws_dynamodb_table.terraform_lock.name
-}

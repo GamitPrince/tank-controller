@@ -55,9 +55,12 @@ twister-out/
 .pytest_cache/
 .ruff_cache/
 
-# Terraform: ignore local state and variable files
+# Terraform: ignore state, plans and variable files. State and plans can hold secrets.
 .terraform/
-.terraform.tfstate*
+*.tfstate
+*.tfstate.*
+tfplan
+*.tfplan
 *.tfvars
 !*.tfvars.example
 # Keep .terraform.lock.hcl for reproducible builds

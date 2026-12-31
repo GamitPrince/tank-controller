@@ -27,6 +27,7 @@ jobs:
       simulator: ${{ steps.diff.outputs.simulator }}
       esp32: ${{ steps.diff.outputs.esp32 }}
       backend: ${{ steps.diff.outputs.backend }}
+      infrastructure: ${{ steps.diff.outputs.infrastructure }}
       docs: ${{ steps.diff.outputs.docs }}
     steps:
       - uses: actions/checkout@v7
@@ -47,6 +48,7 @@ jobs:
           # Both boards build the link library in shared/link-protocol/ (S-056).
           if [ "$(has '^(esp32/|shared/link-protocol/|firmware/\.clang-format)')" = true ] || [ "$shared" = true ]; then out esp32 true; else out esp32 false; fi
           if [ "$(has '^backend/')" = true ] || [ "$shared" = true ]; then out backend true; else out backend false; fi
+          if [ "$(has '^infrastructure/')" = true ] || [ "$shared" = true ]; then out infrastructure true; else out infrastructure false; fi
           if [ "$(has '^(docs/|[^/]*\.md$)')" = true ] || [ "$shared" = true ]; then out docs true; else out docs false; fi
 
   firmware:
@@ -144,6 +146,27 @@ jobs:
           # (superuser in Docker), so it has CREATEDB and can make the throwaway database.
           TANKAPI_TEST_DATABASE_URL: postgresql+psycopg://tankai_dev@localhost:5432/postgres
 
+  # The Terraform files (S-192). A check only: no AWS login, no plan, no apply.
+  infrastructure:
+    name: infrastructure
+    needs: changes
+    if: needs.changes.outputs.infrastructure == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TF_VERSION: 1.17.3
+      # From HashiCorp's terraform_1.17.3_SHA256SUMS. Change it together with the version.
+      TF_SHA256: c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download Terraform and compare its checksum
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfLo terraform.zip "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+          echo "${TF_SHA256}  terraform.zip" | sha256sum --check
+          unzip -q terraform.zip terraform
+      - run: TERRAFORM="$RUNNER_TEMP/terraform" bash infrastructure/check.sh
+
   docs:
     name: docs-links
     needs: changes
@@ -159,7 +182,7 @@ jobs:
   ci-gate:
     name: ci-gate
     if: always()
-    needs: [changes, firmware, dashboard, simulator, esp32, backend, docs]
+    needs: [changes, firmware, dashboard, simulator, esp32, backend, infrastructure, docs]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     env:
