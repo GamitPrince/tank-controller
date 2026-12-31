@@ -1,6 +1,6 @@
 # S-195: The procedure for our own certificate authority
 
-- **Story ID:** S-195 (issue: created after approval). Points: 2.
+- **Story ID:** S-195 (issue #415). Points: 2.
 - **Status:** approved by the tech lead on 31 Dec 2026, with all five recommendations. Written
 - **Component:** documents only. Title scope `docs`
 - **Review flags:** one approval from a collaborator other than the author. Not a safety path; `interfaces/` and `.github/` are not changed.
