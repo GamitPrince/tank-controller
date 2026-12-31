@@ -1,9 +1,9 @@
 # S-191: The AWS data path, as code
 
-- **Story ID:** S-191 (no issue yet). Points: 3 for this story, about 9 with the three that follow.
-- **Status:** draft, waits for the tech lead's approval. Nothing is built.
+- **Story ID:** S-191 (issue #ISSUE). Points: 3 for this story, about 9 with the three that follow.
+- **Status:** approved by the tech lead on 31 Dec 2026, with all recommendations below. S-191 is built; steps 2 to 4 are not
 - **Component:** backend (`backend/`), later `infrastructure/`. Title scope `dashboard` (S-066 [Confirm] 1; there is no scope for infrastructure, and S-116 used this one)
-- **Review flags:** one approval from a collaborator other than the author. Not a safety path; `interfaces/` is not changed. `.github/` only if [Confirm] 7 is agreed.
+- **Review flags:** one approval from a collaborator other than the author. Not a safety path; `interfaces/` is not changed. `.github/` only in step 2.
 
 ## Goal
 
@@ -68,7 +68,7 @@ Read in the code and checked against the AWS and Terraform documentation on 31 D
 - **A refused message is kept** in the archive under `refused/`, with the same key layout, and then deleted from the queue. No scan points to it, so the trim is not affected.
 - **A number that does not fit the database refuses the message,** with a clear reason. Unlike an impossible time (S-189), it has no "not known". Our firmware sends uptime and sequence as 32-bit numbers, so only a broken sender can cause it.
 - **It does not start** without a queue, a region, a database and an archive.
-- Start command: `python -m tankapi.consumer`. Region: `TANKAPI_SQS_REGION`. Calls to AWS get short time limits, so that 10 messages always fit into the 5 minutes below.
+- Start command: `python -m tankapi.consumer`. Region: `TANKAPI_SQS_REGION`. Calls to AWS get short time limits, so that 10 messages fit into the 5 minutes below even when S3 does not answer.
 
 ### The queue
 
@@ -117,14 +117,14 @@ Step 1 does not depend on the others. Steps 2 to 4 follow each other.
 |---|---|
 | `backend/tankapi/consumer.py` | The consumer as above, with its start command |
 | `backend/tankapi/records.py` | Numbers too large for the database are refused |
-| `backend/tankapi/raw_archive.py`, `ingest.py` | The key for a refused message |
+| `backend/tankapi/raw_archive.py`, `ingest.py` | The key for a refused message; in `ingest.py` only comments |
 | `backend/tankapi/main.py` | No fallback to Sydney |
-| `backend/requirements.txt`, `pyproject.toml` | `psycopg[binary]==3.3.9`, the version the tests use |
+| `backend/requirements.txt`, `requirements-dev.txt`, `pyproject.toml` | `psycopg[binary]==3.3.9`, the version the tests use |
 | `backend/env.example`, `backend/README.md` | The new settings, Mumbai |
 | `backend/tests/test_consumer.py`, `test_records.py`, `test_raw_archive.py` | The tests below. Example values in tests and documents are made up throughout |
 | `PROJECT-STATUS.md`, `CHANGELOG.md`, `AGENTS.md`, `docs/stories/README.md` | This story |
 
-**Steps 2 to 4:** `infrastructure/terraform/*.tf` and `tests/*.tftest.hcl`, `.terraform.lock.hcl`, `infrastructure/README.md`, `bootstrap-state.sh`, the two `.tfvars.example` files, `.gitignore`, and the status files. `state.tf` is removed: the bootstrap script makes that bucket. Step 4 also amends ADR-0007 if [Confirm] 3 is agreed.
+**Steps 2 to 4:** `infrastructure/terraform/*.tf` and `tests/*.tftest.hcl`, `.terraform.lock.hcl`, `infrastructure/README.md`, `bootstrap-state.sh`, the two `.tfvars.example` files, `.gitignore`, and the status files. `state.tf` is removed: the bootstrap script makes that bucket. Step 4 also amends ADR-0007 (decision 3 below).
 
 ## Interfaces touched
 
@@ -156,6 +156,19 @@ None in `interfaces/`. No endpoint and no migration.
 - **Not testable before the test environment exists:** the first connection of a device, the rule with real binary data, the rights between the real services, and the write-once lock. This is written down as the first thing to test there.
 - **Bench:** not needed.
 
+## Results of S-191
+
+31 Dec 2026, on the development PC:
+
+| Run | Result | Line coverage |
+|---|---|---|
+| Without PostgreSQL | 821 passed, 348 skipped | 96 % |
+| The PostgreSQL tests | 346 passed | not counted by itself |
+
+After these runs one duplicate helper, the consumer's own clock, was removed, and the consumer's tests were repeated on both databases. All passed.
+
+In an environment with only the production requirements, the backend connected to the local PostgreSQL, and the consumer without settings stopped and named the missing ones.
+
 ## What only the tech lead can do, later
 
 1. Decide gate 3 and create the AWS accounts.
@@ -175,7 +188,7 @@ Calculated for Mumbai in US dollars a month, from AWS's price lists of October a
 | Archive: storage after one year | 2 | 42 |
 | **Together** | **about 21** | **about 434** |
 
-**The archive's write requests are the largest part, and ADR-0007's estimate does not contain them.** Ten messages in one object would cost 26 instead of 259 at 100 devices. That changes the archive key and the trim, so it is a story of its own (see [Confirm] 4). The database, containers and logs are not included.
+**The archive's write requests are the largest part, and ADR-0007's estimate does not contain them.** Ten messages in one object would cost 26 instead of 259 at 100 devices. That changes the archive key and the trim, so it is a story of its own (decision 4 below). The database, containers and logs are not included.
 
 ## Out of scope
 
@@ -184,7 +197,9 @@ Calculated for Mumbai in US dollars a month, from AWS's price lists of October a
 - Reading data back from the archive, and a second copy of the archive in another region.
 - MQTT over port 443.
 
-## Open questions [Confirm]
+## Open questions
+
+All nine recommendations were approved by the tech lead on 31 Dec 2026.
 
 1. **The split into four stories** in the order above? Recommended: yes.
 2. **Should devices register themselves at their first connection?** Recommended: yes, as ADR-0007 says; no account step per device. The other way is to register each certificate by hand: a stolen CA key would then be useless, but every device costs an account step.
