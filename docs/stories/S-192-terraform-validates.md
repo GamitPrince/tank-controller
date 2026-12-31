@@ -1,6 +1,6 @@
 # S-192: Terraform files that validate
 
-- **Story ID:** S-192 (issue #ISSUE). Points: 2.
+- **Story ID:** S-192 (issue #409). Points: 2.
 - **Status:** approved by the tech lead on 31 Dec 2026, with a check that blocks the merge. Built
 - **Component:** `infrastructure/`. Title scope `dashboard`, as in S-191 (there is none for infrastructure)
 - **Review flags:** one approval from a collaborator other than the author. `.github/workflows/ci.yml` gets a job and `terraform.yml` is deleted. Not a safety path; `interfaces/` is not changed.
