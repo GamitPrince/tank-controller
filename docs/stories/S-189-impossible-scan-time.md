@@ -1,6 +1,6 @@
 # S-189: One impossible scan time loses the whole message
 
-- **Story ID:** S-189 (issue #TBD, label `bug`). Points: 1.
+- **Story ID:** S-189 (issue #403, label `bug`). Points: 1.
 - **Status:** ordered by the tech lead on 31 Dec 2026, before the AWS data path
 - **Component:** backend (`backend/`), title scope `dashboard` (S-066 [Confirm] 1)
 - **Review flags:** one approval from a collaborator other than the author. Not a safety path; `interfaces/` and `.github/` are not changed.
@@ -87,4 +87,4 @@ None.
 
 ## PR checklist notes
 
-Branch `bugfix/S-189-impossible-scan-time`, title `fix(dashboard): keep a message with an impossible scan time (S-189)`, `Closes #TBD`. No `safety` label. No merge and no auto-merge by the agent.
+Branch `bugfix/S-189-impossible-scan-time`, title `fix(dashboard): keep a message with an impossible scan time (S-189)`, `Closes #403`. No `safety` label. No merge and no auto-merge by the agent.
