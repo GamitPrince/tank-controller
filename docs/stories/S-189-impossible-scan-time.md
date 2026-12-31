@@ -66,7 +66,14 @@ None. No endpoint, no migration, and the record schema stays as it is.
 
 ## Results
 
-RESULTS
+31 Dec 2026, on the development PC, on the final code:
+
+| Run | Result | Line coverage |
+|---|---|---|
+| Without PostgreSQL | 790 passed, 332 skipped | 96 % |
+| The PostgreSQL tests | 330 passed | 97 % together with the run above |
+
+With the old code all 8 new cases fail on SQLite: the five impossible times, both gap cases, and on Windows also the last time allowed.
 
 ## Out of scope
 
