@@ -190,6 +190,7 @@ Not on the story card. Repo infrastructure identified while working through Phas
 | S-187 | Measure the database again and amend ADR-0007 | 1 | **Done** (S-187, #393, PR #402) | Spec with the results: [`S-187-measure-again.md`](S-187-measure-again.md). Step 6 of [`S-181-store-readings-once.md`](S-181-store-readings-once.md). S-181's prediction holds: 38 MB per device and day, 431 to 744 US dollars a month for 100 devices. New finding: the daily limit check is slow in a large plant |
 | S-188 | The daily record limit starts its day at the wrong time | 1 | **Done** (S-188, #395, PR #396) | Spec: [`S-188-utc-daily-limit.md`](S-188-utc-daily-limit.md). A bug: the limit used the computer's local date. The day now starts at 00:00 UTC on any machine |
 | S-189 | One impossible scan time loses the whole message | 1 | **In progress** (S-189, #TBD) | Spec: [`S-189-impossible-scan-time.md`](S-189-impossible-scan-time.md). Bug. A scan time after the year 9998 is kept as "not known", so the other scans of the message are stored |
+| S-190 | The daily limit check is slow in a large plant | 2 | **In progress** (S-190, #TBD) | Spec: [`S-190-daily-limit-count.md`](S-190-daily-limit-count.md). Bug. Migration 0018: a running count of each device's scans per day, so the check no longer counts the whole plant for every message |
 
 Decided 26 Nov 2026 and done as their own stories: removing `gateway/` (S-055), moving the link library to `shared/link-protocol/` (S-056), blocking cppcheck and caching the Zephyr tree (S-057).
 

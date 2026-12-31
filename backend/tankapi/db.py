@@ -35,6 +35,9 @@ migration's triggers refuse UPDATE and DELETE. ``alarm_acknowledgements``
 ``config_changes`` (S-101) records every change to a tank's thresholds or level
 configuration, with the values before and after; append-only as well.
 
+``daily_scan_counts`` (S-190) counts each device's scans per UTC day, in the transaction that
+stores them, for the daily limits of ``tankapi.limits``.
+
 ``reading_samples`` (S-100) holds each reading at its scan's time, for TimescaleDB:
 there it is a hypertable, summarised per minute in ``reading_minutes`` (migration 0009).
 Each row is complete and refers to no other table (S-182). ``tankapi.trim`` deletes old
@@ -157,6 +160,16 @@ class ScanRow(Base):
             time_known=record.time_known,
             unix_time_s=record.unix_time_s,
         )
+
+
+class DailyScanCountRow(Base):
+    """How many scans of one device lie in one UTC day, by the scans' own time (S-190)."""
+
+    __tablename__ = "daily_scan_counts"
+
+    device_id: Mapped[str] = mapped_column(String(DEVICE_ID_MAX_BYTES), primary_key=True)
+    day_start_unix_s: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    scans: Mapped[int] = mapped_column(BigInteger)
 
 
 class UntimedReadingRow(Base):

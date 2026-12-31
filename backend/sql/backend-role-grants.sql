@@ -26,6 +26,10 @@ GRANT SELECT ON customers, plants, tanks, devices, device_assignments TO tankapi
 GRANT SELECT, INSERT ON scan_records, reading_samples, untimed_readings, gap_records
     TO tankapi_backend;
 
+-- The day's count of scans per device (S-190): ingest adds to the one column it may update.
+GRANT SELECT, INSERT ON daily_scan_counts TO tankapi_backend;
+GRANT UPDATE (scans) ON daily_scan_counts TO tankapi_backend;
+
 -- The reading_minutes continuous aggregate (S-100), read by the per-minute endpoint (S-118,
 -- S-135). TimescaleDB alone fills it, so the role only reads it.
 GRANT SELECT ON reading_minutes TO tankapi_backend;

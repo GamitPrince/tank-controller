@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+SECONDS_PER_DAY = 86_400
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 LAST = datetime.max.replace(tzinfo=UTC)
 LAST_UNIX_S = (LAST - EPOCH) // timedelta(seconds=1)
@@ -23,6 +24,11 @@ def to_unix_s(t: datetime) -> int:
     """A stored ``t`` as Unix seconds, whatever zone the computer or the session is in."""
     in_utc = t if t.tzinfo is not None else t.replace(tzinfo=UTC)
     return int(in_utc.timestamp())
+
+
+def day_start(unix_s: int) -> int:
+    """00:00:00 UTC of the day that ``unix_s`` lies in."""
+    return unix_s - unix_s % SECONDS_PER_DAY
 
 
 def range_bound(unix_s: int) -> datetime:

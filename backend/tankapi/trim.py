@@ -8,6 +8,7 @@ when it has an archive key: ingest stores the key only after the archive took th
   oldest scan on that has no archive key. On TimescaleDB only whole slices (chunks) go.
 - Scans with a known time go after 30 days, longer than a message can wait to be delivered
   again. Scans without one go with their readings 90 days after the day they arrived.
+  The count of a device's scans of a day (S-190) goes after the same 30 days.
 - Kept longer: a scan with no archive key, one that an alarm event refers to, and each
   device's newest scan and newest scan with a known time, so that a silent device is still
   known and ``stale`` on ``/latest``.
@@ -35,16 +36,21 @@ from datetime import UTC, date, datetime, timedelta
 from sqlalchemy import ColumnElement, Engine, create_engine, delete, exists, func, select, text
 from sqlalchemy.orm import Session
 
-from tankapi.db import AlarmEventRow, SampleRow, ScanRow, UntimedReadingRow
+from tankapi.db import (
+    AlarmEventRow,
+    DailyScanCountRow,
+    SampleRow,
+    ScanRow,
+    UntimedReadingRow,
+)
 from tankapi.raw_archive import day_folder
-from tankapi.sample_time import range_bound
+from tankapi.sample_time import SECONDS_PER_DAY, day_start, range_bound
 
 log = logging.getLogger(__name__)
 
 READINGS_DAYS = 90
 SCANS_DAYS = 30
 UNTIMED_DAYS = 90
-SECONDS_PER_DAY = 86_400
 SECONDS_PER_HOUR = 3_600
 ENV_DATABASE_URL = "TANKAPI_TRIM_DATABASE_URL"
 ENV_READINGS_DAYS = "TANKAPI_TRIM_READINGS_DAYS"
@@ -182,6 +188,11 @@ def _deletable(session: Session, device_id: str) -> ColumnElement[bool]:
 
 def _trim_timed_scans(session: Session, device_id: str, deletable: ColumnElement[bool]) -> int:
     now_s = _now_s(session)
+    oldest_day = day_start(now_s - SCANS_DAYS * SECONDS_PER_DAY)
+    old_counts = delete(DailyScanCountRow).where(
+        DailyScanCountRow.device_id == device_id, DailyScanCountRow.day_start_unix_s < oldest_day
+    )
+    _delete(session, old_counts)
     # Not from the future: a scan with a wrong clock must not push out the real newest one.
     newest = session.scalar(
         select(func.max(ScanRow.unix_time_s)).where(
