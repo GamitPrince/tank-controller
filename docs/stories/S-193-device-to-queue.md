@@ -1,6 +1,6 @@
 # S-193: From the device to the queue
 
-- **Story ID:** S-193 (no issue yet). Points: 2.
+- **Story ID:** S-193 (issue #411). Points: 2.
 - **Status:** approved by the tech lead on 31 Dec 2026. Built
 - **Component:** `infrastructure/`, with one test in `backend/`. Title scope `dashboard`, as in S-192
 - **Review flags:** one approval from a collaborator other than the author. It sets which devices may connect and what they may send. Not a safety path; `interfaces/` and `.github/` are not changed.
