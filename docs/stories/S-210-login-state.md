@@ -92,4 +92,4 @@ None.
 
 ## PR checklist notes
 
-Branch `feature/S-210-login-state`, title `feat(dashboard): add the state of the login (S-210)`, `Closes #441`. Built on S-207's branch: merge that first, then take `develop` in here. No `safety` label. Co-author prinz-assists. No merge and no auto-merge by the agent.
+Branch `feature/S-210-login-state`, title `feat(dashboard): add the state of the login (S-210)`, `Closes #441`. Built on S-207, which was merged first (PR #440). No `safety` label. Co-author prinz-assists. No merge and no auto-merge by the agent.
