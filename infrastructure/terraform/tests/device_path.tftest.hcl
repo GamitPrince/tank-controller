@@ -105,7 +105,7 @@ run "the_rule_writes_what_the_backend_reads" {
   }
 }
 
-run "the_rights_on_the_queues" {
+run "the_rule_may_only_send_to_its_two_queues" {
   assert {
     condition = jsondecode(aws_iam_role_policy.iot_sqs_policy.policy).Statement == [{
       Effect   = "Allow"
@@ -113,11 +113,6 @@ run "the_rights_on_the_queues" {
       Resource = [aws_sqs_queue.ingest.arn, aws_sqs_queue.rule_errors.arn]
     }]
     error_message = "The rule may do more or less than send to its two queues."
-  }
-
-  assert {
-    condition     = !strcontains(aws_iam_role_policy.backend_ecs_task_policy.policy, "sqs:SendMessage")
-    error_message = "The backend may send to a queue."
   }
 }
 

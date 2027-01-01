@@ -28,11 +28,6 @@ output "iot_sqs_role_arn" {
   value       = aws_iam_role.iot_sqs_role.arn
 }
 
-output "backend_ecs_task_role_arn" {
-  description = "ARN of the backend ECS task role (future use)"
-  value       = aws_iam_role.backend_ecs_task_role.arn
-}
-
 output "archive_bucket" {
   description = "Name of the bucket with the raw archive"
   value       = aws_s3_bucket.write_once["archive"].bucket
@@ -50,4 +45,9 @@ output "backend_login_settings" {
     TANKAPI_AUTH_JWKS_URL  = "https://${aws_cognito_user_pool.users.endpoint}/.well-known/jwks.json"
     TANKAPI_AUTH_CLIENT_ID = aws_cognito_user_pool_client.spa.id
   }
+}
+
+output "database_safes" {
+  description = "Names of the two safes whose values the tech lead types in (see ../README.md)"
+  value       = [for safe in aws_secretsmanager_secret.database : safe.name]
 }

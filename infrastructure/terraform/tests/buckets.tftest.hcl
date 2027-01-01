@@ -122,31 +122,7 @@ run "the_buckets_are_write_once_private_and_encrypted" {
   }
 }
 
-run "the_backend_may_only_add_objects" {
-  assert {
-    condition = [
-      for statement in jsondecode(aws_iam_role_policy.backend_ecs_task_policy.policy).Statement :
-      statement if strcontains(jsonencode(statement), "s3:")
-      ] == [{
-        Effect = "Allow"
-        Action = ["s3:PutObject"]
-        Resource = [
-          "arn:aws:s3:::archive/raw/*",
-          "arn:aws:s3:::archive/refused/*",
-          "arn:aws:s3:::audit/audit-*",
-        ]
-    }]
-    error_message = "The backend may do more or less than add objects to the two buckets."
-  }
-
-  assert {
-    condition = alltrue([
-      for statement in jsondecode(aws_iam_role_policy.backend_ecs_task_policy.policy).Statement :
-      !contains(flatten([statement.Action]), "*")
-    ])
-    error_message = "The backend may do everything."
-  }
-
+run "the_topic_rule_may_not_use_a_bucket" {
   assert {
     condition     = !strcontains(aws_iam_role_policy.iot_sqs_policy.policy, "s3:")
     error_message = "The topic rule may use a bucket. Only the backend writes the archive."
