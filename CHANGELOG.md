@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- The dashboard's page on AWS as Terraform files (S-208, the first step of `docs/stories/S-208-dashboard-hosting.md`). The page lies in a private bucket that only our own CloudFront distribution can read. Addresses inside the app, such as `/alarms`, open directly, a missing file stays an error, and `/v1/*` answers "not available" until the API is connected. `infrastructure/check.sh` now hides any AWS login, so no test can use one by mistake. Nothing is deployed.
+
 - The times of a login in the Terraform files (S-206, from question 6 of S-204). Each step of a sign-in may take 15 minutes instead of AWS's 3, so a new user can set up the authenticator app. A login ends 12 hours after the sign-in instead of 30 days. Each renewal gives a new refresh token, and the old one works for 60 more seconds. The app client no longer allows `ALLOW_REFRESH_TOKEN_AUTH`, which AWS does not accept together with that. Nothing is deployed.
 
 - The dashboard is prepared for a real login (S-204, the first of five steps in `docs/stories/S-204-login-page.md`). In the new mode `login`, one build works in test and live: what differs comes from `/config.json` beside the page, and without a valid file the page says that it is not set up. The dashboard asks for the current token before every request, renews a refused one once and repeats the request once. `npm run build` refuses a fixed token and the mode `http`. The sign-in itself is not built yet, and nothing is deployed.

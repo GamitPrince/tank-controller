@@ -29,6 +29,10 @@ mock_provider "aws" {
     defaults = { arn = "arn:aws:ecs:ap-south-1:123456789012:task-definition/another:1" }
   }
 
+  mock_resource "aws_cloudfront_function" {
+    defaults = { arn = "arn:aws:cloudfront::123456789012:function/x" }
+  }
+
   # One address each, where a test has to tell them apart
   override_resource {
     target = aws_ecs_task_definition.part["database-step"]

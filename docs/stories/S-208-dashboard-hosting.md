@@ -1,7 +1,7 @@
 # S-208: The dashboard's hosting on AWS, as code
 
-- **Story ID:** S-208 (issue: none yet, made after approval). Points: 3 for step 1, about 11 with the four that follow.
-- **Status:** plan of 1 Jan 2027, **waits for the tech lead's approval**. Nothing is built
+- **Story ID:** S-208 (issue [#445](https://github.com/GamitPrince/tank-controller/issues/445)). Points: 3 for step 1, about 11 with the steps that follow.
+- **Status:** the tech lead approved the plan on 1 Jan 2027, with all eight recommendations. Step 1 is built, without the headers (S-211)
 - **Component:** `infrastructure/`. Title scope `dashboard`, as in S-196 to S-206
 - **Review flags:** one approval from a collaborator other than the author. Not a safety path; `interfaces/`, `.github/`, `backend/` and the dashboard's code are not changed.
 
@@ -145,18 +145,19 @@ Two rules with it: test holds made-up data only, never a customer's, and it is s
 
 ## Split
 
-One issue and one pull request each. Numbers are given when the issues are created.
+One issue and one pull request each. Numbers are given when the issues are created. Step 1 grew over 400 lines and was split, as agreed below.
 
 | Step | Story | About | Points |
 |---|---|---|---|
-| 1 | **S-208: The page.** Bucket, CloudFront, the function for the app's addresses, headers. `/v1/*` answers 503 | 320 lines | 3 |
+| 1 | **S-208: The page.** Bucket, CloudFront, the function for the app's addresses. `/v1/*` answers 503 | 440 lines, measured | 3, both |
+| 1b | **S-211: The headers,** with the rule about which scripts may run | 130 lines | |
 | 2 | **The address.** Domain setting, two certificates, entries in the zone, HTTPS at the load balancer | 240 lines | 2 |
 | 3 | **The API.** The way to the load balancer, its way in, `/v1/*`, the switch, the 5-second fault | 300 lines | 3 |
 | 4 | **Settings and upload.** `/config.json`, `publish-dashboard.sh`, the guide for the first start | 300 lines | 2 |
 | 5 | **Logs.** Bucket, selection of fields, deletion | 180 lines | 1 |
 
 - **About half of it is tests.** Estimated, not measured: S-202 and S-205 together were 870 lines instead of 350, and S-204's first step was twice its estimate. A step that grows over 400 is split again.
-- **Order:** 1, 2, 3. Step 4 and step 5 need only step 1, and can be built beside 2 and 3. All change the same four status files.
+- **Order:** 1, 2, 3. Step 1b comes right after 1. Step 4 and step 5 need only step 1, and can be built beside 2 and 3. All change the same four status files.
 - **Beside other work:** S-207 and the later login steps change `dashboard/`, S-209 changes `backend/`. Neither touches these files, except that the last login step changes one sentence in `infrastructure/README.md`.
 - **Step 4 waits for S-207,** which puts `package-lock.json` into the repository. Without it two builds of the same commit can differ.
 
@@ -174,7 +175,8 @@ One issue and one pull request each. Numbers are given when the issues are creat
 
 | Step | Files |
 |---|---|
-| 1 | `infrastructure/terraform/hosting.tf` (new), `outputs.tf`, `infrastructure/cloudfront/page.js`, `switched_off.js` (new) with a test that runs them in Node, `tests/hosting.tftest.hcl` (new), `infrastructure/check.sh` (hides any AWS login, runs the Node test); made-up addresses in the other test files that need them, and the list of free resources in `services.tftest.hcl` |
+| 1 | `infrastructure/terraform/hosting.tf` (new), `outputs.tf`, `infrastructure/cloudfront/page.js`, `switched_off.js` (new) with a test that runs them in Node, `tests/hosting.tftest.hcl` (new), `infrastructure/check.sh` (hides any AWS login, runs the Node test); made-up addresses in the other test files that need them, and the lists in `services.tftest.hcl` and `parts.tftest.hcl` |
+| 1b | `hosting.tf`, `tests/hosting.tftest.hcl`, and the same two lists |
 | 2 | `infrastructure/terraform/address.tf` (new), `variables.tf`, `network.tf` (listener 443), `hosting.tf`, both `.tfvars.example` files, `tests/address.tftest.hcl` (new), `network.tftest.hcl` |
 | 3 | `infrastructure/terraform/hosting.tf`, `network.tf` (the way in), `containers.tf` (start command), tests: `hosting`, `network` (names the second way in), `services`, `containers`. `docs/adr/ADR-0007-cloud-architecture.md`, `ADR-0008-backend-and-dashboard.md` (amendments). `AGENTS.md`: the rule about `network.tf` |
 | 4 | `infrastructure/terraform/dashboard_settings.tf` (new), `variables.tf`, both `.tfvars.example` files, `infrastructure/publish-dashboard.sh` (new) with a test against a stand-in for `aws`, `infrastructure/README.md`, `dashboard/README.md` |
@@ -247,9 +249,19 @@ US dollars a month in addition to S-196, without tax, for 730 hours. Prices from
 4. `terraform apply`, then run the upload script.
 5. Clear up whether the 180-day rule applies to us.
 
-## Results so far
+## Results
 
-Tried on 1 Jan 2027 in a temporary folder, nothing of it kept in the repository:
+### Step 1, 1 Jan 2027
+
+- **AWS's two rules for keeping files are named by their number,** not looked up by name: a mocked AWS gives no number back, so the test could not have seen a wrong one.
+- **Broken on purpose, each caught by a test:** a bucket that can become public, one that any distribution may read, that may be listed, that accepts unencrypted connections or that Terraform may empty; requests without a signature; an error page for the whole address; `/v1` kept in the cache, on another path, without its function or open for HTTP; the page open for HTTP or for more methods; a second AWS provider. In the two functions: every address turned into the start page, only `/` turned into it, 200 instead of 503, an answer that may be kept.
+- **In a browser:** the finished build behind a stand-in for CloudFront that runs the two real functions. `/alarms` and `/live` open directly. A missing file and a missing `/config.json` stay errors, and `/v1/*` answers 503. Tried together with the headers of S-211: no refusal in the console.
+- **The login is hidden:** with a made-up login on the PC and a test that leaves the mock, Terraform called AWS's login service without `check.sh` and found no login with it. The network was blocked for this.
+- **Not tried:** anything on real AWS.
+
+### The plan, 1 Jan 2027
+
+Tried in a temporary folder, nothing of it kept in the repository:
 
 - **A rough draft of all of it** is valid with the AWS provider we use (6.75.0), and passes with a mocked AWS, switched on and off.
 - **Today's tests and the draft:** of the 16 tests in the three files about buckets, network and services, only the list of free resources fails, as it should. The other five files were not tried.
@@ -261,7 +273,9 @@ Tried on 1 Jan 2027 in a temporary folder, nothing of it kept in the repository:
 
 Automatic deployment, alarms, the login screens, changes to the backend, the private way to the database, the firewall, several tanks in one dashboard, and anything on real AWS.
 
-## Open questions
+## Decisions
+
+The tech lead approved all eight recommendations on 1 Jan 2027. Whether the Indian 180-day rule applies to us is still **[Confirm]**.
 
 1. **A domain of our own, for test and live?** Recommended: yes, one for both, bought after gate 3. Everything up to the load balancer is then encrypted, and test is built like live. S-196 expected to need it for live only. Without one for test, ADR-0007 needs a second exception, and step 2 about 40 lines more for two ways.
 2. **The split into five stories?** Recommended: yes, in the order above.
@@ -274,7 +288,7 @@ Automatic deployment, alarms, the login screens, changes to the backend, the pri
 
 ## PR checklist notes
 
-Step 1: branch `feature/S-208-dashboard-hosting`, title `feat(dashboard): describe the dashboard's hosting (S-208)`, `Closes` the issue once it exists. No `safety` label. No merge and no auto-merge by the agent.
+Step 1: branch `feature/S-208-dashboard-hosting`, title `feat(dashboard): host the dashboard's page (S-208)`, `Closes #445`. No `safety` label. No merge and no auto-merge by the agent.
 
 ## Sources
 
