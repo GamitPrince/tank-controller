@@ -4,7 +4,7 @@ The cloud setup on AWS as Terraform files (ADR-0007, ADR-0009). **Nothing here h
 
 | Path | What it is |
 |---|---|
-| `terraform/` | The Terraform files: the way from a device to the queue, and the buckets for the raw archive and the audit copy (design: [S-191](../docs/stories/S-191-aws-data-path.md)), the user login ([S-199](../docs/stories/S-199-user-login.md)), the backend's network ([S-200](../docs/stories/S-200-network.md)), its safes, logs and roles ([S-201](../docs/stories/S-201-safes-logs-roles.md)), and its containers ([S-202](../docs/stories/S-202-backend-containers.md)) |
+| `terraform/` | The Terraform files: the way from a device to the queue, and the buckets for the raw archive and the audit copy (design: [S-191](../docs/stories/S-191-aws-data-path.md)), the user login ([S-199](../docs/stories/S-199-user-login.md)), the backend's network ([S-200](../docs/stories/S-200-network.md)), its safes, logs and roles ([S-201](../docs/stories/S-201-safes-logs-roles.md)), its containers ([S-202](../docs/stories/S-202-backend-containers.md)), and the services and daily jobs ([S-205](../docs/stories/S-205-services-and-jobs.md)) |
 | `terraform/tests/` | Terraform's own tests, with a mocked AWS |
 | `check.sh` | The check below |
 | `bootstrap-state.sh` | Runs first in a new account: sets the budget alert, then makes the bucket for Terraform's state |
@@ -46,7 +46,7 @@ For the tech lead, after gate 3, once for each of the two AWS accounts. The exam
 
    Emails come at 50, 80 and 100 % of the budget, and when AWS expects the month to pass 100 %, which it can only tell after about 5 weeks. **The alert warns and does not stop anything.** AWS updates the figures up to three times a day. Free credits are not subtracted, so spending shows while they still pay for it. Tiger Cloud's bill is not in it. To change the amount, run the script again; to change the addresses, use the AWS console.
 
-2. Copy the settings and fill in the account ID and the certificate of our own CA for this environment, never its key ([how the CA is made](../docs/certificate-authority.md)), and [the image's checksum](#the-image). Git ignores the copy; never commit it.
+2. Copy the settings and fill in the account ID and the certificate of our own CA for this environment, never its key ([how the CA is made](../docs/certificate-authority.md)), and [the image's checksum](#the-image). Leave `switched_on = false`. Git ignores the copy; never commit it.
 
    ```bash
    cp terraform-test.tfvars.example terraform-test.tfvars
@@ -73,11 +73,21 @@ For the tech lead, after gate 3, once for each of the two AWS accounts. The exam
 
 6. Run [the database step](#the-database-step). The tables and the login have to be there before the backend starts.
 
+7. Set `switched_on = true` and do step 4 again. Terraform waits until the web API and the consumer run.
+
 Terraform refuses to run if the login belongs to another account than `aws_account_id`.
 
 ## The containers
 
-Five, all from the same image: the web API, the consumer, the daily audit copy, the daily trim, and the database step. So far Terraform only describes them. What starts the first four is S-205.
+| Part | Runs | If it stops or fails |
+|---|---|---|
+| `web-api` | Always, 1 in test and 2 in live | AWS starts a new one |
+| `consumer` | Always, one. **Never start a second one:** alarms could be lost ([S-196](../docs/stories/S-196-backend-on-aws.md)) | AWS starts a new one. The messages wait in the queue for up to 7 days |
+| `audit-copy` | Daily at 02:00 UTC | The next run makes up for the last 7 days |
+| `trim` | Daily at 03:00 UTC | The next run does the rest |
+| `database-step` | Only when you start it | Run it again |
+
+A start that fails is tried again for up to a day; a job that starts and then fails is not. No alarm tells you, so look at the logs of the two daily jobs from time to time.
 
 ### The image
 
@@ -99,6 +109,25 @@ aws logs tail /ecs/tank-ai-database-step-test --follow --since 10m
 ```
 
 It is done when the log says `The login tankapi_app has its password and its rights.` If no log appears after two minutes, the container did not start, for example because a safe is empty: the reason is in the AWS console under ECS, cluster `tank-ai-test`, stopped tasks.
+
+### A new version
+
+**Without a new migration** (no new file in `backend/migrations/versions/`): write the new checksum into the settings, plan and apply. The web API stays reachable. The consumer is away for a minute or two while its messages wait.
+
+**With a new migration** the backend has to stand still meanwhile:
+
+1. Write the new checksum and `paused = true` into the settings, plan and apply. The web API and the consumer go to 0, the daily jobs pause, and the new image is ready.
+2. Run the database step. If it fails, it has changed nothing, or only the tables; the log says why. Go on only when it is done.
+3. Remove `paused`, plan and apply. Both come back with the new version, and the daily jobs too.
+
+**If a new version does not start,** AWS gives up after a few tries and goes back to the old one. `terraform apply` ends with an error, and the reason is in the log of the part. Put the old checksum back into the settings, or the next apply tries the new one again. Two things to know:
+
+- At the very first start there is nothing to go back to, and after a migration the old version would not fit the new tables. The apply then ends with an error after 20 minutes at most. Correct the cause and apply again.
+- A container that starts but cannot reach the database counts as running. The log shows it.
+
+### Switched off when idle
+
+`switched_on = false`, plan and apply: no container, load balancer, public address or schedule is left, and about 1 US dollar a month. Queues, buckets, users, safes and logs stay. What the devices send meanwhile waits in the queue for 7 days and is **lost after that**. Pause the database in Tiger's console as well. To switch on again, wake the database first, then `switched_on = true`, plan and apply.
 
 `terraform destroy` leaves the descriptions of the containers (ECS task definitions) in the account. They cost nothing.
 
@@ -141,7 +170,7 @@ Terraform makes two empty safes in AWS Secrets Manager. The tech lead types the 
 
 - **Never put a value into a Terraform file, a `.tfvars` file or an issue.** Terraform would write it into the plan and the state.
 - No container starts while the safe it needs is empty.
-- **To change a password:** for the owner, change it in Tiger Cloud first. Save the new value in the safe. For `tankapi_app`, then run the database step, which sets it in the database. Restart the containers: they read a safe only when they start.
+- **To change a password:** for the owner, change it in Tiger Cloud first. Save the new value in the safe. For `tankapi_app`, then run the database step, which sets it in the database. Restart the two services, because a container reads a safe only when it starts: `aws ecs update-service --cluster tank-ai-test --service tank-ai-web-api-test --force-new-deployment`, and the same for `tank-ai-consumer-test`.
 - A deleted safe can be brought back for 30 days, and its name stays taken for that time.
 
 Each part of the backend writes its own log, `/ecs/tank-ai-<part>-<environment>` in CloudWatch.

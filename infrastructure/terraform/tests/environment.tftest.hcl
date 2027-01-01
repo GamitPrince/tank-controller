@@ -8,6 +8,7 @@ variables {
 
   device_ca_certificate = "-----BEGIN CERTIFICATE-----made up"
   backend_image         = "ghcr.io/gamitprince/tank-controller/backend@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  switched_on           = true
 }
 
 run "the_names_carry_the_environment" {
@@ -27,6 +28,11 @@ run "the_names_carry_the_environment" {
       replace(aws_iot_topic_rule.records.name, "_", "-"),
       aws_lb.web_api[0].name,
       aws_lb_target_group.web_api.name,
+      aws_ecs_cluster.backend.name,
+      aws_ecs_task_definition.part["trim"].family,
+      aws_ecs_service.part["consumer"].name,
+      aws_scheduler_schedule.daily["trim"].name,
+      aws_iam_role.scheduler.name,
       ],
       [for group in aws_security_group.backend : group.name],
     ) : endswith(name, "-test")])
