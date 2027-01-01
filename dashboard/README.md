@@ -45,9 +45,11 @@ tank and its device. `config.example.json` shows the fields. To try it, copy it 
 `public/config.json`, which Git ignores. If the file is missing or wrong, the page says "The
 dashboard is not set up" and shows nothing else.
 
-**The sign-in is not built yet.** The login behind it is in `src/auth/` (S-207, S-210), but no screen
-uses it. Until one does, every request in this mode ends with "Not signed
-in" without being sent. The plan is [`docs/stories/S-204-login-page.md`](../docs/stories/S-204-login-page.md).
+In this mode `src/auth/SessionGate.tsx` stands around all pages (S-212). Without a login it shows the
+sign-in screen and removes the pages with everything they held. The screens only draw the state of
+`src/auth/session.ts`, and all their texts are in `src/auth/texts.ts`. **The mode is not in use yet:**
+only email and password have a screen so far. The plan is
+[`docs/stories/S-204-login-page.md`](../docs/stories/S-204-login-page.md).
 
 `src/api/http.ts` asks a token source (`tokens.ts`) before every request. After a 401 it renews the
 token once and repeats the request once; refused again, the login is over. A 403 never ends it.
@@ -86,14 +88,17 @@ src/
               fixture data, and the response types the screens read
   auth/       the login: cognito.ts, the only file that knows the sign-in library;
               session.ts, the state for the screens and the token for the
-              requests; claims.ts, role and customer from the token
+              requests; claims.ts, role and customer from the token;
+              SessionGate.tsx, which shows the pages only to somebody signed
+              in; texts.ts, every sentence of the sign-in screens
   components/ KPICard, TankSchematic, TrendChart, DigitalInputsGrid,
               SensorHealthPanel, RecentEventsPanel, and the base
               Button/Card/Badge/StatusIndicator
   hooks/      useLatestData, useAlarms, useTrend — read the selected client
   layouts/    DashboardLayout, Sidebar, TopBar
   pages/      OverviewPage (built out), LiveMonitoringPage, AlarmsPage,
-              LoginPage (placeholders — see "Not built yet" below)
+              PlaceholderPage (see "Not built yet" below), and LoginPage with
+              its steps in login/
   signals/    the Phase 1 signal catalogue, the rules that turn a
               reading's quality and liveness into what a screen shows,
               and the sensor-health and recent-event figures derived
@@ -118,7 +123,6 @@ fault into it.
 
 ## Not built yet
 
-`LiveMonitoringPage` and `AlarmsPage`'s detailed views, and real sign-in, are placeholders by
-design (out of scope for this story — see `docs/stories/S-127-dashboard-scaffold.md`).
-`AlarmsPage` does read the mock alarm history, so it is a working placeholder rather than an empty
-one.
+`LiveMonitoringPage` and `AlarmsPage`'s detailed views are placeholders by design (out of scope for
+this story — see `docs/stories/S-127-dashboard-scaffold.md`). `AlarmsPage` does read the mock alarm
+history, so it is a working placeholder rather than an empty one.

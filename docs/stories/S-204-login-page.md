@@ -1,7 +1,7 @@
 # S-204: The login page
 
 - **Story ID:** S-204 (issue #435). Points: 2 for this story, about 11 with the four that follow.
-- **Status:** approved by the tech lead on 1 Jan 2027, with all recommendations below. Step 1, this story, and step 2 ([S-207](S-207-login-session.md), [S-210](S-210-login-state.md)) are built; steps 3 to 5 follow
+- **Status:** approved by the tech lead on 1 Jan 2027, with all recommendations below. Step 1, this story, and step 2 ([S-207](S-207-login-session.md), [S-210](S-210-login-state.md)) are built. Of step 3 the first half, [S-212](S-212-sign-in-screens.md), is built; the rest and steps 4 and 5 follow
 - **Component:** dashboard (`dashboard/`). Title scope `dashboard`
 - **Review flags:** one approval from a collaborator other than the author. Not a safety path; `interfaces/`, `.github/`, `backend/` and `infrastructure/terraform/` are not changed. Two new packages, named below.
 
@@ -300,6 +300,8 @@ None in `interfaces/`. The page uses Cognito's public API and the backend's exis
 - **Size:** about 580 added lines in `dashboard/`, half of them tests, instead of the planned 290. The estimates for steps 2 to 5 are probably too low as well; check each one before it starts and split it if needed.
 
 **Step 2** came to about 1,000 lines with tests instead of 300, so it became two stories: [S-207](S-207-login-session.md) and [S-210](S-210-login-state.md). Their results are in their own specs.
+
+**Step 3** came to about 1,200 lines with tests instead of 300, so it became two stories as well: [S-212](S-212-sign-in-screens.md) with the gate, email and password, and S-215 with the new password, the code and the demo login.
 
 ## Out of scope
 
