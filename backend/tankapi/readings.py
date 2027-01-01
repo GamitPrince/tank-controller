@@ -52,7 +52,7 @@ from tankapi.db import GapRow, SampleRow, ScanRow, UntimedReadingRow
 from tankapi.ownership import OverlappingAssignmentsError, Window, customer_windows
 from tankapi.records import DEVICE_ID_MAX_BYTES, GapRecord, LostScan, Quality
 from tankapi.sample_time import range_bound, to_unix_s
-from tankapi.session import get_session
+from tankapi.session import SessionDependency
 
 # One hour of one-second scans per request; longer trends will read per-minute
 # summaries (ADR-0007), a later story. [Confirm]
@@ -117,7 +117,6 @@ class Readings(BaseModel):
 
 
 router = APIRouter()
-SessionDependency = Annotated[Session, Depends(get_session)]
 CallerDependency = Annotated[Caller, Depends(require_caller)]
 
 

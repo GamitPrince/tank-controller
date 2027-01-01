@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- The backend is fit for containers (S-198, step 3 of S-196). The audit copy is a daily job of its own, `python -m tankapi.audit_copy`: it copies the last 7 finished days, so a missed day is made up, and ends with an error code if a day fails. The web app no longer runs it, and `apscheduler` is gone. All containers together use at most 16 of the 20 database connections of `tankapi_app`, also while a new version replaces the old one. The web app replaces a connection that the database closed. The consumer finishes its batch when it is told to stop. Nothing is deployed.
+
 - The backend's safes, logs and roles as Terraform files (S-201, second half of step 5 of S-196). Two empty safes wait for the database logins; Terraform never knows a value. Each of the five parts has its own log and exactly the rights it needs: seven small roles replace the one that could read the queue and write both buckets. `infrastructure/README.md` says how to fill the safes. Nothing is deployed.
 
 - The backend's network as Terraform files (S-200, first half of step 5 of S-196). **Nothing accepts a connection from the internet:** the load balancer is private, the web API accepts only the load balancer, and the other parts accept nobody. The containers have a way out without a NAT gateway, and reach the two buckets inside AWS. Nothing is deployed.
@@ -79,6 +81,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 - Applied three pending Dependabot updates as a reviewed story (S-160), since `.github/workflows/*` and `pr-policy.yml` need a spec and Dependabot's own branches don't match `pr-policy`'s required `feature|bugfix|hotfix/S-xxx` naming: seven GitHub Actions bumped to their latest versions, all GitHub-owned (`actions/checkout` v4→v7, `actions/cache` v4→v6, `actions/github-script` v7→v9) across `backend-docker.yml`, `ci.yml`, `interfaces-review.yml`, `pr-policy.yml` and `terraform.yml`; `firmware/requirements-dev.txt`'s `PyYAML` 6.0.4→6.0.5; and from the simulator's dependency group, `PyYAML` 6.0.4→6.0.5 and `ruff` 0.17.6→0.17.8. **`cbor2` was not bumped**: Dependabot's simulator group also proposed 5.9.0→6.3.0 with the `pyproject.toml` ceiling widened from `<6` to `<7`, which was declined and reverted before merging — cbor2 stays pinned at 5.9.0 for all of Phase 1 by the tech lead's decision (S-142, PR #279, 7 Dec 2026): 6.x is a major version of the library that writes the records `interfaces/records.cddl` describes, and firmware, simulator and the backend move together or not at all (ADR-0004 decision 6, S-028). Verified: firmware CI passes (236/236 test cases, 96.0% line coverage) and simulator CI passes (276 tests, 98.7% coverage, cbor2 held at 5.9.0 with no dependency-resolver conflict); all five workflow YAML files still parse.
 
 ### Fixed
+
+- Requests of our own staff could block each other when all database connections were in use, and PostgreSQL's errors quoted the row that was refused, in the log too (S-198).
 
 - The daily limit check takes the same short time in a plant of any size (S-190, migration 0018). It counted all of the plant's scans of the day for every message. Now the store keeps a count per device and day in `daily_scan_counts`, in the same transaction as the scans, and the check adds those up. The limits themselves are unchanged. The backend's database role gets the right to update that one count, so run `backend/sql/backend-role-grants.sql` after the migration.
 

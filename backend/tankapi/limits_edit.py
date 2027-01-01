@@ -23,7 +23,7 @@ from tankapi.limits import (
     set_plant_limits,
     set_tank_limits,
 )
-from tankapi.session import get_session
+from tankapi.session import SessionDependency
 
 
 class LimitsRequest(BaseModel):
@@ -42,7 +42,6 @@ class LimitsResponse(LimitsRequest):
 
 
 router = APIRouter()
-SessionDependency = Annotated[Session, Depends(get_session)]
 CallerDependency = Annotated[Caller, Depends(require_caller)]
 
 

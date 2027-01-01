@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from tankapi.auth import Caller, Role, require_caller
 from tankapi.db import DEVICE_ID_MAX_BYTES, AssignmentRow, DeviceRow, PlantRow, TankRow
-from tankapi.session import get_session
+from tankapi.session import SessionDependency
 
 HTTP_OK = 200
 HTTP_NOT_FOUND = 404
@@ -41,7 +41,6 @@ class ClaimResponse(BaseModel):
 
 
 router = APIRouter()
-SessionDependency = Annotated[Session, Depends(get_session)]
 CallerDependency = Annotated[Caller, Depends(require_caller)]
 
 

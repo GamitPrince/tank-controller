@@ -3,6 +3,10 @@
 import base64
 import json
 import re
+import signal
+import subprocess
+import sys
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -11,15 +15,13 @@ from unittest.mock import MagicMock, patch
 import boto3
 import cbor2
 import pytest
-from fastapi.testclient import TestClient
 from moto import mock_aws
 from sqlalchemy import Engine, create_engine, func, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
-from tankapi.consumer import Polled, consume_once, main, run_consumer
+from tankapi.consumer import Polled, Stop, consume_once, main, run_consumer
 from tankapi.db import ScanRow
-from tankapi.main import app
 from tankapi.raw_archive import FileArchive, S3Archive, refused_key
 
 # botocore (moto's dependency) uses datetime.utcnow(), deprecated in Python 3.12+.
@@ -260,14 +262,72 @@ def test_the_loop_slows_down_while_nothing_works() -> None:
     polls = [Polled(0, 0), *failing, Polled(1, 9), Polled(0, 1), KeyboardInterrupt]
     with (
         patch("tankapi.consumer.consume_once", side_effect=polls),
-        patch("tankapi.consumer.time.sleep") as sleep,
+        patch("tankapi.consumer._pause") as pause,
         pytest.raises(KeyboardInterrupt),
     ):
-        run_consumer(MagicMock(), "queue", MagicMock(), MagicMock())
+        run_consumer(MagicMock(), "queue", MagicMock(), MagicMock(), Stop())
 
     # A poll that dealt with at least one message is no reason to wait.
-    waits = [call.args[0] for call in sleep.call_args_list]
+    waits = [call.args[0] for call in pause.call_args_list]
     assert waits == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 10, 1]
+
+
+@pytest.fixture
+def stop() -> Iterator[Stop]:
+    before = signal.getsignal(signal.SIGTERM)
+    stop = Stop()
+    stop.listen()
+    yield stop
+    signal.signal(signal.SIGTERM, before)
+
+
+def test_a_stop_signal_lets_the_batch_in_hand_finish(
+    sqs: Any, queue: str, engine: Engine, tmp_path: Path, stop: Stop
+) -> None:
+    for number in range(12):
+        sqs.send_message(QueueUrl=queue, MessageBody=envelope(message(number)))
+
+    class StoppedInTheFirst(FileArchive):
+        def put(self, key: str, payload: bytes) -> None:
+            if not stop.requested:
+                signal.raise_signal(signal.SIGTERM)
+            super().put(key, payload)
+
+    archive = StoppedInTheFirst(tmp_path / "archive")
+    run_consumer(sqs, queue, sessionmaker(bind=engine), archive, stop)
+    # One batch is ten messages; the other two are for the next consumer.
+    assert (stored_scans(engine), waiting(sqs, queue)) == (50, 2)
+
+
+def test_a_stop_signal_ends_the_pause_after_failures(stop: Stop) -> None:
+    def stopped(_: int) -> None:
+        if sleep.call_count == 5:
+            signal.raise_signal(signal.SIGTERM)
+
+    with (
+        patch("tankapi.consumer.consume_once", side_effect=[RuntimeError("queue away")] * 9),
+        patch("tankapi.consumer.time.sleep") as sleep,
+    ):
+        sleep.side_effect = stopped
+        run_consumer(MagicMock(), "queue", MagicMock(), MagicMock(), stop)
+    # Pauses of 1, 2 and 3 s, the last one cut short after 2.
+    assert sleep.call_count == 5
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no SIGTERM between processes")
+def test_a_real_stop_signal_ends_the_process_after_its_batch(tmp_path: Path) -> None:
+    """CI runs it on Ubuntu. Without a listener the signal would end the process at once."""
+    process = subprocess.Popen(
+        [sys.executable, Path(__file__).parent / "consumer_process.py", tmp_path],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    assert process.stdout.readline() == "in hand\n"
+    sent = time.monotonic()
+    process.send_signal(signal.SIGTERM)
+    output, _ = process.communicate(timeout=30)
+    assert (process.returncode, output) == (0, "10 messages stored, 2 waiting\n")
+    assert time.monotonic() - sent < 15
 
 
 SETTINGS = {
@@ -288,19 +348,19 @@ def test_it_does_not_start_without_every_setting(name: str) -> None:
     run.assert_not_called()
 
 
-def test_it_starts_with_the_regions_it_is_given(aws: None) -> None:
+def test_it_starts_with_the_regions_it_is_given(aws: None, stop: Stop) -> None:
     with patch("tankapi.consumer.run_consumer") as run:
         main(SETTINGS)
         main(SETTINGS | {"TANKAPI_RAW_ARCHIVE_S3_REGION": "eu-west-1"})
 
     regions = [
         (sqs.meta.region_name, archive.s3_client.meta.region_name)
-        for sqs, _, _, archive in (call.args for call in run.call_args_list)
+        for sqs, _, _, archive, _ in (call.args for call in run.call_args_list)
     ]
     assert regions == [(REGION, REGION), (REGION, "eu-west-1")]
 
 
-def test_an_error_does_not_quote_plant_data(aws: None, database_url: str) -> None:
+def test_an_error_does_not_quote_plant_data(aws: None, database_url: str, stop: Stop) -> None:
     with patch("tankapi.consumer.run_consumer") as run:
         main(SETTINGS | {"TANKAPI_DATABASE_URL": database_url})
     factory = run.call_args.args[2]
@@ -308,15 +368,6 @@ def test_an_error_does_not_quote_plant_data(aws: None, database_url: str) -> Non
         session.execute(select(ScanRow).where(ScanRow.device_id == "SECRET-1"))
     session.get_bind().dispose()
     assert "SECRET-1" not in str(caught.value)
-
-
-def test_the_audit_copy_does_not_start_without_a_region(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("TANKAPI_AUDIT_COPY_ENABLED", "true")
-    monkeypatch.setenv("TANKAPI_AUDIT_COPY_S3_BUCKET", "audit-bucket")
-    monkeypatch.delenv("TANKAPI_AUDIT_COPY_S3_REGION", raising=False)
-    with patch("tankapi.main.create_and_start_scheduler") as start, TestClient(app):
-        pass
-    start.assert_not_called()
 
 
 def test_the_production_image_has_the_tested_database_driver() -> None:

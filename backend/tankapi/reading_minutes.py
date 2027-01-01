@@ -46,7 +46,7 @@ from tankapi.alarm_history import tank_visible
 from tankapi.auth import Caller, require_caller
 from tankapi.db import AssignmentRow
 from tankapi.readings import HTTP_NOT_FOUND, HTTP_UNPROCESSABLE, NOT_FOUND
-from tankapi.session import get_session
+from tankapi.session import SessionDependency
 
 # Thirty-one days per request: a month's minute readings in one call. [Confirm]
 MAX_RANGE_S = 31 * 86_400
@@ -93,7 +93,6 @@ class ReadingMinutesResponse(BaseModel):
 
 
 router = APIRouter()
-SessionDependency = Annotated[Session, Depends(get_session)]
 CallerDependency = Annotated[Caller, Depends(require_caller)]
 
 

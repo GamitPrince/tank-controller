@@ -117,6 +117,22 @@ It deletes for good, only what has an archive key, and runs as the owner of the 
 - A message is deleted from the queue only once it is stored. One that fails stays there, does not hold up the others, and ends in the dead-letter queue after a few tries.
 - A refused message is kept in the raw archive under `refused/<device>/<YYYY>/<MM>/<DD>/`, byte for byte, because the device already has its confirmation. The log says why it was refused.
 - While the database does not answer, nothing is fetched.
+- On SIGTERM it finishes the batch in hand, deletes those messages and ends (S-198).
+
+### The audit copy (S-117, S-198)
+
+```bash
+python -m tankapi.audit_copy
+```
+
+Run once a day, it copies the audit entries of the last 7 finished UTC days to the write-once bucket, one file per day: `audit-<date>.jsonl`. Its settings are in `env.example`. Nothing runs it on a schedule yet.
+
+- A day on which it did not run is made up by the next run. The same day again only adds a version with the same content.
+- If a day fails, the others are still copied, and the job ends with an error code.
+
+### Database connections (S-198)
+
+The login `tankapi_app` may have 20. `session.make_engine` gives each part its limit: 3 for a web container, 1 for the consumer and for the audit copy. Run uvicorn with one worker process per container; each process has its own 3. Endpoints get their session through `SessionDependency`, never through a `Depends` of their own, because the limit only counts for the one they share.
 
 ## Run the app
 

@@ -56,7 +56,7 @@ from tankapi.readings import (
 )
 from tankapi.records import DEVICE_ID_MAX_BYTES
 from tankapi.sample_time import to_unix_s
-from tankapi.session import get_session
+from tankapi.session import SessionDependency
 from tankapi.tank_level import TankLevel, tank_level
 
 # Two periods of the slowest signal (device health, every 60 s). [Confirm]
@@ -98,7 +98,6 @@ class Latest(BaseModel):
 
 
 router = APIRouter()
-SessionDependency = Annotated[Session, Depends(get_session)]
 CallerDependency = Annotated[Caller, Depends(require_caller)]
 
 

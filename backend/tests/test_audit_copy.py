@@ -1,234 +1,163 @@
-"""Daily S3 Object Lock copy of audit entries (S-117).
-
-Tests verify that audit_entries are copied to S3 as JSONL, with idempotence
-(a second run for the same day overwrites, resulting in all entries, no duplicates).
-Mocks are used for S3 and session; no real AWS access.
-"""
-
-from __future__ import annotations
+"""The daily copy of the audit trail (S-117, S-198). moto mocks S3: no AWS call is made."""
 
 import json
-from datetime import UTC, date, datetime
-from unittest.mock import MagicMock, patch
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from typing import Any
 
+import boto3
 import pytest
-from sqlalchemy import create_engine
+from moto import mock_aws
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from tankapi.audit_copy import copy_audit_to_s3, start_audit_copy_scheduler
-from tankapi.db import Base
+import tankapi
+from tankapi.audit_copy import copy_finished_days, main
+from tankapi.db import AuditRow
 
-# A fixed date for all tests: 2026-11-01.
-TEST_DATE = date(2026, 11, 1)
-TEST_DATE_MS = int(datetime.combine(TEST_DATE, datetime.min.time(), tzinfo=UTC).timestamp() * 1000)
+pytestmark = [
+    pytest.mark.filterwarnings("ignore::DeprecationWarning:botocore"),
+    pytest.mark.postgres,
+]
+
+REGION = "ap-south-1"
+BUCKET = "audit-bucket"
+TODAY = date(2026, 11, 10)
+ENTRY = {
+    "subject": "staff-1",
+    "role": "service",
+    "method": "GET",
+    "route": "/v1/devices/{device_id}/readings",
+    "device_id": "DEV-A",
+    "query": '{"signal": "1001"}',
+    "status": 200,
+}
 
 
 @pytest.fixture
-def mock_s3_client():
-    """Mock boto3 S3 client."""
-    return MagicMock()
+def s3(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
+    """A bucket that keeps every version, as the write-once one does."""
+    for name in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"):
+        monkeypatch.setenv(name, "testing")
+    with mock_aws():
+        client = boto3.client("s3", region_name=REGION)
+        where = {"LocationConstraint": REGION}
+        client.create_bucket(
+            Bucket=BUCKET, CreateBucketConfiguration=where, ObjectLockEnabledForBucket=True
+        )
+        yield client
 
 
 @pytest.fixture
-def test_engine():
-    """In-memory SQLite engine for testing."""
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    yield engine
-    engine.dispose()
+def add(engine: Engine) -> Callable[..., int]:
+    def one(back: int, ms: int = 0, today: date = TODAY) -> int:
+        """An entry ``back`` days before ``today``, ``ms`` after its midnight."""
+        day = today - timedelta(days=back)
+        midnight = datetime(day.year, day.month, day.day, tzinfo=UTC)
+        with Session(engine) as db:
+            row = AuditRow(at_unix_ms=int(midnight.timestamp()) * 1000 + ms, **ENTRY)
+            db.add(row)
+            db.commit()
+            return row.at_unix_ms
+
+    return one
 
 
-def _add_entry(engine, entry_id: int, offset_ms: int = 1000, **kwargs):
-    """Insert a single audit entry for TEST_DATE."""
-    from tankapi.db import AuditRow
+def keys(s3: Any) -> list[str]:
+    return [item["Key"] for item in s3.list_objects_v2(Bucket=BUCKET).get("Contents", [])]
 
-    defaults = {
-        "id": entry_id,
-        "at_unix_ms": TEST_DATE_MS + offset_ms,
-        "subject": f"user-{entry_id}",
-        "role": "service",
-        "method": "GET",
-        "route": "/v1/devices/{device_id}/readings",
-        "device_id": "DEV-A",
-        "query": "{}",
-        "status": 200,
+
+def versions(s3: Any) -> list[bytes]:
+    return [
+        s3.get_object(Bucket=BUCKET, Key=item["Key"], VersionId=item["VersionId"])["Body"].read()
+        for item in s3.list_object_versions(Bucket=BUCKET)["Versions"]
+    ]
+
+
+def test_a_day_is_one_object_with_every_column_of_every_entry(
+    s3: Any, engine: Engine, add: Any
+) -> None:
+    times = [add(1, 86_399_999), add(1), add(1, 5)]
+    add(0)
+
+    assert copy_finished_days(engine, s3, BUCKET, TODAY) == []
+    assert keys(s3) == ["audit-2026-11-09.jsonl"]
+    [body] = versions(s3)
+    assert [json.loads(line) for line in body.decode().splitlines()] == [
+        {"id": number, "at_unix_ms": at_ms, **ENTRY} for number, at_ms in enumerate(times, 1)
+    ]
+
+
+def test_missed_days_are_made_up(s3: Any, engine: Engine, add: Any) -> None:
+    for back in (0, 1, 3, 7, 8):
+        add(back)
+
+    assert copy_finished_days(engine, s3, BUCKET, TODAY) == []
+    assert keys(s3) == [f"audit-2026-11-{day}.jsonl" for day in ("03", "07", "09")]
+
+
+def test_the_same_day_again_and_two_at_once_add_the_same_bytes(
+    s3: Any, engine: Engine, add: Any
+) -> None:
+    add(1)
+    add(1)
+
+    def run(_: int) -> list[date]:
+        return copy_finished_days(engine, s3, BUCKET, TODAY)
+
+    assert run(0) == []
+    with ThreadPoolExecutor(2) as both:
+        assert list(both.map(run, range(2))) == [[], []]
+    first, *others = versions(s3)
+    assert others == [first, first]
+
+
+def test_a_day_that_fails_does_not_hold_up_the_others(
+    s3: Any, engine: Engine, add: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for back in (1, 2, 3):
+        add(back)
+    put = s3.put_object
+
+    def refuse_one(**call: Any) -> None:
+        if call["Key"] == "audit-2026-11-08.jsonl":
+            raise OSError("no network")
+        put(**call)
+
+    monkeypatch.setattr(s3, "put_object", refuse_one)
+    assert copy_finished_days(engine, s3, BUCKET, TODAY) == [date(2026, 11, 8)]
+    assert keys(s3) == ["audit-2026-11-07.jsonl", "audit-2026-11-09.jsonl"]
+
+
+def settings(database_url: str) -> dict[str, str]:
+    return {
+        "TANKAPI_AUDIT_COPY_S3_BUCKET": BUCKET,
+        "TANKAPI_AUDIT_COPY_S3_REGION": REGION,
+        "TANKAPI_DATABASE_URL": database_url,
     }
-    defaults.update(kwargs)
-    with Session(engine) as db:
-        db.add(AuditRow(**defaults))
-        db.commit()
 
 
-def test_copy_audit_to_s3_copies_entries_as_jsonl(test_engine, mock_s3_client):
-    """Entries are copied to S3 as JSONL, one entry per line."""
-    _add_entry(test_engine, 1, offset_ms=1000, subject="user-1", method="GET", status=200)
-    _add_entry(
-        test_engine,
-        2,
-        offset_ms=2000,
-        subject="user-2",
-        method="POST",
-        route="/v1/tanks/{tank_id}/alarms/{event_id}/acknowledgement",
-        device_id=None,
-        status=201,
-    )
+def test_the_job_ends_with_an_error_code_when_a_day_fails(
+    s3: Any, engine: Engine, add: Any, database_url: str
+) -> None:
+    add(1, today=datetime.now(UTC).date())
+    main(settings(database_url))
+    assert len(keys(s3)) == 1
 
-    with Session(test_engine) as session:
-        rows_copied, s3_key = copy_audit_to_s3(session, mock_s3_client, "test-bucket", TEST_DATE)
-
-    assert rows_copied == 2
-    assert s3_key == f"audit-{TEST_DATE.isoformat()}.jsonl"
-
-    mock_s3_client.put_object.assert_called_once()
-    call_kwargs = mock_s3_client.put_object.call_args.kwargs
-    assert call_kwargs["Bucket"] == "test-bucket"
-    assert call_kwargs["Key"] == s3_key
-
-    body = call_kwargs["Body"]
-    lines = body.strip().split("\n")
-    assert len(lines) == 2
-
-    entry1 = json.loads(lines[0])
-    assert entry1["id"] == 1
-    assert entry1["subject"] == "user-1"
-    assert entry1["method"] == "GET"
-    assert entry1["status"] == 200
-
-    entry2 = json.loads(lines[1])
-    assert entry2["id"] == 2
-    assert entry2["subject"] == "user-2"
-    assert entry2["method"] == "POST"
-    assert entry2["status"] == 201
+    # A text is exit code 1, and Python prints it.
+    with pytest.raises(SystemExit, match="the audit copy failed for 20"):
+        main(settings(database_url) | {"TANKAPI_AUDIT_COPY_S3_BUCKET": "no-such-bucket"})
 
 
-def test_copy_audit_to_s3_all_fields_in_jsonl(test_engine, mock_s3_client):
-    """Every column of AuditRow is in the JSONL output."""
-    _add_entry(
-        test_engine,
-        1,
-        offset_ms=1000,
-        subject="staff-abc",
-        role="service",
-        method="GET",
-        route="/v1/devices/{device_id}/readings",
-        device_id="DEV-X",
-        query='{"signal": 1001}',
-        status=404,
-    )
-
-    with Session(test_engine) as session:
-        rows_copied, s3_key = copy_audit_to_s3(session, mock_s3_client, "test-bucket", TEST_DATE)
-
-    assert rows_copied == 1
-    body = mock_s3_client.put_object.call_args.kwargs["Body"]
-    entry = json.loads(body.strip())
-    expected_keys = {
-        "id",
-        "at_unix_ms",
-        "subject",
-        "role",
-        "method",
-        "route",
-        "device_id",
-        "query",
-        "status",
-    }
-    assert set(entry) == expected_keys
-    assert entry["subject"] == "staff-abc"
-    assert entry["query"] == '{"signal": 1001}'
-    assert entry["status"] == 404
+@pytest.mark.parametrize("name", settings(""))
+def test_it_does_not_start_without_every_setting(name: str) -> None:
+    given = settings("sqlite://")
+    with pytest.raises(SystemExit, match=f"cannot start, not set: {name}"):
+        main({key: value for key, value in given.items() if key != name})
 
 
-def test_copy_audit_to_s3_second_run_same_day_overwrites(test_engine, mock_s3_client):
-    """Second call same day overwrites, containing all entries, no duplicates."""
-    _add_entry(test_engine, 1, offset_ms=1000)
-
-    # First copy.
-    with Session(test_engine) as session:
-        rows_copied_1, s3_key_1 = copy_audit_to_s3(
-            session, mock_s3_client, "test-bucket", TEST_DATE
-        )
-
-    assert rows_copied_1 == 1
-    assert mock_s3_client.put_object.call_count == 1
-
-    # Add a second entry.
-    _add_entry(test_engine, 2, offset_ms=2000)
-    mock_s3_client.reset_mock()
-
-    # Second copy same day.
-    with Session(test_engine) as session:
-        rows_copied_2, s3_key_2 = copy_audit_to_s3(
-            session, mock_s3_client, "test-bucket", TEST_DATE
-        )
-
-    assert rows_copied_2 == 2
-    assert s3_key_1 == s3_key_2  # Same key; S3 versioning keeps both.
-    assert mock_s3_client.put_object.call_count == 1
-
-    body = mock_s3_client.put_object.call_args.kwargs["Body"]
-    lines = body.strip().split("\n")
-    assert len(lines) == 2  # Both entries, no duplicates.
-    ids = {json.loads(line)["id"] for line in lines}
-    assert ids == {1, 2}
-
-
-def test_copy_audit_to_s3_handles_no_entries(test_engine, mock_s3_client):
-    """No entries returns (0, '')."""
-    with Session(test_engine) as session:
-        rows_copied, s3_key = copy_audit_to_s3(session, mock_s3_client, "test-bucket", TEST_DATE)
-
-    assert rows_copied == 0
-    assert s3_key == ""
-    mock_s3_client.put_object.assert_not_called()
-
-
-def test_copy_audit_to_s3_handles_s3_error(test_engine, mock_s3_client):
-    """S3 errors are logged and return (0, '')."""
-    _add_entry(test_engine, 1, offset_ms=1000)
-    mock_s3_client.put_object.side_effect = Exception("Access denied")
-
-    with Session(test_engine) as session:
-        rows_copied, s3_key = copy_audit_to_s3(session, mock_s3_client, "test-bucket", TEST_DATE)
-
-    assert rows_copied == 0
-    assert s3_key == ""
-
-
-def test_copy_audit_to_s3_excludes_other_dates(test_engine, mock_s3_client):
-    """Entries from other dates are not included."""
-    # Entry on TEST_DATE.
-    _add_entry(test_engine, 1, offset_ms=1000)
-    # Entry on TEST_DATE + 1.
-    next_day_ms = TEST_DATE_MS + 86_400_000 + 1000
-    _add_entry(test_engine, 2, offset_ms=0, at_unix_ms=next_day_ms)
-
-    with Session(test_engine) as session:
-        rows_copied, s3_key = copy_audit_to_s3(session, mock_s3_client, "test-bucket", TEST_DATE)
-
-    assert rows_copied == 1
-    body = mock_s3_client.put_object.call_args.kwargs["Body"]
-    lines = body.strip().split("\n")
-    entry = json.loads(lines[0])
-    assert entry["id"] == 1
-
-
-def test_start_audit_copy_scheduler_creates_scheduler():
-    """Scheduler is created with the correct schedule."""
-    mock_engine = MagicMock()
-    mock_s3_client = MagicMock()
-
-    with patch("tankapi.audit_copy.BackgroundScheduler") as mock_scheduler_class:
-        mock_instance = MagicMock()
-        mock_scheduler_class.return_value = mock_instance
-
-        start_audit_copy_scheduler(mock_engine, mock_s3_client, "test-bucket", schedule_hour=3)
-
-        mock_scheduler_class.assert_called_once()
-        mock_instance.add_job.assert_called_once()
-        mock_instance.start.assert_called_once()
-
-        job_call = mock_instance.add_job.call_args
-        assert job_call.kwargs["hour"] == 3
-        assert job_call.kwargs["id"] == "audit_copy"
-        assert job_call.args[1] == "cron"
+def test_the_web_app_makes_no_copy() -> None:
+    package = Path(tankapi.__file__).parent
+    assert "audit_copy" not in (package / "main.py").read_text(encoding="utf-8")

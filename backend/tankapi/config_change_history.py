@@ -33,13 +33,12 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 from tankapi.alarm_history import tank_visible
 from tankapi.auth import Caller, Role, require_caller
 from tankapi.db import ConfigChangeRow
 from tankapi.readings import HTTP_NOT_FOUND, HTTP_UNPROCESSABLE, NOT_FOUND
-from tankapi.session import get_session
+from tankapi.session import SessionDependency
 
 # Thirty-one days per request: a month's changes in one call, mirroring S-091.
 MAX_RANGE_MS = 31 * 86_400 * 1_000
@@ -73,7 +72,6 @@ class ConfigChangeHistory(BaseModel):
 
 
 router = APIRouter()
-SessionDependency = Annotated[Session, Depends(get_session)]
 CallerDependency = Annotated[Caller, Depends(require_caller)]
 
 

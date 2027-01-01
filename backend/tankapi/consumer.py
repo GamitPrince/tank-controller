@@ -9,6 +9,8 @@ The topic rule of AWS IoT Core puts each message in the queue as JSON::
   confirmation and will not send it again. A message that fails stays in the queue, comes back
   after its visibility timeout, and ends in the dead-letter queue after a few tries.
 - **While the database is away nothing is fetched,** so good messages do not use up their tries.
+- **SIGTERM ends it cleanly** (S-198): it finishes the batch in hand, deletes those messages and
+  fetches no more.
 
 SQS can deliver a message twice, and never promises an order. Both are normal: a stored record
 is skipped (S-070).
@@ -24,6 +26,7 @@ import base64
 import json
 import logging
 import os
+import signal
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -31,30 +34,31 @@ from typing import Any
 
 import boto3
 from botocore.config import Config
-from sqlalchemy import create_engine, make_url, text
+from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
 from tankapi.ingest import Refused, ingest_message
 from tankapi.liveness import server_now
 from tankapi.raw_archive import ENV_BUCKET, ENV_DIR, RawArchive, archive_from_env, refused_key
-from tankapi.session import DATABASE_URL_VARIABLE
+from tankapi.session import DATABASE_URL_VARIABLE, make_engine
 
 logger = logging.getLogger(__name__)
 
 ENV_QUEUE_URL = "TANKAPI_SQS_QUEUE_URL"
 ENV_REGION = "TANKAPI_SQS_REGION"
 
-# SQS long-poll wait time (seconds). Reduces empty-receive API calls.
-_WAIT_TIME_SECONDS = 20
+# How long SQS waits for a message (seconds), which saves calls. A stop signal does not cut it
+# short: SQS could still hand messages to the abandoned call, and they would be away for 5 minutes.
+_WAIT_TIME_SECONDS = 5
 # Maximum messages per receive call.
 _MAX_MESSAGES = 10
 # Backoff bounds (seconds) on consecutive errors.
 _BACKOFF_MIN_S = 1
 _BACKOFF_MAX_S = 10
-# While S3 or the database does not answer, a batch still has to end within the queue's
-# visibility timeout of 5 minutes, or its messages are handed out twice.
+_BACKOFF_STEP_S = 1
+# While S3 does not answer, a batch still has to end within the queue's visibility timeout of
+# 5 minutes, or its messages are handed out twice.
 _S3_LIMITS = Config(connect_timeout=5, read_timeout=5, retries={"total_max_attempts": 2})
-_DATABASE_CONNECT_TIMEOUT_S = 10
 
 SessionFactory = Callable[[], Session]
 Clock = Callable[[], float]
@@ -66,6 +70,19 @@ class Polled:
 
     handled: int
     failed: int
+
+
+class Stop:
+    """Remembers SIGTERM. The container's first process only gets a signal it listens to."""
+
+    requested = False
+
+    def listen(self) -> None:
+        signal.signal(signal.SIGTERM, self._request)
+
+    def _request(self, *_: object) -> None:
+        # Nothing else: this runs between any two steps of the batch in hand.
+        self.requested = True
 
 
 def consume_once(
@@ -100,12 +117,16 @@ def consume_once(
 
 
 def run_consumer(
-    sqs_client: Any, queue_url: str, session_factory: SessionFactory, archive: RawArchive
+    sqs_client: Any,
+    queue_url: str,
+    session_factory: SessionFactory,
+    archive: RawArchive,
+    stop: Stop,
 ) -> None:
-    """Loop :func:`consume_once` forever, more slowly while nothing works."""
+    """Loop :func:`consume_once` until a stop is asked for, more slowly while nothing works."""
     failures = 0
     logger.info("consumer started on %s", queue_url)
-    while True:
+    while not stop.requested:
         try:
             polled = consume_once(sqs_client, queue_url, session_factory, archive)
             working = polled.handled > 0 or polled.failed == 0
@@ -116,7 +137,15 @@ def run_consumer(
         if failures:
             delay = min(_BACKOFF_MIN_S * failures, _BACKOFF_MAX_S)
             logger.warning("poll %d in a row failed, next one in %d s", failures, delay)
-            time.sleep(delay)
+            _pause(delay, stop)
+    logger.info("consumer stopped: a stop was asked for, and nothing is in hand")
+
+
+def _pause(seconds: int, stop: Stop) -> None:
+    for _ in range(0, seconds, _BACKOFF_STEP_S):
+        if stop.requested:
+            return
+        time.sleep(_BACKOFF_STEP_S)
 
 
 def _process_message(
@@ -138,17 +167,6 @@ def _check_database(session_factory: SessionFactory) -> None:
         session.execute(text("SELECT 1"))
 
 
-def _session_factory(database_url: str) -> SessionFactory:
-    is_postgres = make_url(database_url).get_backend_name() == "postgresql"
-    timeout = {"connect_timeout": _DATABASE_CONNECT_TIMEOUT_S} if is_postgres else {}
-    # pre_ping: a connection the server closed meanwhile is replaced, not an error.
-    # hide_parameters: an error in the log must not quote plant data.
-    engine = create_engine(
-        database_url, pool_pre_ping=True, hide_parameters=True, connect_args=timeout
-    )
-    return sessionmaker(bind=engine)
-
-
 def main(environ: Mapping[str, str] = os.environ) -> None:
     """Run the consumer with the environment's settings; none has a default."""
     logging.basicConfig(level=logging.INFO)
@@ -160,13 +178,15 @@ def main(environ: Mapping[str, str] = os.environ) -> None:
         missing.append(f"{ENV_BUCKET} or {ENV_DIR}")
     if missing:
         raise SystemExit(f"the consumer cannot start, not set: {', '.join(missing)}")
+    stop = Stop()
+    stop.listen()
     region = environ[ENV_REGION]
     archive = archive_from_env(
         lambda own: boto3.client("s3", region_name=own or region, config=_S3_LIMITS), environ
     )
     sqs_client = boto3.client("sqs", region_name=region)
-    factory = _session_factory(environ[DATABASE_URL_VARIABLE])
-    run_consumer(sqs_client, environ[ENV_QUEUE_URL], factory, archive)
+    factory = sessionmaker(bind=make_engine(environ[DATABASE_URL_VARIABLE], connections=1))
+    run_consumer(sqs_client, environ[ENV_QUEUE_URL], factory, archive, stop)
 
 
 if __name__ == "__main__":  # pragma: no cover
