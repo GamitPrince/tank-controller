@@ -1,7 +1,6 @@
 # The five parts of the backend as containers (S-196, S-202), on ECS with Fargate: AWS runs
 # them, and there is no server of ours. All use the same image with another start command.
-# The web API and the consumer run all the time, jobs.tf starts the daily jobs, and only a
-# person starts the database step (see ../README.md).
+# Only a person starts the database step (see ../README.md); what starts the others is S-205.
 
 locals {
   # Empty on purpose: the driver takes the address and the login from the PG settings below,

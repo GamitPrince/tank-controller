@@ -4,7 +4,7 @@ The cloud setup on AWS as Terraform files (ADR-0007, ADR-0009). **Nothing here h
 
 | Path | What it is |
 |---|---|
-| `terraform/` | The Terraform files: the way from a device to the queue, and the buckets for the raw archive and the audit copy (design: [S-191](../docs/stories/S-191-aws-data-path.md)), the user login ([S-199](../docs/stories/S-199-user-login.md)), the backend's network ([S-200](../docs/stories/S-200-network.md)), and its safes, logs and roles ([S-201](../docs/stories/S-201-safes-logs-roles.md)) |
+| `terraform/` | The Terraform files: the way from a device to the queue, and the buckets for the raw archive and the audit copy (design: [S-191](../docs/stories/S-191-aws-data-path.md)), the user login ([S-199](../docs/stories/S-199-user-login.md)), the backend's network ([S-200](../docs/stories/S-200-network.md)), its safes, logs and roles ([S-201](../docs/stories/S-201-safes-logs-roles.md)), and its containers ([S-202](../docs/stories/S-202-backend-containers.md)) |
 | `terraform/tests/` | Terraform's own tests, with a mocked AWS |
 | `check.sh` | The check below |
 | `bootstrap-state.sh` | Runs first in a new account: sets the budget alert, then makes the bucket for Terraform's state |
@@ -46,7 +46,7 @@ For the tech lead, after gate 3, once for each of the two AWS accounts. The exam
 
    Emails come at 50, 80 and 100 % of the budget, and when AWS expects the month to pass 100 %, which it can only tell after about 5 weeks. **The alert warns and does not stop anything.** AWS updates the figures up to three times a day. Free credits are not subtracted, so spending shows while they still pay for it. Tiger Cloud's bill is not in it. To change the amount, run the script again; to change the addresses, use the AWS console.
 
-2. Copy the settings and fill in the account ID and the certificate of our own CA for this environment, never its key ([how the CA is made](../docs/certificate-authority.md)). Git ignores the copy; never commit it.
+2. Copy the settings and fill in the account ID and the certificate of our own CA for this environment, never its key ([how the CA is made](../docs/certificate-authority.md)), and [the image's checksum](#the-image). Git ignores the copy; never commit it.
 
    ```bash
    cp terraform-test.tfvars.example terraform-test.tfvars
@@ -69,7 +69,38 @@ For the tech lead, after gate 3, once for each of the two AWS accounts. The exam
    terraform apply tfplan
    ```
 
+5. Type the values of [the two safes](#the-safes-for-the-database-logins).
+
+6. Run [the database step](#the-database-step). The tables and the login have to be there before the backend starts.
+
 Terraform refuses to run if the login belongs to another account than `aws_account_id`.
+
+## The containers
+
+Five, all from the same image: the web API, the consumer, the daily audit copy, the daily trim, and the database step. So far Terraform only describes them. What starts the first four is S-205.
+
+### The image
+
+GitHub builds the image on every merge to `develop`. Its checksum is in the log of the `docker` job, in the line that starts with `sha-` and holds `digest: sha256:…`. Write the whole name into the settings:
+
+```
+backend_image = "ghcr.io/gamitprince/tank-controller/backend@sha256:<64 digits>"
+```
+
+A tag is refused, because it can be moved to another image.
+
+### The database step
+
+It brings the tables to the newest version and sets the password and the rights of `tankapi_app`. It can be repeated at any time. In `terraform/`:
+
+```bash
+eval "$(terraform output -raw database_step_command)"
+aws logs tail /ecs/tank-ai-database-step-test --follow --since 10m
+```
+
+It is done when the log says `The login tankapi_app has its password and its rights.` If no log appears after two minutes, the container did not start, for example because a safe is empty: the reason is in the AWS console under ECS, cluster `tank-ai-test`, stopped tasks.
+
+`terraform destroy` leaves the descriptions of the containers (ECS task definitions) in the account. They cost nothing.
 
 ## Devices
 
