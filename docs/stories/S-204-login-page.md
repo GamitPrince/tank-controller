@@ -1,7 +1,7 @@
 # S-204: The login page
 
 - **Story ID:** S-204 (issue #435). Points: 2 for this story, about 11 with the four that follow.
-- **Status:** approved by the tech lead on 1 Jan 2027, with all recommendations below. Step 1, this story, is built; steps 2 to 5 follow
+- **Status:** approved by the tech lead on 1 Jan 2027, with all recommendations below. Step 1, this story, is built, and the first half of step 2 ([S-207](S-207-login-session.md)); the others follow
 - **Component:** dashboard (`dashboard/`). Title scope `dashboard`
 - **Review flags:** one approval from a collaborator other than the author. Not a safety path; `interfaces/`, `.github/`, `backend/` and `infrastructure/terraform/` are not changed. Two new packages, named below.
 
@@ -96,7 +96,7 @@ Not considered further: AWS's general SDK (no SRP), `oidc-client-ts` (only for t
 
 The price is a new login with code after each reload. The dashboard never reloads by itself. If it annoys people at the pilot, `sessionStorage` is a change of one line.
 
-While a login is half done, the library notes the email address and a short-lived step number in `sessionStorage`, not the password (read in its code). The page removes that when the login ends or is cancelled.
+While a login is half done, the library would note the email address and a short-lived step number in `sessionStorage`, not the password (read in its code). S-207 found a way to keep that in memory too.
 
 **Signing out in one tab signs out all tabs of that browser.** An idle tab in the background ends only itself, so it does not throw out the person who works in another.
 
@@ -298,6 +298,8 @@ None in `interfaces/`. The page uses Cognito's public API and the backend's exis
 - **In the browser,** with a finished `login` build: without `/config.json` the web server sent its start page, and the page said "The dashboard is not set up". With the file, it showed "Not signed in" and sent nothing to the backend. `mock` looks as before.
 - **Not tried:** `http` mode against a running local backend. The tests cover it.
 - **Size:** about 580 added lines in `dashboard/`, half of them tests, instead of the planned 290. The estimates for steps 2 to 5 are probably too low as well; check each one before it starts and split it if needed.
+
+**Step 2** came to about 1,000 lines with tests instead of 300, so it became two stories: [S-207](S-207-login-session.md) and S-210. Their results are in their own specs.
 
 ## Out of scope
 
