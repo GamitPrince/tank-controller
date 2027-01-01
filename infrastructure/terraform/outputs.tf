@@ -42,3 +42,12 @@ output "audit_bucket" {
   description = "Name of the bucket with the daily audit copy"
   value       = aws_s3_bucket.write_once["audit"].bucket
 }
+
+output "backend_login_settings" {
+  description = "What the backend needs to check a login token, under the names it reads"
+  value = {
+    TANKAPI_AUTH_ISSUER    = "https://${aws_cognito_user_pool.users.endpoint}"
+    TANKAPI_AUTH_JWKS_URL  = "https://${aws_cognito_user_pool.users.endpoint}/.well-known/jwks.json"
+    TANKAPI_AUTH_CLIENT_ID = aws_cognito_user_pool_client.spa.id
+  }
+}

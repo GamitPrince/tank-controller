@@ -5,6 +5,17 @@ mock_provider "aws" {
     defaults = { arn = "arn:aws:iam::123456789012:role/another" }
   }
 
+  mock_resource "aws_cognito_user_pool" {
+    defaults = {
+      id  = "ap-south-1_pool1"
+      arn = "arn:aws:cognito-idp:ap-south-1:123456789012:userpool/ap-south-1_pool1"
+    }
+  }
+
+  mock_resource "aws_lambda_function" {
+    defaults = { arn = "arn:aws:lambda:ap-south-1:123456789012:function:trigger" }
+  }
+
   override_resource {
     target = aws_iam_role.iot_sqs_role
     values = { arn = "arn:aws:iam::123456789012:role/rule" }

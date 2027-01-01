@@ -131,11 +131,14 @@ aws cognito-idp update-user-pool --user-pool-id <pool-id> \
   --lambda-config 'PreTokenGenerationConfig={LambdaArn=<lambda-arn>,LambdaVersion="V2_0"}' \
   --region ap-southeast-2
 
-# 6. App client
+# 6. App client. Corrected in S-199: without --write-attributes, users may change every field,
+#    also custom:customer_id, and so read another customer's data. Never leave it out.
 aws cognito-idp create-user-pool-client --user-pool-id <pool-id> \
   --client-name tank-ai-spa \
   --no-generate-secret \
   --explicit-auth-flows ALLOW_USER_SRP_AUTH ALLOW_REFRESH_TOKEN_AUTH \
+  --write-attributes name \
+  --read-attributes email email_verified name custom:customer_id \
   --region ap-southeast-2
 # Record CLIENT_ID from the response.
 

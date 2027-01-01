@@ -102,7 +102,7 @@ On 1 Jan 2027, on a Windows PC with PostgreSQL 18.6 and TimescaleDB 2.30.0.
 | A real SIGTERM in WSL, with somewhat older libraries than ours, because its Python is older | The process finished its ten messages, left the other two in the queue and ended with code 0 |
 | The same as the first process of its own namespace | The same. Without the listener it ignored the signal and had to be killed |
 | 150 staff requests at once against a real server on PostgreSQL | With 3 connections alone, requests failed after 30 s. With the turns, 100 at once are all answered, now a test on both databases |
-| 17 rules broken on purpose, one at a time | 16 times a test failed. The connection kept free for audit entries made no difference in the test, because giving the connection back early already solves the common case |
+| 16 rules broken on purpose, one at a time | 15 times the tests failed. The connection kept free for audit entries made no difference in the test, because giving the connection back early already solves the common case |
 
 **Checked for the write-once bucket:** S3 wants a checksum with every object under a lock, and our version of the AWS library sends one. The real bucket was not tried.
 
