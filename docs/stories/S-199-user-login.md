@@ -32,7 +32,7 @@ Phase 1, read-only for plant data. People sign in to look at data. Nothing is se
 | Deletion | Live is protected |
 | Customer | The field `custom:customer_id`, text of 1 to 18 digits, the same length the backend accepts |
 | Groups | `operator`, `maintenance`, `admin`, `service` |
-| App client | `tank-ai-spa-<environment>`, no secret. Access token 1 hour, refresh token 30 days |
+| App client | `tank-ai-spa-<environment>`, no secret. Access token 1 hour, refresh token 12 hours (30 days until [S-206](S-206-login-times.md)) |
 | Trigger | `tank-ai-pre-token-<environment>`, the function of S-113 unchanged, Python 3.12 as in the backend's image |
 | Trigger's log | 14 days in test, 90 in live |
 
@@ -42,7 +42,7 @@ Phase 1, read-only for plant data. People sign in to look at data. Nothing is se
 
 1. **Nobody resets a forgotten password alone; an administrator does it.** By AWS's description, a user whose only contact is an email address cannot complete the sign-in when a second factor is required and that address is also the way to recover the password. That would be every new user in live.
 2. **Users cannot change their email address either.** It is their login name. An administrator changes it.
-3. **The refresh token lasts 30 days,** AWS's default, which S-113 had too. It is no way around a block: a blocked user gets no new access token, so the access ends within the hour.
+3. **The refresh token lasted 30 days,** AWS's default, which S-113 had too. Since [S-206](S-206-login-times.md) it lasts 12 hours, each renewal gives a new one, and each step of a sign-in may take 15 minutes. It is no way around a block: a blocked user gets no new access token, so the access ends within the hour.
 
 **The backend's settings** come out as `backend_login_settings`, under the names that `auth.py` reads. Step 6 hands them to the containers.
 

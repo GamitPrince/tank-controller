@@ -88,7 +88,8 @@ resource "aws_cognito_user_pool_client" "spa" {
   user_pool_id    = aws_cognito_user_pool.users.id
   generate_secret = false
 
-  explicit_auth_flows           = ["ALLOW_USER_SRP_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
+  # Without ALLOW_REFRESH_TOKEN_AUTH: AWS does not allow it together with the rotation below.
+  explicit_auth_flows           = ["ALLOW_USER_SRP_AUTH"]
   prevent_user_existence_errors = "ENABLED"
   enable_token_revocation       = true
 
@@ -97,14 +98,25 @@ resource "aws_cognito_user_pool_client" "spa" {
   write_attributes = ["name"]
   read_attributes  = ["email", "email_verified", "name", local.customer_field]
 
+  # Minutes for each step of a sign-in. AWS's 3 are too short to set up an authenticator app.
+  auth_session_validity = 15
+
   # The backend does not ask Cognito, so a blocked user's token works until it ends.
+  # The refresh token ends the login 12 hours after the sign-in; a renewal does not extend that.
   access_token_validity  = 1
   id_token_validity      = 1
-  refresh_token_validity = 30
+  refresh_token_validity = 12
   token_validity_units {
     access_token  = "hours"
     id_token      = "hours"
-    refresh_token = "days"
+    refresh_token = "hours"
+  }
+
+  # Each renewal gives a new refresh token. The old one works a little longer, in case the
+  # answer got lost.
+  refresh_token_rotation {
+    feature                    = "ENABLED"
+    retry_grace_period_seconds = 60
   }
 }
 
