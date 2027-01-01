@@ -7,6 +7,9 @@ if none are set.
 ``POST /v1/plants/{plant_id}/limits`` and ``POST /v1/tanks/{tank_id}/limits``
 set the limits from now on. The backend enforces these on ingest and returns
 429 (Too Many Requests) when exceeded.
+
+Every role of the customer may read the limits. Only its admin may set them (S-203): ADR-0008
+decision 3 gives settings to the admin, and operator and maintenance read.
 """
 
 from typing import Annotated
@@ -15,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from tankapi.auth import Caller, require_caller
+from tankapi.auth import Caller, Role, require_caller
 from tankapi.db import PlantRow, TankRow
 from tankapi.limits import (
     get_plant_limits,
@@ -65,6 +68,7 @@ def set_limits(
     body: LimitsRequest,
 ) -> LimitsResponse:
     """Set quota limits for a plant."""
+    _require_admin(caller)
     _require_plant_access(session, caller, plant_id)
     set_plant_limits(session, plant_id, body.max_devices, body.max_records_per_day)
     session.commit()
@@ -92,11 +96,18 @@ def set_tank_limits_endpoint(
     body: LimitsRequest,
 ) -> LimitsResponse:
     """Set quota limits for a tank."""
+    _require_admin(caller)
     _require_tank_access(session, caller, tank_id)
     set_tank_limits(session, tank_id, body.max_devices, body.max_records_per_day)
     session.commit()
     limits = get_tank_limits(session, tank_id)
     return LimitsResponse(**limits)
+
+
+def _require_admin(caller: Caller) -> None:
+    """Verify the caller may change limits."""
+    if caller.role is not Role.ADMIN:
+        raise HTTPException(status_code=403, detail="Forbidden")
 
 
 def _require_plant_access(session: Session, caller: Caller, plant_id: int) -> None:

@@ -46,10 +46,10 @@ APPEND_ONLY = ["audit_entries", "alarm_events", "alarm_acknowledgements", "confi
 EXPECTED: dict[str, set[str]] = {
     "alembic_version": set(),
     "customers": READ,
-    "plants": READ,
-    "tanks": READ,
-    "devices": READ,
-    "device_assignments": READ,
+    "plants": READ | {"UPDATE (limits)"},
+    "tanks": READ | {"UPDATE (limits)"},
+    "devices": ADD,
+    "device_assignments": CLOSE,
     "scan_records": ADD,
     "reading_samples": ADD,
     "untimed_readings": ADD,
@@ -65,6 +65,7 @@ SEQUENCES = {
     f"{table}_id_seq"
     for table in APPEND_ONLY
     + ["scan_records", "gap_records", "alarm_thresholds", "level_configurations"]
+    + ["device_assignments"]
 }
 NOT_IN_MODELS = {"alembic_version", "reading_minutes"}
 TABLE_ACL = (
@@ -143,7 +144,18 @@ def test_the_role_cannot_change_an_append_only_table(granted, table, change) -> 
         "TRUNCATE scan_records CASCADE",
         "UPDATE daily_scan_counts SET day_start_unix_s = 0 WHERE false",
         "DELETE FROM daily_scan_counts",
+        "INSERT INTO customers (name) VALUES ('Other Co')",
+        "UPDATE customers SET name = 'Other Co' WHERE false",
+        "INSERT INTO plants (customer_id, name) VALUES (1, 'Plant 9')",
+        "UPDATE plants SET customer_id = 2 WHERE false",
         "INSERT INTO tanks (plant_id, name) VALUES (1, 'Tank 9')",
+        "UPDATE tanks SET plant_id = 2 WHERE false",
+        "DELETE FROM tanks",
+        "UPDATE devices SET device_id = 'DEV-Z' WHERE false",
+        "DELETE FROM devices",
+        "UPDATE device_assignments SET tank_id = 2 WHERE false",
+        "UPDATE device_assignments SET valid_from_unix_s = 0 WHERE false",
+        "DELETE FROM device_assignments",
         "SELECT * FROM alembic_version",
         "CREATE TABLE extra (id integer)",
         "ALTER TABLE untimed_readings ADD COLUMN extra integer",
@@ -218,3 +230,26 @@ def test_the_backend_runs_as_the_role(granted, backend, client) -> None:  # noqa
         assert db.scalar(select(func.count()).select_from(ScanRow)) == 2
         assert db.scalar(select(func.count()).select_from(ConfigChangeRow)) == 2
         assert db.scalar(select(func.count()).select_from(AuditRow)) == 1
+
+
+@ON_POSTGRES
+def test_the_role_claims_and_moves_a_device(granted, client) -> None:  # noqa: F811
+    add(granted, TankRow(id=2, plant_id=1, name="Tank 2"))
+    admin = person("admin", 1)
+    # A new device, the same claim again, and a move.
+    for tank_id in (1, 1, 2):
+        response = client.post("/v1/devices/DEV-B/claim", json={"tank_id": tank_id}, headers=admin)
+        assert (response.status_code, response.json()["tank_id"]) == (200, tank_id)
+    with Session(granted) as db:
+        query = select(AssignmentRow).where(AssignmentRow.device_id == "DEV-B")
+        first, second = db.scalars(query.order_by(AssignmentRow.valid_from_unix_s))
+    assert (first.tank_id, first.valid_to_unix_s) == (1, second.valid_from_unix_s)
+    assert (second.tank_id, second.valid_to_unix_s) == (2, None)
+
+
+@ON_POSTGRES
+@pytest.mark.parametrize("route", ["/v1/plants/1/limits", "/v1/tanks/1/limits"])
+def test_the_role_sets_limits(client, route: str) -> None:
+    limits = {"max_devices": 5, "max_records_per_day": 90_000}
+    assert client.post(route, json=limits, headers=person("admin", 1)).status_code == 200
+    assert client.get(route, headers=person("operator", 1)).json() == limits

@@ -3,6 +3,11 @@
 A device is claimed when linked to a tank and customer. The endpoint uses the QR code (device ID)
 and tank assignment from ADR-0005 and ADR-0008. Claiming is idempotent: same device + tank twice
 succeeds both times. The assignment history is kept in device_assignments (S-073).
+
+A device on another customer's tank is refused with 403, without saying whose it is (S-203).
+Once that assignment is closed, the device can be claimed: the readings of its time stay with
+the earlier customer. Of two claims at the same time one wins: the database allows one open
+assignment per device, and the other claim changes nothing and gets 409.
 """
 
 from __future__ import annotations
@@ -12,6 +17,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from tankapi.auth import Caller, Role, require_caller
@@ -21,8 +28,14 @@ from tankapi.session import SessionDependency
 HTTP_OK = 200
 HTTP_NOT_FOUND = 404
 HTTP_FORBIDDEN = 403
+HTTP_CONFLICT = 409
 NOT_FOUND = "not found"
 FORBIDDEN = "forbidden"
+SAME_TIME = "claimed at the same time; try again"
+
+
+class HeldByAnotherCustomerError(Exception):
+    """The device is on a tank of another customer."""
 
 
 class ClaimRequest(BaseModel):
@@ -66,6 +79,8 @@ def claim_device(
 
     Raises:
         ValueError: If tank does not exist or customer does not own it.
+        HeldByAnotherCustomerError: If the device is on another customer's tank now.
+        IntegrityError: If another claim of the device was stored meanwhile.
     """
     # Verify tank exists and belongs to customer.
     tank = (
@@ -78,36 +93,14 @@ def claim_device(
         msg = f"Tank {tank_id} not found or not owned by customer {customer_id}"
         raise ValueError(msg)
 
-    # Create device if it doesn't exist.
-    device = session.query(DeviceRow).filter(DeviceRow.device_id == device_id).first()
-    if not device:
-        device = DeviceRow(device_id=device_id)
-        session.add(device)
-
-    # Check for existing open assignment to the same tank.
-    existing = (
-        session.query(AssignmentRow)
-        .filter(
-            AssignmentRow.device_id == device_id,
-            AssignmentRow.tank_id == tank_id,
-            AssignmentRow.valid_to_unix_s.is_(None),
-        )
-        .first()
-    )
-    if existing:
+    old = _open_assignment(session, device_id, customer_id)
+    if old and old.tank_id == tank_id:
         # Already claimed to this tank; idempotent success.
-        session.flush()
         return {"device_id": device_id, "tank_id": tank_id}
 
-    # Check for existing open assignment to a different tank; close it.
-    old = (
-        session.query(AssignmentRow)
-        .filter(
-            AssignmentRow.device_id == device_id,
-            AssignmentRow.valid_to_unix_s.is_(None),
-        )
-        .first()
-    )
+    if session.get(DeviceRow, device_id) is None:
+        session.add(DeviceRow(device_id=device_id))
+        session.flush()
 
     # Create new assignment with a time strictly after any old assignment.
     # If closing an old assignment, ensure valid_to_unix_s > valid_from_unix_s.
@@ -129,6 +122,26 @@ def claim_device(
     return {"device_id": device_id, "tank_id": tank_id}
 
 
+def _open_assignment(session: Session, device_id: str, customer_id: int) -> AssignmentRow | None:
+    """The device's assignment without an end, refused if it is another customer's.
+
+    One query gives the row and its customer, so the row that a move closes is the one checked.
+    """
+    query = (
+        select(AssignmentRow, PlantRow.customer_id)
+        .join(TankRow, TankRow.id == AssignmentRow.tank_id)
+        .join(PlantRow, PlantRow.id == TankRow.plant_id)
+        .where(AssignmentRow.device_id == device_id, AssignmentRow.valid_to_unix_s.is_(None))
+    )
+    found = session.execute(query).one_or_none()
+    if found is None:
+        return None
+    assignment, holder_id = found
+    if holder_id != customer_id:
+        raise HeldByAnotherCustomerError
+    return assignment
+
+
 @router.post("/devices/{device_id}/claim", status_code=HTTP_OK)
 def claim(
     session: SessionDependency,
@@ -146,3 +159,7 @@ def claim(
         return ClaimResponse(**result)
     except ValueError as e:
         raise HTTPException(HTTP_NOT_FOUND, str(e)) from e
+    except HeldByAnotherCustomerError as e:
+        raise HTTPException(HTTP_FORBIDDEN, FORBIDDEN) from e
+    except IntegrityError as e:
+        raise HTTPException(HTTP_CONFLICT, SAME_TIME) from e
