@@ -32,7 +32,7 @@ export function Notice({ text }: { text: string }): JSX.Element {
 /** The way out of a step that somebody does not want or cannot finish. */
 export function BackButton({ onBack }: { onBack: () => void }): JSX.Element {
   return (
-    <Button className="mt-sm w-full" onClick={onBack}>
+    <Button className="mt-sm w-full opacity-100" onClick={onBack}>
       {BACK}
     </Button>
   );
@@ -82,7 +82,14 @@ export default function StepForm({
   return (
     <Card title={title}>
       {message && <Notice text={message} />}
-      <form ref={form} noValidate onSubmit={handleSubmit} className="space-y-md">
+      <form
+        ref={form}
+        noValidate
+        onSubmit={handleSubmit}
+        // What was missing may be there now.
+        onInput={() => setMissing(null)}
+        className="space-y-md"
+      >
         {children}
         {/* Not disabled while it waits, because that would take the focus away. */}
         <Button type="submit" variant="primary" aria-disabled={busy} className="w-full">

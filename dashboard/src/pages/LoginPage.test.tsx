@@ -62,6 +62,8 @@ describe('email and password', () => {
     await press('Sign in');
     expect(screen.getByRole('alert')).toHaveTextContent(SIGN_IN.incomplete);
     expect(cognito.requests).toHaveLength(0);
+    await type(passwordField(), 'x');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('sends nothing twice while a request runs', async () => {
@@ -106,10 +108,10 @@ describe('email and password', () => {
   it('shows the typed password only on request', async () => {
     open();
     expect(passwordField()).toHaveAttribute('type', 'password');
-    await press('Show password');
+    await press('Show: Password');
     expect(passwordField()).toHaveAttribute('type', 'text');
     expect(passwordField()).toHaveAttribute('spellcheck', 'false');
-    await press('Hide password');
+    await press('Hide: Password');
     expect(passwordField()).toHaveAttribute('type', 'password');
   });
 });

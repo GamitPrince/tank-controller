@@ -42,7 +42,7 @@ export default function TextField({ label, type = 'text', ...rest }: TextFieldPr
           <button
             type="button"
             onClick={(): void => setShown(!isShown)}
-            aria-label={`${isShown ? HIDE : SHOW} ${label.toLowerCase()}`}
+            aria-label={`${isShown ? HIDE : SHOW}: ${label}`}
             className="text-ink absolute right-0 top-0 flex h-14 items-center gap-2 px-4 text-sm font-medium"
           >
             <Icon size={20} aria-hidden />
