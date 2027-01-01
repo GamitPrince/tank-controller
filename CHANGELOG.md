@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- The backend's safes, logs and roles as Terraform files (S-201, second half of step 5 of S-196). Two empty safes wait for the database logins; Terraform never knows a value. Each of the five parts has its own log and exactly the rights it needs: seven small roles replace the one that could read the queue and write both buckets. `infrastructure/README.md` says how to fill the safes. Nothing is deployed.
+
 - The backend's network as Terraform files (S-200, first half of step 5 of S-196). **Nothing accepts a connection from the internet:** the load balancer is private, the web API accepts only the load balancer, and the other parts accept nobody. The containers have a way out without a NAT gateway, and reach the two buckets inside AWS. Nothing is deployed.
 
 - The user login as Terraform files (S-199, step 4 of S-196): the Cognito user pool, the four groups, the app client, and the trigger that puts the customer's number into the token. Only an administrator creates users, and the second factor is required in live. **Users can change their name and nothing else:** S-113's command let them change their own customer, and so read another customer's data; it is corrected. A test checks this, and another runs the trigger and the backend's token check together. `infrastructure/README.md` says how to create a user by hand. Nothing is deployed.

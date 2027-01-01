@@ -4,7 +4,7 @@ The cloud setup on AWS as Terraform files (ADR-0007, ADR-0009). **Nothing here h
 
 | Path | What it is |
 |---|---|
-| `terraform/` | The Terraform files: the way from a device to the queue, and the buckets for the raw archive and the audit copy (design: [S-191](../docs/stories/S-191-aws-data-path.md)), the user login ([S-199](../docs/stories/S-199-user-login.md)), and the backend's network ([S-200](../docs/stories/S-200-network.md)) |
+| `terraform/` | The Terraform files: the way from a device to the queue, and the buckets for the raw archive and the audit copy (design: [S-191](../docs/stories/S-191-aws-data-path.md)), the user login ([S-199](../docs/stories/S-199-user-login.md)), the backend's network ([S-200](../docs/stories/S-200-network.md)), and its safes, logs and roles ([S-201](../docs/stories/S-201-safes-logs-roles.md)) |
 | `terraform/tests/` | Terraform's own tests, with a mocked AWS |
 | `check.sh` | The check below |
 | `bootstrap-state.sh` | Runs first in a new account: sets the budget alert, then makes the bucket for Terraform's state |
@@ -97,6 +97,23 @@ A user can change their own name and nothing else. In live, everybody needs an a
 **Never add an app client without a list of the fields that users may change** (`write_attributes`), and never put `custom:customer_id` on that list. AWS otherwise lets users change their own customer.
 
 `terraform output backend_login_settings` shows what the backend needs to check the tokens.
+
+## The safes for the database logins
+
+Terraform makes two empty safes in AWS Secrets Manager. The tech lead types the values, in the AWS console under Secrets Manager, as key/value pairs with exactly these five names:
+
+| Name | `tank-ai-database-app-<environment>` | `tank-ai-database-owner-<environment>` |
+|---|---|---|
+| `host`, `port`, `database` | From Tiger Cloud | The same |
+| `user` | `tankapi_app` | The owner of the tables, from Tiger Cloud |
+| `password` | A long random one that you choose: plain letters, digits and signs, no umlauts or accents | From Tiger Cloud |
+
+- **Never put a value into a Terraform file, a `.tfvars` file or an issue.** Terraform would write it into the plan and the state.
+- No container starts while the safe it needs is empty.
+- **To change a password:** for the owner, change it in Tiger Cloud first. Save the new value in the safe. For `tankapi_app`, then run the database step, which sets it in the database. Restart the containers: they read a safe only when they start.
+- A deleted safe can be brought back for 30 days, and its name stays taken for that time.
+
+Each part of the backend writes its own log, `/ecs/tank-ai-<part>-<environment>` in CloudWatch.
 
 ## Who reaches the backend
 
