@@ -97,11 +97,11 @@ def test_every_table_has_a_grant_decision() -> None:
     assert all(table in script for table, rights in EXPECTED.items() if rights)
 
 
-def held(db: Connection) -> dict[str, set[str]]:
+def held(db: Connection, role: str = ROLE) -> dict[str, set[str]]:
     rights: dict[str, set[str]] = {}
-    for table, privilege in db.execute(text(TABLE_ACL), {"role": ROLE}):
+    for table, privilege in db.execute(text(TABLE_ACL), {"role": role}):
         rights.setdefault(table, set()).update({privilege} - {None})
-    for table, column, privilege in db.execute(text(COLUMN_ACL), {"role": ROLE}):
+    for table, column, privilege in db.execute(text(COLUMN_ACL), {"role": role}):
         rights[table].add(f"{privilege} ({column})")
     return rights
 

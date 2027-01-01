@@ -1,7 +1,7 @@
 # S-196: The backend on AWS, as code
 
 - **Story ID:** S-196 (issue #417). Points: 1 for this story, about 13 with the five that follow.
-- **Status:** approved by the tech lead on 31 Dec 2026, with all recommendations below. S-196 is built; steps 2 to 6 follow
+- **Status:** approved by the tech lead on 31 Dec 2026, with all recommendations below. S-196 and step 2 ([S-197](S-197-database-step.md)) are built; steps 3 to 6 follow
 - **Component:** `infrastructure/` and backend (`backend/`). Title scope `dashboard`, as in S-191 to S-194
 - **Review flags:** one approval from a collaborator other than the author. Not a safety path; `interfaces/` is not changed. `.github/` only in step 2, one workflow, named below.
 

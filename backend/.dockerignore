@@ -10,4 +10,3 @@ requirements-dev.txt
 ci.sh
 coverage.xml
 .coverage
-migrations/
