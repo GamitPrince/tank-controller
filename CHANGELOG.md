@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- The dashboard is prepared for a real login (S-204, the first of five steps in `docs/stories/S-204-login-page.md`). In the new mode `login`, one build works in test and live: what differs comes from `/config.json` beside the page, and without a valid file the page says that it is not set up. The dashboard asks for the current token before every request, renews a refused one once and repeats the request once. `npm run build` refuses a fixed token and the mode `http`. The sign-in itself is not built yet, and nothing is deployed.
+
 - The backend's services and daily jobs as Terraform files (S-205, second half of the last step of S-196). The web API and the one queue consumer run all the time, and a schedule starts the audit copy and the trim every day. `switched_on = false` removes everything that costs by the hour, and `paused = true` stops the backend for an update with a migration. AWS goes back to the old version if a new one does not start. `infrastructure/README.md` has the steps. Nothing is deployed.
 
 - The backend's five containers as Terraform files (S-202, first half of the last step of S-196), for ECS with Fargate. Each part gets exactly the settings its code asks for, which a test compares with the code, and its database login from a safe. The image is named by its checksum, and a tag is refused. `infrastructure/README.md` says how to run the database step. ADR-0007 is amended: Fargate, the database login, the one unencrypted connection inside our own network, and the cost. Nothing is deployed.

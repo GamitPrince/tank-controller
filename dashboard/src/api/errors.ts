@@ -41,7 +41,7 @@ export class ApiError extends Error {
   }
 }
 
-const HTTP_UNAUTHORIZED = 401;
+export const HTTP_UNAUTHORIZED = 401;
 const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
 const HTTP_UNAVAILABLE = 503;

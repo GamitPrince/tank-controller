@@ -15,7 +15,8 @@ import {
   type ReadingMinuteWire,
   type ReadingMinutesWire,
 } from './adapt';
-import { ApiError, kindForStatus } from './errors';
+import { ApiError, HTTP_UNAUTHORIZED, kindForStatus } from './errors';
+import type { TokenSource } from './tokens';
 import type { AlarmsResponse, LatestResponse, TankApiClient } from './types';
 import type { TimeRange, TrendPoint } from '@/types/index';
 
@@ -27,8 +28,8 @@ export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 export interface HttpClientOptions {
   /** Prefix for every request; empty means the page's own origin (the dev proxy). */
   baseUrl: string;
-  /** The access token sent as `Authorization: Bearer`. */
-  token: string;
+  /** Gives the access token sent as `Authorization: Bearer`. */
+  tokens: TokenSource;
   fetch?: FetchLike;
   /** Returns the current time in Unix ms; injected so a test can fix the clock. */
   now?: () => number;
@@ -60,19 +61,54 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
   const send: FetchLike = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
   const now = options.now ?? ((): number => Date.now());
 
-  async function getJson<T>(path: string, query: Query = {}): Promise<T> {
-    const search = new URLSearchParams(query).toString();
-    const url = `${options.baseUrl}${path}${search ? `?${search}` : ''}`;
-    let response: Response;
+  const { tokens } = options;
+  let renewal: { refused: string; result: Promise<string | null> } | null = null;
+
+  /** One renewal for each refused token, however many requests it was refused for. */
+  function renewOnce(refused: string): Promise<string | null> {
+    if (renewal?.refused !== refused) {
+      const result = tokens.renew(refused);
+      renewal = { refused, result };
+      // One that failed, for example offline, may be tried again.
+      result.catch(() => {
+        if (renewal?.result === result) renewal = null;
+      });
+    }
+    return renewal.result;
+  }
+
+  async function get(url: string, token: string): Promise<Response> {
     try {
-      response = await send(url, {
+      return await send(url, {
         method: 'GET',
-        headers: { Authorization: `Bearer ${options.token}`, Accept: 'application/json' },
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
         cache: 'no-store',
       });
     } catch {
       throw new ApiError('network');
     }
+  }
+
+  /** Sends the request, and after a 401 once more with a renewed token. */
+  async function getSignedIn(url: string): Promise<Response> {
+    const token = await tokens.current();
+    const response = await get(url, token);
+    if (response.status !== HTTP_UNAUTHORIZED) return response;
+
+    const renewed = await renewOnce(token);
+    if (renewed === null) {
+      tokens.ended(token);
+      return response;
+    }
+    const second = await get(url, renewed);
+    if (second.status === HTTP_UNAUTHORIZED) tokens.ended(renewed);
+    return second;
+  }
+
+  async function getJson<T>(path: string, query: Query = {}): Promise<T> {
+    const search = new URLSearchParams(query).toString();
+    const url = `${options.baseUrl}${path}${search ? `?${search}` : ''}`;
+    const response = await getSignedIn(url);
     if (!response.ok) throw new ApiError(kindForStatus(response.status), response.status);
     try {
       return (await response.json()) as T;

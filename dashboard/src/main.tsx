@@ -1,16 +1,8 @@
-import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
-import App from './App';
+import { start } from './start';
 import './index.css';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('No #root element to mount the dashboard in');
 
-ReactDOM.createRoot(rootElement).render(
-  <React.StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
-  </React.StrictMode>,
-);
+void start(ReactDOM.createRoot(rootElement), import.meta.env.VITE_API_MODE);

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ConfigError,
   configFromEnv,
   createClient,
   HTTP_POLL_INTERVAL_MS,
@@ -8,12 +7,21 @@ import {
 } from './client';
 import { plants as fixturePlants } from './fixtures';
 import { mockClient } from './mock';
+import { ConfigError, type RuntimeConfig } from './runtimeConfig';
+import { signedOut } from './tokens';
 
 const HTTP_ENV = {
   VITE_API_MODE: 'http',
   VITE_API_TOKEN: 'local-test-token',
   VITE_TANK_ID: '12',
   VITE_DEVICE_ID: 'frdm-pilot-0001',
+};
+
+const RUNTIME: RuntimeConfig = {
+  userPoolId: 'test-pool',
+  userPoolClientId: 'test-client',
+  tankId: '7',
+  deviceId: 'frdm-test-0007',
 };
 
 describe('configFromEnv', () => {
@@ -25,14 +33,14 @@ describe('configFromEnv', () => {
     expect(createClient(config)).toBe(mockClient);
   });
 
-  it('builds http mode around the one configured tank', () => {
+  it('builds http mode around the one configured tank', async () => {
     const config = configFromEnv({ ...HTTP_ENV, VITE_API_BASE_URL: ' http://127.0.0.1:8000 ' });
     expect(config).toMatchObject({
       mode: 'http',
       baseUrl: 'http://127.0.0.1:8000',
-      token: 'local-test-token',
       pollIntervalMs: HTTP_POLL_INTERVAL_MS,
     });
+    await expect(config.tokens.current()).resolves.toBe('local-test-token');
     expect(config.plants).toHaveLength(1);
     expect(config.plants[0].tanks).toEqual([
       { id: '12', name: 'Tank 12', deviceId: 'frdm-pilot-0001' },
@@ -56,6 +64,23 @@ describe('configFromEnv', () => {
       expect(() => configFromEnv({ ...HTTP_ENV, [name]: ' ' })).toThrow(name);
     },
   );
+
+  it('takes the tank of login mode from /config.json, and starts with nobody signed in', () => {
+    const config = configFromEnv({ VITE_API_MODE: 'login' }, RUNTIME);
+    expect(config).toMatchObject({ mode: 'login', baseUrl: '', pollIntervalMs: HTTP_POLL_INTERVAL_MS });
+    expect(config.plants.map((plant) => plant.tanks)).toEqual([
+      [{ id: '7', name: 'Tank 7', deviceId: 'frdm-test-0007' }],
+    ]);
+    expect(config.tokens).toBe(signedOut);
+    expect(createClient(config)).not.toBe(mockClient);
+  });
+
+  it('stops login mode without /config.json, or with a fixed token', () => {
+    expect(() => configFromEnv({ VITE_API_MODE: 'login' })).toThrow('/config.json');
+    expect(() =>
+      configFromEnv({ VITE_API_MODE: 'login', VITE_API_TOKEN: 'local-test-token' }, RUNTIME),
+    ).toThrow('VITE_API_TOKEN');
+  });
 
   it('refuses an unknown mode', () => {
     expect(() => configFromEnv({ VITE_API_MODE: 'live' })).toThrow(ConfigError);
