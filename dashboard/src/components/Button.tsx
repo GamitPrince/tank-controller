@@ -8,7 +8,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const EMPHASIS = {
-  default: 'text-ink border-edge font-medium border opacity-80 hover:opacity-100',
+  default: 'text-ink border-edge font-medium border',
   selected: 'text-ink border-edge font-semibold border-2',
   primary: 'surface-ink min-h-14 text-lg font-semibold',
 };
@@ -29,7 +29,7 @@ export default function Button({
     <button
       type="button"
       aria-pressed={variant === 'selected' ? true : undefined}
-      className={`touch-target rounded-md px-md py-sm transition-opacity ${EMPHASIS[variant]} ${className}`}
+      className={`touch-target rounded-md px-md py-sm ${EMPHASIS[variant]} ${className}`}
       {...rest}
     >
       {children}

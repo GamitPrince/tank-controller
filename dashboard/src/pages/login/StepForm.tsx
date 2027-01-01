@@ -32,7 +32,7 @@ export function Notice({ text }: { text: string }): JSX.Element {
 /** The way out of a step that somebody does not want or cannot finish. */
 export function BackButton({ onBack }: { onBack: () => void }): JSX.Element {
   return (
-    <Button className="mt-sm w-full opacity-100" onClick={onBack}>
+    <Button className="mt-sm w-full" onClick={onBack}>
       {BACK}
     </Button>
   );
