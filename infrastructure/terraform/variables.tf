@@ -42,6 +42,20 @@ variable "backend_image" {
   }
 }
 
+variable "switched_on" {
+  description = "false leaves no container, load balancer, public address or schedule. Queues, buckets, users and safes stay"
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "paused" {
+  description = "true stops the web API, the consumer and the daily jobs while the database step runs"
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "cost_center" {
   description = "Cost center tag for resource billing"
   type        = string

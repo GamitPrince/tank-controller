@@ -20,6 +20,14 @@ mock_provider "aws" {
     defaults = { arn = "arn:aws:elasticloadbalancing:ap-south-1:123456789012:loadbalancer/app/x/1" }
   }
 
+  mock_resource "aws_ecs_cluster" {
+    defaults = { arn = "arn:aws:ecs:ap-south-1:123456789012:cluster/x" }
+  }
+
+  mock_resource "aws_ecs_task_definition" {
+    defaults = { arn = "arn:aws:ecs:ap-south-1:123456789012:task-definition/x:1" }
+  }
+
   mock_resource "aws_lb_target_group" {
     defaults = { arn = "arn:aws:elasticloadbalancing:ap-south-1:123456789012:targetgroup/x/1" }
   }
@@ -32,6 +40,7 @@ variables {
 
   device_ca_certificate = "-----BEGIN CERTIFICATE-----made up"
   backend_image         = "ghcr.io/gamitprince/tank-controller/backend@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  switched_on           = true
 }
 
 run "only_the_load_balancer_reaches_the_web_api_and_nobody_the_rest" {
