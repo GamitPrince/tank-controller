@@ -1,8 +1,17 @@
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  /** `selected` marks the active choice in a group, such as a time range. */
-  variant?: 'default' | 'selected';
+  /**
+   * `selected` marks the active choice in a group, such as a time range.
+   * `primary` is the one thing to press on a screen, 56 px high.
+   */
+  variant?: 'default' | 'selected' | 'primary';
   children: React.ReactNode;
 }
+
+const EMPHASIS = {
+  default: 'text-ink border-edge font-medium border opacity-80 hover:opacity-100',
+  selected: 'text-ink border-edge font-semibold border-2',
+  primary: 'surface-ink min-h-14 text-lg font-semibold',
+};
 
 /**
  * Buttons stay neutral: colour on this dashboard means something is wrong, so
@@ -16,16 +25,11 @@ export default function Button({
   children,
   ...rest
 }: ButtonProps): JSX.Element {
-  const emphasis =
-    variant === 'selected'
-      ? 'font-semibold border-2'
-      : 'font-medium border opacity-80 hover:opacity-100';
-
   return (
     <button
       type="button"
       aria-pressed={variant === 'selected' ? true : undefined}
-      className={`text-ink border-edge touch-target rounded-md px-md py-sm transition-opacity ${emphasis} ${className}`}
+      className={`touch-target rounded-md px-md py-sm transition-opacity ${EMPHASIS[variant]} ${className}`}
       {...rest}
     >
       {children}

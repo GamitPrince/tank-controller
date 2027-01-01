@@ -5,7 +5,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import OverviewPage from './OverviewPage';
 import LiveMonitoringPage from './LiveMonitoringPage';
 import AlarmsPage from './AlarmsPage';
-import LoginPage from './LoginPage';
 import DashboardLayout from '@/layouts/DashboardLayout';
 import { ThemeProvider } from '@/theme/ThemeContext';
 import { plants } from '@/api/fixtures';
@@ -17,7 +16,6 @@ function renderRoute(initialRoute: string): ReturnType<typeof render> {
     <ThemeProvider>
       <MemoryRouter initialEntries={[initialRoute]}>
         <Routes>
-          <Route path="/login" element={<LoginPage />} />
           <Route element={<DashboardLayout />}>
             <Route path="/overview" element={<OverviewPage />} />
             <Route path="/live-monitoring" element={<LiveMonitoringPage />} />
@@ -109,30 +107,5 @@ describe('AlarmsPage', () => {
     // Two cleared alarms in the fixture are not acknowledged, so more than
     // one row says so.
     expect(screen.getAllByText('Not acknowledged').length).toBeGreaterThan(0);
-  });
-});
-
-describe('LoginPage', () => {
-  it('opens the dashboard without collecting a credential', () => {
-    renderRoute('/login');
-
-    expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Open the dashboard' })).toBeInTheDocument();
-  });
-
-  it('navigates to the overview page on continue', async () => {
-    render(
-      <ThemeProvider>
-        <MemoryRouter initialEntries={['/login']}>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/overview" element={<div>Overview reached</div>} />
-          </Routes>
-        </MemoryRouter>
-      </ThemeProvider>,
-    );
-
-    await userEvent.click(screen.getByRole('button', { name: 'Open the dashboard' }));
-    expect(screen.getByText('Overview reached')).toBeInTheDocument();
   });
 });
