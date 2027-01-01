@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- The dashboard knows who is signed in, or how far a sign-in has come (S-210, second half of the second step of S-204), but no screen shows it yet. A token that the backend refuses is renewed once. Without a network a person stays signed in. Signing out clears everything first, and no late answer brings a login back. Role and customer are read by the same rule as in the backend, only for drawing the screen.
+
 - The dashboard can sign in with Cognito (S-207, first half of the second step of S-204), but no screen uses it yet. It proves the password without sending it, and knows the new password at the first login, the setup of the authenticator app and its code. It renews the login a minute before it ends, and keeps it in memory only. AWS's library for this, `amazon-cognito-identity-js` 10.1.0, is used in one file. Tested against a simulated Cognito only. `dashboard/package-lock.json` is now in the repository, and CI installs exactly what it says.
 
 - The times of a login in the Terraform files (S-206, from question 6 of S-204). Each step of a sign-in may take 15 minutes instead of AWS's 3, so a new user can set up the authenticator app. A login ends 12 hours after the sign-in instead of 30 days. Each renewal gives a new refresh token, and the old one works for 60 more seconds. The app client no longer allows `ALLOW_REFRESH_TOKEN_AUTH`, which AWS does not accept together with that. Nothing is deployed.
