@@ -13,16 +13,10 @@ set -euo pipefail
 log() { echo "==> $*"; }
 
 install_dependencies() {
-  # npm ci needs package-lock.json, which is committed, and installs exactly
-  # what it pins. Fall back to npm install so a fresh clone without a lockfile
-  # still builds.
-  if [ -f package-lock.json ]; then
-    log "Installing dependencies from package-lock.json"
-    npm ci
-  else
-    log "No package-lock.json; installing from package.json"
-    npm install
-  fi
+  # Exactly the versions in package-lock.json, which is in the repository (S-207).
+  # npm ci stops when that file is missing or does not fit package.json.
+  log "Installing dependencies from package-lock.json"
+  npm ci
 }
 
 type_check() {
