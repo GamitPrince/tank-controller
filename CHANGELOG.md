@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- Device claims and limits are recorded, and the device limit counts (S-209). Every claim and move of a device and every change of a plant's or tank's limits is written to the change log `config_changes` with who, when and the values before and after; if that fails, the change is not made. A tank's history shows them. A claim that would put more devices on a plant or tank than its limit allows is refused with 409; devices already there stay. Migration 0019: run `python -m tankapi.migrate` on an existing database. Nothing was deployed.
+
 - The times of a login in the Terraform files (S-206, from question 6 of S-204). Each step of a sign-in may take 15 minutes instead of AWS's 3, so a new user can set up the authenticator app. A login ends 12 hours after the sign-in instead of 30 days. Each renewal gives a new refresh token, and the old one works for 60 more seconds. The app client no longer allows `ALLOW_REFRESH_TOKEN_AUTH`, which AWS does not accept together with that. Nothing is deployed.
 
 - The dashboard is prepared for a real login (S-204, the first of five steps in `docs/stories/S-204-login-page.md`). In the new mode `login`, one build works in test and live: what differs comes from `/config.json` beside the page, and without a valid file the page says that it is not set up. The dashboard asks for the current token before every request, renews a refused one once and repeats the request once. `npm run build` refuses a fixed token and the mode `http`. The sign-in itself is not built yet, and nothing is deployed.

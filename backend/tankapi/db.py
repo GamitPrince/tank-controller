@@ -33,7 +33,8 @@ history of raised and cleared alarms (S-089): like ``audit_entries``, its
 migration's triggers refuse UPDATE and DELETE. ``alarm_acknowledgements``
 (S-092) records who acknowledged a raised event, once, and is append-only too.
 ``config_changes`` (S-101) records every change to a tank's thresholds or level
-configuration, with the values before and after; append-only as well.
+configuration, every device claim and move, and every change of limits (S-209), with the
+values before and after; append-only as well.
 
 ``daily_scan_counts`` (S-190) counts each device's scans per UTC day, in the transaction that
 stores them, for the daily limits of ``tankapi.limits``.
@@ -487,8 +488,9 @@ class AlarmAcknowledgementRow(Base):
 
 
 class ConfigChangeRow(Base):
-    """One change to a tank's alarm thresholds or level configuration, with who made it,
-    the server's time and the values before and after as JSON text. Never updated (S-101)."""
+    """One change to a tank's settings, a claim or move of a device to it, or a change of a
+    tank's or plant's limits (S-209), with who made it, the server's time and the values before
+    and after as JSON text. It has a tank or a plant, never both. Never updated (S-101)."""
 
     __tablename__ = "config_changes"
 
@@ -496,7 +498,8 @@ class ConfigChangeRow(Base):
     at_unix_ms: Mapped[int] = mapped_column(BigInteger)
     subject: Mapped[str] = mapped_column(String(SUBJECT_MAX_CHARS))
     role: Mapped[str] = mapped_column(String(ROLE_MAX_CHARS))
-    tank_id: Mapped[int] = mapped_column(ForeignKey("tanks.id"))
+    tank_id: Mapped[int | None] = mapped_column(ForeignKey("tanks.id"))
+    plant_id: Mapped[int | None] = mapped_column(ForeignKey("plants.id"))
     kind: Mapped[str] = mapped_column(String(KIND_MAX_CHARS))
     before_row_id: Mapped[int | None] = mapped_column(BigInteger)
     after_row_id: Mapped[int | None] = mapped_column(BigInteger)

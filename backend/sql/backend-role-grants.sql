@@ -26,7 +26,8 @@ GRANT SELECT ON customers, plants, tanks, devices, device_assignments TO tankapi
 GRANT INSERT ON devices, device_assignments TO tankapi_backend;
 GRANT UPDATE (valid_to_unix_s) ON device_assignments TO tankapi_backend;
 
--- The daily limits of a plant or tank (S-120, S-203): that one column and nothing else.
+-- The limits of a plant or tank (S-120, S-203): that one column and nothing else. It also lets
+-- a claim lock the plant's row while it counts the devices (S-209).
 GRANT UPDATE (limits) ON plants, tanks TO tankapi_backend;
 
 -- Records stored at ingest, never changed afterwards. reading_samples is the TimescaleDB
