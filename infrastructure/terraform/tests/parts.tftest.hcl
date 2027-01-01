@@ -31,6 +31,7 @@ variables {
   aws_account_id = "123456789012"
 
   device_ca_certificate = "-----BEGIN CERTIFICATE-----made up"
+  backend_image         = "ghcr.io/gamitprince/tank-controller/backend@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 }
 
 run "the_safes_are_empty" {
