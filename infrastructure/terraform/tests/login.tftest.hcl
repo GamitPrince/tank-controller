@@ -13,6 +13,10 @@ mock_provider "aws" {
     defaults = { arn = "arn:aws:elasticloadbalancing:ap-south-1:123456789012:targetgroup/x/1" }
   }
 
+  mock_resource "aws_cloudfront_function" {
+    defaults = { arn = "arn:aws:cloudfront::123456789012:function/x" }
+  }
+
   override_resource {
     target = aws_iam_role.pre_token
     values = { id = "trigger-role", arn = "arn:aws:iam::123456789012:role/trigger" }

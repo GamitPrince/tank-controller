@@ -56,3 +56,13 @@ output "database_step_command" {
     "--network-configuration 'awsvpcConfiguration={subnets=[${join(",", [for subnet in aws_subnet.containers : subnet.id])}],securityGroups=[${aws_security_group.backend["workers"].id}],assignPublicIp=ENABLED}'",
   ])
 }
+
+output "dashboard_address" {
+  description = "Where the dashboard opens"
+  value       = "https://${aws_cloudfront_distribution.dashboard.domain_name}"
+}
+
+output "dashboard_bucket" {
+  description = "Name of the bucket with the dashboard's page"
+  value       = aws_s3_bucket.dashboard.bucket
+}

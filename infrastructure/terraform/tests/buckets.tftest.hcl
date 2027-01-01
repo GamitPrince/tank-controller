@@ -24,6 +24,10 @@ mock_provider "aws" {
     defaults = { arn = "arn:aws:elasticloadbalancing:ap-south-1:123456789012:targetgroup/x/1" }
   }
 
+  mock_resource "aws_cloudfront_function" {
+    defaults = { arn = "arn:aws:cloudfront::123456789012:function/x" }
+  }
+
   override_resource {
     target = aws_s3_bucket.write_once["archive"]
     values = { id = "archive", arn = "arn:aws:s3:::archive" }
