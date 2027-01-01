@@ -4,12 +4,12 @@ The cloud setup on AWS as Terraform files (ADR-0007, ADR-0009). **Nothing here h
 
 | Path | What it is |
 |---|---|
-| `terraform/` | The Terraform files: the way from a device to the queue, and the buckets for the raw archive and the audit copy. The design is in [S-191](../docs/stories/S-191-aws-data-path.md) |
+| `terraform/` | The Terraform files: the way from a device to the queue, and the buckets for the raw archive and the audit copy (design: [S-191](../docs/stories/S-191-aws-data-path.md)), and the user login ([S-199](../docs/stories/S-199-user-login.md)) |
 | `terraform/tests/` | Terraform's own tests, with a mocked AWS |
 | `check.sh` | The check below |
 | `bootstrap-state.sh` | Runs first in a new account: sets the budget alert, then makes the bucket for Terraform's state |
 | `terraform-test.tfvars.example`, `terraform-prod.tfvars.example` | The settings of each environment, as templates |
-| `cognito/` | The Lambda function for the login tokens (S-113) |
+| `cognito/` | The Lambda function for the login tokens (S-113). Terraform packs it |
 
 ## Check the files
 
@@ -25,7 +25,7 @@ The `infrastructure` job in `.github/workflows/ci.yml` runs the same script on e
 
 ## Versions
 
-`terraform/.terraform.lock.hcl` fixes the exact version of the AWS provider and its checksums. To change it, run this in `terraform/` and commit the file. The second command is needed because CI runs on Linux: `init` alone records only the system it runs on, and the CI job then fails.
+`terraform/.terraform.lock.hcl` fixes the exact versions of the two providers, `aws` and `archive`, and their checksums. To change it, run this in `terraform/` and commit the file. The second command is needed because CI runs on Linux: `init` alone records only the system it runs on, and the CI job then fails.
 
 ```bash
 terraform init -backend=false -upgrade
@@ -76,6 +76,27 @@ Terraform refuses to run if the login belongs to another account than `aws_accou
 A device whose certificate was signed by our CA registers itself at its first connection. Its device ID is the common name in the certificate. The very first attempt may be refused; the device tries again by itself.
 
 **To block a device,** set its certificate to "inactive" in IoT Core. Never delete the certificate: the device would register itself again. Signing, renewing and blocking step by step: [docs/certificate-authority.md](../docs/certificate-authority.md).
+
+## Users
+
+Until there is a screen for it, the tech lead creates users by hand, in the AWS console under Cognito, user pool `tank-ai-users-<environment>`:
+
+1. Create the user with the email address as the login name, marked as verified. Let Cognito send the invitation; the temporary password in it works for 7 days.
+2. Open the user and set the field `custom:customer_id` to the customer's number, the `id` in the database table `customers`: digits only, no leading zero. **Our own staff get no number.** Check it twice: a wrong number shows the user another customer's data.
+3. Add the user to **exactly one** group: `operator`, `maintenance` or `admin` for a customer's user, `service` for our own staff, who see every customer. Without a group, or with two, the backend refuses the user.
+
+A user can change their own name and nothing else. In live, everybody needs an authenticator app and sets it up at the first login; in test it is voluntary. There is no login page yet.
+
+| What happened | What to do |
+|---|---|
+| Somebody leaves, or must be blocked | Disable the user. A token that is already out works for up to one more hour |
+| Another customer or role | Change the number or the group. It counts from the next token on, so within an hour |
+| Password forgotten | Users cannot reset it themselves, and "reset password" does not work in this pool. Set a new temporary one: `aws cognito-idp admin-set-user-password --user-pool-id <pool> --username <email> --password <temporary> --no-permanent` |
+| Phone with the authenticator app lost | `aws cognito-idp admin-delete-software-token --user-pool-id <pool> --username <email>`. The user sets up a new one at the next login |
+
+**Never add an app client without a list of the fields that users may change** (`write_attributes`), and never put `custom:customer_id` on that list. AWS otherwise lets users change their own customer.
+
+`terraform output backend_login_settings` shows what the backend needs to check the tokens.
 
 ## Messages that did not get through
 
