@@ -179,7 +179,7 @@ run "the_headers_of_every_answer" {
         "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
       ])
     ])
-    error_message = "The script rule differs from S-208. Every exception is a way in for a foreign script."
+    error_message = "The script rule differs from S-211. Every exception is a way in for a foreign script."
   }
 
   assert {
@@ -199,7 +199,7 @@ run "the_headers_of_every_answer" {
         X-Robots-Tag  = "noindex, nofollow"
       }]
     }
-    error_message = "A header differs from S-208, or a browser may keep the API's answers."
+    error_message = "A header differs from S-211, or a browser may keep the API's answers."
   }
 
   # "override" replaces what the bucket or the web API says
