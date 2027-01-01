@@ -1,14 +1,16 @@
-"""Tests for device claim flow (S-119).
+"""Tests for device claim flow (S-119, S-203).
 
 TEST DATA ONLY. Customer and tank here are made up.
 """
 
+import threading
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 
 import access_tokens
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, event, select
 from sqlalchemy.orm import Session
 
 from tankapi import auth, session
@@ -16,10 +18,15 @@ from tankapi.claim import claim_device
 from tankapi.db import AssignmentRow, CustomerRow, DeviceRow, PlantRow, TankRow
 from tankapi.main import app
 
+pytestmark = pytest.mark.postgres
+
 # Test data constants.
 CUSTOMER_ID = 10
 PLANT_ID = 100
 TANK_ID = 101
+OTHER_CUSTOMER_ID = 20
+OTHER_TANK_ID = 201
+RACE_TIMEOUT_S = 20
 
 
 def add(engine: Engine, *rows):
@@ -183,3 +190,80 @@ def test_endpoint_claim_tank_not_found(client: TestClient) -> None:
     )
 
     assert response.status_code == 404
+
+
+@pytest.fixture
+def other_site(site: Engine) -> Engine:
+    """A second customer with one tank."""
+    add(
+        site,
+        CustomerRow(id=OTHER_CUSTOMER_ID, name="OtherCorp"),
+        PlantRow(id=200, customer_id=OTHER_CUSTOMER_ID, name="Plant B"),
+        TankRow(id=OTHER_TANK_ID, plant_id=200, name="Tank 1"),
+    )
+    return site
+
+
+def claim(client: TestClient, tank_id: int, customer_id: int):
+    headers = person(customer_id=customer_id)
+    return client.post("/v1/devices/device-9/claim", headers=headers, json={"tank_id": tank_id})
+
+
+def assignments(engine: Engine) -> list[tuple[int, int, int | None]]:
+    """Tank, start and end of each assignment of device-9, oldest first."""
+    with Session(engine) as db:
+        rows = db.scalars(select(AssignmentRow).order_by(AssignmentRow.valid_from_unix_s))
+        return [(r.tank_id, r.valid_from_unix_s, r.valid_to_unix_s) for r in rows]
+
+
+def test_another_customers_device_is_refused_and_stays_where_it_is(other_site, client) -> None:
+    """403 without a word about the holder, who keeps the device (S-203)."""
+    assert claim(client, OTHER_TANK_ID, OTHER_CUSTOMER_ID).status_code == 200
+    before = assignments(other_site)
+
+    response = claim(client, TANK_ID, CUSTOMER_ID)
+
+    assert (response.status_code, response.json()) == (403, {"detail": "forbidden"})
+    assert assignments(other_site) == before
+
+
+def test_a_device_another_customer_gave_up_can_be_claimed(other_site, client) -> None:
+    """The closed assignment is not touched, so its readings stay with that customer."""
+    past = AssignmentRow(
+        device_id="device-9", tank_id=OTHER_TANK_ID, valid_from_unix_s=1_000, valid_to_unix_s=2_000
+    )
+    add(other_site, DeviceRow(device_id="device-9"))
+    add(other_site, past)
+
+    assert claim(client, TANK_ID, CUSTOMER_ID).status_code == 200
+
+    closed, current = assignments(other_site)
+    assert closed == (OTHER_TANK_ID, 1_000, 2_000)
+    assert (current[0], current[2]) == (TANK_ID, None)
+
+
+@pytest.mark.parametrize("known", [False, True])
+def test_of_two_claims_at_the_same_time_one_wins(other_site, client, known: bool) -> None:
+    """Both have read that the device is free before either writes (S-203)."""
+    if known:
+        add(other_site, DeviceRow(device_id="device-9"))
+    both_have_read = threading.Barrier(2, timeout=RACE_TIMEOUT_S)
+
+    def wait_once(db: Session, *_: object) -> None:
+        if not db.info.get("waited"):
+            db.info["waited"] = True
+            both_have_read.wait()
+
+    event.listen(Session, "before_flush", wait_once)
+    try:
+        with client, ThreadPoolExecutor(2) as pool:
+            claims = [(TANK_ID, CUSTOMER_ID), (OTHER_TANK_ID, OTHER_CUSTOMER_ID)]
+            responses = list(pool.map(lambda c: claim(client, *c), claims))
+    finally:
+        event.remove(Session, "before_flush", wait_once)
+
+    assert sorted(r.status_code for r in responses) == [200, 409]
+    [winner] = [r.json()["tank_id"] for r in responses if r.status_code == 200]
+    [loser] = [r.json() for r in responses if r.status_code == 409]
+    assert loser == {"detail": "claimed at the same time; try again"}
+    assert [(tank, end) for tank, _, end in assignments(other_site)] == [(winner, None)]

@@ -88,6 +88,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Fixed
 
+- The backend's own login can save device claims and the limits of a plant or tank (S-203). Its rights allowed only reading there, so both would have failed in the cloud; run `python -m tankapi.migrate` on an existing database. **A claim no longer takes a device from another customer:** it is refused with 403. Of two claims at the same time one wins and the other gets 409. Only the customer's admin may set limits now, not an operator or maintenance. Nothing was deployed.
+
 - Requests of our own staff could block each other when all database connections were in use, and PostgreSQL's errors quoted the row that was refused, in the log too (S-198).
 
 - The daily limit check takes the same short time in a plant of any size (S-190, migration 0018). It counted all of the plant's scans of the day for every message. Now the store keeps a count per device and day in `daily_scan_counts`, in the same transaction as the scans, and the check adds those up. The limits themselves are unchanged. The backend's database role gets the right to update that one count, so run `backend/sql/backend-role-grants.sql` after the migration.

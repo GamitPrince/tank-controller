@@ -18,8 +18,16 @@
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM tankapi_backend;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM tankapi_backend;
 
--- Ownership: read to scope every request; written by no endpoint yet (the claim flow is later).
+-- Ownership: read to scope every request. No endpoint makes or renames a customer, plant or tank.
 GRANT SELECT ON customers, plants, tanks, devices, device_assignments TO tankapi_backend;
+
+-- A device claim (S-119, S-203) adds the device if it is new, closes its open assignment and
+-- adds the next. The end is the only column of an assignment that may change.
+GRANT INSERT ON devices, device_assignments TO tankapi_backend;
+GRANT UPDATE (valid_to_unix_s) ON device_assignments TO tankapi_backend;
+
+-- The daily limits of a plant or tank (S-120, S-203): that one column and nothing else.
+GRANT UPDATE (limits) ON plants, tanks TO tankapi_backend;
 
 -- Records stored at ingest, never changed afterwards. reading_samples is the TimescaleDB
 -- hypertable (S-100): the grant reaches its chunks, existing and new.
@@ -47,6 +55,7 @@ GRANT UPDATE (valid_to_unix_s) ON alarm_thresholds, level_configurations TO tank
 -- INSERT takes the next id from the table's sequence.
 GRANT USAGE ON SEQUENCE scan_records_id_seq, gap_records_id_seq, audit_entries_id_seq,
     alarm_events_id_seq, alarm_acknowledgements_id_seq, config_changes_id_seq,
-    alarm_thresholds_id_seq, level_configurations_id_seq TO tankapi_backend;
+    alarm_thresholds_id_seq, level_configurations_id_seq, device_assignments_id_seq
+    TO tankapi_backend;
 
 -- No access: alembic_version (migrations run as the owner).
