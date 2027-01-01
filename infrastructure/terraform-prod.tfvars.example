@@ -13,3 +13,7 @@ EOT
 
 # The backend's image, named by its checksum and never by a tag (see README.md).
 backend_image = "ghcr.io/gamitprince/tank-controller/backend@sha256:REPLACE"
+
+# false: no container, load balancer, public address or schedule. Keep it so until the safes
+# are filled and the database step has run (see README.md).
+switched_on = false

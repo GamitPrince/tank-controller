@@ -162,6 +162,7 @@ run "nobody_else_gets_these_rights" {
       "aws_iam_role pre_token", "aws_iam_role_policy pre_token",
       "aws_iam_role start", "aws_iam_role_policy start",
       "aws_iam_role program", "aws_iam_role_policy program",
+      "aws_iam_role scheduler", "aws_iam_role_policy scheduler",
       "aws_iot_policy device", "aws_s3_bucket_policy write_once",
     ])
     error_message = "A role or a policy was added or removed."
