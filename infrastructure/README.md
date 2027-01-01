@@ -4,7 +4,7 @@ The cloud setup on AWS as Terraform files (ADR-0007, ADR-0009). **Nothing here h
 
 | Path | What it is |
 |---|---|
-| `terraform/` | The Terraform files: the way from a device to the queue, and the buckets for the raw archive and the audit copy (design: [S-191](../docs/stories/S-191-aws-data-path.md)), and the user login ([S-199](../docs/stories/S-199-user-login.md)) |
+| `terraform/` | The Terraform files: the way from a device to the queue, and the buckets for the raw archive and the audit copy (design: [S-191](../docs/stories/S-191-aws-data-path.md)), the user login ([S-199](../docs/stories/S-199-user-login.md)), and the backend's network ([S-200](../docs/stories/S-200-network.md)) |
 | `terraform/tests/` | Terraform's own tests, with a mocked AWS |
 | `check.sh` | The check below |
 | `bootstrap-state.sh` | Runs first in a new account: sets the budget alert, then makes the bucket for Terraform's state |
@@ -97,6 +97,10 @@ A user can change their own name and nothing else. In live, everybody needs an a
 **Never add an app client without a list of the fields that users may change** (`write_attributes`), and never put `custom:customer_id` on that list. AWS otherwise lets users change their own customer.
 
 `terraform output backend_login_settings` shows what the backend needs to check the tokens.
+
+## Who reaches the backend
+
+Nobody from outside: the load balancer is private, and the containers accept no connection from the internet, although they have a public address for the way out. To keep it so, **never add a rule that lets something in** to `network.tf` without the tech lead's decision; a test fails then.
 
 ## Messages that did not get through
 
