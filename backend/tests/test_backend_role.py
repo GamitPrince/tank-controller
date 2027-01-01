@@ -215,12 +215,14 @@ def test_the_backend_runs_as_the_role(granted, backend, client) -> None:  # noqa
     minutes = {"start_time": start.isoformat(), "end_time": start.replace(hour=23).isoformat()}
     assert client.post("/v1/alarms/1/acknowledgement", json={}, headers=operator).status_code == 201
     reads = [
+        client.get("/v1/plants", headers=operator),
         client.get("/v1/tanks/1/alarms", params=window, headers=operator),
         client.get("/v1/devices/DEV-A/latest", headers=operator),
         client.get("/v1/devices/DEV-A/readings", params=window | {"signal": RADAR}, headers=admin),
         client.get("/v1/tanks/1/readings/minutes", params=minutes, headers=operator),
     ]
-    assert [response.status_code for response in reads] == [200, 200, 200, 200]
+    assert [response.status_code for response in reads] == [200] * 5
+    assert reads[0].json()["plants"][0]["tanks"][0]["device_ids"] == ["DEV-A"]
     edits = [
         client.put("/v1/tanks/1/alarm-thresholds", json=THRESHOLD_BODY, headers=staff()),
         client.put("/v1/tanks/1/level-configuration", json=LEVEL_BODY, headers=admin),

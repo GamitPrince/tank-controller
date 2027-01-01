@@ -211,6 +211,7 @@ Not on the story card. Repo infrastructure identified while working through Phas
 | S-208 | The dashboard's hosting: the page | 3 | **In progress** (S-208, #445) | Spec: [`S-208-dashboard-hosting.md`](S-208-dashboard-hosting.md), approved by the tech lead on 1 Jan 2027, for the hosting in five steps: page, address, API, settings and upload, logs. This is step 1: a private bucket with CloudFront. Checked with a mocked AWS only |
 | S-210 | The state of the login | 1 | **Done** (S-210, #441, PR #443) | Spec: [`S-210-login-state.md`](S-210-login-state.md), second half of step 2 of S-204. Who is signed in, or how far a sign-in has come, as one state for the screens; the token for every request; role and customer by the backend's rule. Tested against a simulated Cognito only |
 | S-211 | The dashboard's hosting: the headers | | **Planned** (S-211, #446) | Second half of step 1 of S-208, split off because of its size. The rule about which scripts may run, and the other security headers |
+| S-213 | A user sees the list of their own plants and tanks | 2 | **In progress** (S-213) | Spec: [`S-213-tank-list.md`](S-213-tank-list.md). `GET /v1/plants`: the caller's plants with their tanks and the devices on them now. Needed before a second customer; the dashboard still has to use it |
 
 Decided 26 Nov 2026 and done as their own stories: removing `gateway/` (S-055), moving the link library to `shared/link-protocol/` (S-056), blocking cppcheck and caching the Zephyr tree (S-057).
 
