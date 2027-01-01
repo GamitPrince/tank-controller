@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- The backend's five containers as Terraform files (S-202, first half of the last step of S-196), for ECS with Fargate. Each part gets exactly the settings its code asks for, which a test compares with the code, and its database login from a safe. The image is named by its checksum, and a tag is refused. `infrastructure/README.md` says how to run the database step. ADR-0007 is amended: Fargate, the database login, the one unencrypted connection inside our own network, and the cost. Nothing is deployed.
+
 - The backend is fit for containers (S-198, step 3 of S-196). The audit copy is a daily job of its own, `python -m tankapi.audit_copy`: it copies the last 7 finished days, so a missed day is made up, and ends with an error code if a day fails. The web app no longer runs it, and `apscheduler` is gone. All containers together use at most 16 of the 20 database connections of `tankapi_app`, also while a new version replaces the old one. The web app replaces a connection that the database closed. The consumer finishes its batch when it is told to stop. Nothing is deployed.
 
 - The backend's safes, logs and roles as Terraform files (S-201, second half of step 5 of S-196). Two empty safes wait for the database logins; Terraform never knows a value. Each of the five parts has its own log and exactly the rights it needs: seven small roles replace the one that could read the queue and write both buckets. `infrastructure/README.md` says how to fill the safes. Nothing is deployed.

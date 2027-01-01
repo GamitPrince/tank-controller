@@ -40,14 +40,19 @@ output "audit_bucket" {
 
 output "backend_login_settings" {
   description = "What the backend needs to check a login token, under the names it reads"
-  value = {
-    TANKAPI_AUTH_ISSUER    = "https://${aws_cognito_user_pool.users.endpoint}"
-    TANKAPI_AUTH_JWKS_URL  = "https://${aws_cognito_user_pool.users.endpoint}/.well-known/jwks.json"
-    TANKAPI_AUTH_CLIENT_ID = aws_cognito_user_pool_client.spa.id
-  }
+  value       = local.login_settings
 }
 
 output "database_safes" {
   description = "Names of the two safes whose values the tech lead types in (see ../README.md)"
   value       = [for safe in aws_secretsmanager_secret.database : safe.name]
+}
+
+output "database_step_command" {
+  description = "Starts the database step once. Only for the tech lead (see ../README.md)"
+  value = join(" ", [
+    "aws ecs run-task --region ${var.aws_region} --cluster ${aws_ecs_cluster.backend.name} --launch-type FARGATE",
+    "--task-definition ${aws_ecs_task_definition.part["database-step"].arn}",
+    "--network-configuration 'awsvpcConfiguration={subnets=[${join(",", [for subnet in aws_subnet.containers : subnet.id])}],securityGroups=[${aws_security_group.backend["workers"].id}],assignPublicIp=ENABLED}'",
+  ])
 }
