@@ -1,5 +1,5 @@
 # No queue has a policy of its own, so only identities of this account with an explicit right
-# can use it: the topic rule's role sends, the backend's role receives.
+# can use it: the topic rule's role sends, the consumer's role receives.
 
 # Dead-letter queue for ingest failures
 resource "aws_sqs_queue" "ingest_dlq" {

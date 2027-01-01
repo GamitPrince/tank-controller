@@ -77,64 +77,109 @@ resource "aws_iam_role_policy_attachment" "device_registration" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSIoTThingsRegistration"
 }
 
-# Backend ECS task role (future use; not used in Phase 1)
-resource "aws_iam_role" "backend_ecs_task_role" {
-  name = "tank-ai-backend-ecs-task-role-${var.environment}"
+# The five parts of the backend (S-196, S-200). Each has two kinds of rights, kept apart:
+# what AWS needs to start its container, and what the program in it may do.
+locals {
+  # Which safes are opened to start a part. Also the list of the parts.
+  safes = {
+    web-api       = ["database-app"]
+    consumer      = ["database-app"]
+    audit-copy    = ["database-app"]
+    trim          = ["database-owner"]
+    database-step = ["database-app", "database-owner"]
+  }
 
-  assume_role_policy = jsonencode({
+  # What a program may do in AWS. The parts that are not here get no role, so no rights at all.
+  # Objects can be added, and not read, deleted or unlocked.
+  program_rights = {
+    consumer = [
+      {
+        Effect   = "Allow"
+        Action   = ["sqs:ReceiveMessage", "sqs:DeleteMessage"]
+        Resource = [aws_sqs_queue.ingest.arn]
+      },
+      {
+        Effect = "Allow"
+        Action = ["s3:PutObject"]
+        Resource = [
+          "${aws_s3_bucket.write_once["archive"].arn}/raw/*",
+          "${aws_s3_bucket.write_once["archive"].arn}/refused/*"
+        ]
+      }
+    ]
+    audit-copy = [
+      {
+        Effect   = "Allow"
+        Action   = ["s3:PutObject"]
+        Resource = ["${aws_s3_bucket.write_once["audit"].arn}/audit-*"]
+      }
+    ]
+  }
+
+  # Only containers of our own account
+  container_trust = jsonencode({
     Version = "2012-10-17"
     Statement = [
       {
-        Effect = "Allow"
-        Principal = {
-          Service = "ecs-tasks.amazonaws.com"
+        Effect    = "Allow"
+        Principal = { Service = "ecs-tasks.amazonaws.com" }
+        Action    = "sts:AssumeRole"
+        Condition = {
+          StringEquals = { "aws:SourceAccount" = var.aws_account_id }
+          ArnLike      = { "aws:SourceArn" = "arn:aws:ecs:${var.aws_region}:${var.aws_account_id}:*" }
         }
-        Action = "sts:AssumeRole"
       }
     ]
   })
 }
 
-resource "aws_iam_role_policy" "backend_ecs_task_policy" {
-  name = "tank-ai-backend-ecs-task-policy-${var.environment}"
-  role = aws_iam_role.backend_ecs_task_role.id
+# ECS's "execution role": opens the safes and writes the log. The program cannot use it.
+resource "aws_iam_role" "start" {
+  for_each = local.safes
+
+  name               = "tank-ai-${each.key}-start-${var.environment}"
+  assume_role_policy = local.container_trust
+}
+
+resource "aws_iam_role_policy" "start" {
+  for_each = local.safes
+
+  name = "tank-ai-${each.key}-start-${var.environment}"
+  role = aws_iam_role.start[each.key].id
 
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
       {
-        Effect = "Allow"
-        Action = [
-          "sqs:ReceiveMessage",
-          "sqs:DeleteMessage",
-          "sqs:GetQueueAttributes",
-          "sqs:ChangeMessageVisibility"
-        ]
-        Resource = [
-          aws_sqs_queue.ingest.arn
-        ]
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = [for safe in each.value : aws_secretsmanager_secret.database[safe].arn]
       },
       {
-        # Adds objects, and cannot read, delete or unlock them
-        Effect = "Allow"
-        Action = [
-          "s3:PutObject"
-        ]
-        Resource = [
-          "${aws_s3_bucket.write_once["archive"].arn}/raw/*",
-          "${aws_s3_bucket.write_once["archive"].arn}/refused/*",
-          "${aws_s3_bucket.write_once["audit"].arn}/audit-*"
-        ]
-      },
-      {
-        Effect = "Allow"
-        Action = [
-          "logs:CreateLogGroup",
-          "logs:CreateLogStream",
-          "logs:PutLogEvents"
-        ]
-        Resource = "arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/ecs/tank-ai-backend-${var.environment}:*"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = ["${aws_cloudwatch_log_group.backend[each.key].arn}:*"]
       }
     ]
+  })
+}
+
+# ECS's "task role": the program's own
+resource "aws_iam_role" "program" {
+  for_each = local.program_rights
+
+  name               = "tank-ai-${each.key}-${var.environment}"
+  assume_role_policy = local.container_trust
+}
+
+resource "aws_iam_role_policy" "program" {
+  for_each = local.program_rights
+
+  name = "tank-ai-${each.key}-${var.environment}"
+  role = aws_iam_role.program[each.key].id
+
+  policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = each.value
   })
 }
