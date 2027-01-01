@@ -45,8 +45,8 @@ tank and its device. `config.example.json` shows the fields. To try it, copy it 
 `public/config.json`, which Git ignores. If the file is missing or wrong, the page says "The
 dashboard is not set up" and shows nothing else.
 
-**The sign-in is not built yet.** `src/auth/cognito.ts` can talk to Cognito (S-207), but no screen uses
-it. Until one does, every request in this mode ends with "Not signed
+**The sign-in is not built yet.** The login behind it is in `src/auth/` (S-207, S-210), but no screen
+uses it. Until one does, every request in this mode ends with "Not signed
 in" without being sent. The plan is [`docs/stories/S-204-login-page.md`](../docs/stories/S-204-login-page.md).
 
 `src/api/http.ts` asks a token source (`tokens.ts`) before every request. After a 401 it renews the
@@ -84,7 +84,9 @@ src/
   api/        the client switch (client.ts), the real HTTP client and its
               adapters (http.ts, adapt.ts, errors.ts), the mock client and
               fixture data, and the response types the screens read
-  auth/       the login: cognito.ts, the only file that knows the sign-in library
+  auth/       the login: cognito.ts, the only file that knows the sign-in library;
+              session.ts, the state for the screens and the token for the
+              requests; claims.ts, role and customer from the token
   components/ KPICard, TankSchematic, TrendChart, DigitalInputsGrid,
               SensorHealthPanel, RecentEventsPanel, and the base
               Button/Card/Badge/StatusIndicator

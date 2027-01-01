@@ -26,7 +26,7 @@ export function fixedToken(token: string): TokenSource {
   };
 }
 
-/** Nobody is signed in, so no request goes out. The login takes this place in S-204's step 2. */
+/** Nobody is signed in, so no request goes out. The session of src/auth/session.ts takes this place in S-204's step 3. */
 export const signedOut: TokenSource = {
   current: async () => {
     throw new ApiError('unauthenticated');

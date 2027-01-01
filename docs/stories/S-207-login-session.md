@@ -1,7 +1,7 @@
 # S-207: The login session
 
 - **Story ID:** S-207 (issue #439, step 2 of 5 of [S-204](S-204-login-page.md)). Points: 2 of the 3 planned for step 2
-- **Status:** approved by the tech lead on 1 Jan 2027 with S-204's plan. Built. This is the first half of step 2; the second is S-210
+- **Status:** approved by the tech lead on 1 Jan 2027 with S-204's plan. Built. This is the first half of step 2; the second is [S-210](S-210-login-state.md)
 - **Component:** dashboard (`dashboard/`). Title scope `dashboard`
 - **Review flags:** one approval from a collaborator other than the author. Not a safety path; `interfaces/`, `.github/`, the backend and Terraform are not changed. One new package, named in S-204.
 
