@@ -102,7 +102,7 @@ On 1 Jan 2027, on a Windows PC with PostgreSQL 18 and TimescaleDB.
 
 ## Open questions
 
-1. `[Confirm]` May our own staff (`service`) set limits? They get 403, as before this fix. For alarm thresholds and the level configuration, S-101 allows it.
+None. May our own staff (`service`) set limits? No: only the customer's admin (tech lead, 1 Jan 2027). They get 403, as before this fix. For alarm thresholds and the level configuration, S-101 allows it.
 
 ## PR checklist notes
 
