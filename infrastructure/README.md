@@ -4,7 +4,7 @@ The cloud setup on AWS as Terraform files (ADR-0007, ADR-0009). **Nothing here h
 
 | Path | What it is |
 |---|---|
-| `terraform/` | The Terraform files: the way from a device to the queue, and the buckets for the raw archive and the audit copy (design: [S-191](../docs/stories/S-191-aws-data-path.md)), the user login ([S-199](../docs/stories/S-199-user-login.md)), and the backend's safes, logs and roles ([S-201](../docs/stories/S-201-safes-logs-roles.md)) |
+| `terraform/` | The Terraform files: the way from a device to the queue, and the buckets for the raw archive and the audit copy (design: [S-191](../docs/stories/S-191-aws-data-path.md)), the user login ([S-199](../docs/stories/S-199-user-login.md)), the backend's network ([S-200](../docs/stories/S-200-network.md)), and its safes, logs and roles ([S-201](../docs/stories/S-201-safes-logs-roles.md)) |
 | `terraform/tests/` | Terraform's own tests, with a mocked AWS |
 | `check.sh` | The check below |
 | `bootstrap-state.sh` | Runs first in a new account: sets the budget alert, then makes the bucket for Terraform's state |
@@ -114,6 +114,10 @@ Terraform makes two empty safes in AWS Secrets Manager. The tech lead types the 
 - A deleted safe can be brought back for 30 days, and its name stays taken for that time.
 
 Each part of the backend writes its own log, `/ecs/tank-ai-<part>-<environment>` in CloudWatch.
+
+## Who reaches the backend
+
+Nobody from outside: the load balancer is private, and the containers accept no connection from the internet, although they have a public address for the way out. To keep it so, **never add a rule that lets something in** to `network.tf` without the tech lead's decision; a test fails then.
 
 ## Messages that did not get through
 

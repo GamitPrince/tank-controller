@@ -13,7 +13,7 @@ run "the_names_carry_the_environment" {
   command = plan
 
   assert {
-    condition = alltrue([for name in [
+    condition = alltrue([for name in concat([
       aws_sqs_queue.ingest.name,
       aws_sqs_queue.ingest_dlq.name,
       aws_sqs_queue.rule_errors.name,
@@ -24,7 +24,11 @@ run "the_names_carry_the_environment" {
       aws_iot_policy.device.name,
       aws_iot_provisioning_template.devices.name,
       replace(aws_iot_topic_rule.records.name, "_", "-"),
-    ] : endswith(name, "-test")])
+      aws_lb.web_api[0].name,
+      aws_lb_target_group.web_api.name,
+      ],
+      [for group in aws_security_group.backend : group.name],
+    ) : endswith(name, "-test")])
     error_message = "A name without the environment."
   }
 }

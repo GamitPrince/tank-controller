@@ -90,7 +90,7 @@ None.
 
 On 1 Jan 2027, on a Windows PC, with no AWS login and no `aws` command in reach:
 
-- **`check.sh`:** passes, 29 tests, six of them new. Together with S-200 it passes with 34.
+- **`check.sh`:** passes, 34 tests, six of them new.
 - **Broken on purpose:** 29 faults, one at a time in a copy, and each made a test fail. Among them: a value written into or read from a safe, the owner's safe for the web API, more or fewer rights for the consumer and the audit copy, and an added administrator policy.
 
 ## Out of scope
