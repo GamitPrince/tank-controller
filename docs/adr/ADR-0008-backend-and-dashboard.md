@@ -1,6 +1,6 @@
 # ADR-0008: Backend and dashboard: languages, login, access, audit trail, live updates and tests
 
-- Status: **Accepted.** Confirmed by the tech lead on 19 Nov 2026, including the four proposed rules, the role meanings and the named-admin-account rule; approved by prinz-assists, a collaborator other than the author, and merged on 20 Nov 2026 in PR #16. **Amended on 26 Nov 2026** by the tech lead (S-054); see Amendments at the end.
+- Status: **Accepted.** Confirmed by the tech lead on 19 Nov 2026, including the four proposed rules, the role meanings and the named-admin-account rule; approved by prinz-assists, a collaborator other than the author, and merged on 20 Nov 2026 in PR #16. **Amended on 26 Nov 2026** (S-054) **and on 1 Jan 2027** (S-204) by the tech lead; see Amendments at the end.
 - Date: 18 Nov 2026 (confirmed 19 Nov 2026)
 - Story: P1-00 (issue S-002); shapes P1-19, P1-21, P1-26 and the backend and dashboard stories (to be created)
 - Deciders: GamitPrince (project manager / tech lead)
@@ -71,3 +71,12 @@ The decision record is `docs/stories/S-053-record-26-nov-decisions.md`. Where an
 2. **Backend location:** the repository-root `backend/` folder, separate from `dashboard/`.
 3. **Migrations:** Alembic with SQLAlchemy, under `backend/migrations/`, version-controlled and tested before production. A destructive migration needs review, a backup and a rollback plan.
 4. **Review of the coverage exclusion list (decision 6):** one approval from a collaborator other than the author, like every other change since S-010, instead of "all three developers".
+
+## Amendments (tech lead, 1 Jan 2027, S-204)
+
+The reasons are in `docs/stories/S-204-login-page.md`. Where an amendment and the text above disagree, the latest amendment wins.
+
+1. **The login page (decision 2)** is our own form, not Cognito's hosted page. The password is not sent at sign-in.
+2. **The login is kept in the browser's memory only.** A reload or a second tab asks for a new sign-in.
+3. **Session length** ("Not decided here"): signed out after 1 hour without a touch, and 12 hours after signing in at the latest.
+4. **What differs between test and live** reaches the page in a file beside it, `/config.json`. One build serves both (ADR-0009). Its content is not secret and stays out of the repository.

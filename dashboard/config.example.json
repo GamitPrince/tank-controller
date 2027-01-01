@@ -1,0 +1,6 @@
+{
+  "userPoolId": "<user pool id>",
+  "userPoolClientId": "<app client id>",
+  "tankId": "<tank id>",
+  "deviceId": "<device id>"
+}

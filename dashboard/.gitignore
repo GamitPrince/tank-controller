@@ -11,6 +11,8 @@ build/
 .env
 .env.local
 .env.*.local
+# The developer's own copy of config.example.json (S-204)
+public/config.json
 
 # IDE
 .vscode/
