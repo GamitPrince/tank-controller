@@ -127,10 +127,10 @@ resource "aws_vpc_security_group_egress_rule" "way_out" {
   to_port           = 65535
 }
 
-# The load balancer and its listener are all that costs by the hour here. Each has a count,
-# so that step 6 can switch it off; nothing else may depend on them.
+# The load balancer and its listener are all that costs by the hour here, so the switch
+# removes them. Nothing but the services may depend on them.
 resource "aws_lb" "web_api" {
-  count = 1
+  count = var.switched_on ? 1 : 0
 
   name                       = "tank-ai-web-api-${var.environment}"
   internal                   = true
@@ -142,7 +142,7 @@ resource "aws_lb" "web_api" {
 
 # Unencrypted inside our own network only (S-196, decision 6)
 resource "aws_lb_listener" "web_api" {
-  count = 1
+  count = var.switched_on ? 1 : 0
 
   load_balancer_arn = aws_lb.web_api[0].arn
   port              = 80
@@ -160,6 +160,10 @@ resource "aws_lb_target_group" "web_api" {
   target_type = "ip" # what Fargate needs
   port        = local.web_api_port
   protocol    = "HTTP"
+
+  # Time (seconds) for an old container's last answers before AWS stops it. It holds its
+  # database connections that long.
+  deregistration_delay = 30
 
   health_check {
     path    = "/health"

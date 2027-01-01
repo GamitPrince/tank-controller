@@ -1,6 +1,7 @@
-# The five parts of the backend as containers (S-196, S-202), on ECS with Fargate: AWS runs
+# The five parts of the backend as containers (S-196, S-202, S-205), on ECS with Fargate: AWS runs
 # them, and there is no server of ours. All use the same image with another start command.
-# Only a person starts the database step (see ../README.md); what starts the others is S-205.
+# The web API and the consumer run all the time, jobs.tf starts the daily jobs, and only a
+# person starts the database step (see ../README.md).
 
 locals {
   # Empty on purpose: the driver takes the address and the login from the PG settings below,
@@ -61,6 +62,14 @@ locals {
     PGUSER     = "user"
     PGPASSWORD = "password"
   }
+
+  # While a new version replaces the old one, both count against the 20 database connections
+  # of tankapi_app: S-198 allows 4 web containers and 2 consumers. The old consumer stops
+  # before the new one starts, because two at once can lose alarms (S-196, decision 3).
+  services = {
+    web-api  = { containers = var.environment == "prod" ? 2 : 1, minimum = 100, maximum = 200 }
+    consumer = { containers = 1, minimum = 0, maximum = 100 }
+  }
 }
 
 resource "aws_ecs_cluster" "backend" {
@@ -111,4 +120,54 @@ resource "aws_ecs_task_definition" "part" {
       }
     }
   }])
+}
+
+resource "aws_ecs_service" "part" {
+  for_each = { for part, service in local.services : part => service if var.switched_on }
+
+  name                   = "tank-ai-${each.key}-${var.environment}"
+  cluster                = aws_ecs_cluster.backend.arn
+  task_definition        = aws_ecs_task_definition.part[each.key].arn
+  launch_type            = "FARGATE"
+  desired_count          = var.paused ? 0 : each.value.containers
+  enable_execute_command = false # nobody gets a command line in a container
+
+  deployment_minimum_healthy_percent = each.value.minimum
+  deployment_maximum_percent         = each.value.maximum
+  # AWS refuses this for a service that may not start the new container first
+  availability_zone_rebalancing = each.value.maximum > 100 ? "ENABLED" : "DISABLED"
+
+  # A new version that does not start: AWS goes back to the old one, and "apply" fails
+  wait_for_steady_state = true
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
+
+  network_configuration {
+    subnets          = [for subnet in aws_subnet.containers : subnet.id]
+    security_groups  = [aws_security_group.backend[each.key == "web-api" ? "web-api" : "workers"].id]
+    assign_public_ip = true # for the way out only, see network.tf
+  }
+
+  # Time for the web API to start before a failed check counts
+  health_check_grace_period_seconds = each.key == "web-api" ? 120 : null
+  dynamic "load_balancer" {
+    for_each = each.key == "web-api" ? [aws_lb_target_group.web_api.arn] : []
+    content {
+      target_group_arn = load_balancer.value
+      container_name   = each.key
+      container_port   = local.web_api_port
+    }
+  }
+
+  # What a container needs from its first second on, and what goes only after it
+  depends_on = [
+    aws_iam_role_policy.start,
+    aws_iam_role_policy.program,
+    aws_lb_listener.web_api,
+    aws_route.way_out,
+    aws_route_table_association.containers,
+    aws_vpc_security_group_egress_rule.way_out,
+  ]
 }
