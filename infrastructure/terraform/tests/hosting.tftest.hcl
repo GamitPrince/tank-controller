@@ -44,6 +44,16 @@ mock_provider "aws" {
     target = aws_cloudfront_function.dashboard["switched_off"]
     values = { arn = "arn:aws:cloudfront::123456789012:function/switched-off" }
   }
+
+  override_resource {
+    target = aws_cloudfront_response_headers_policy.dashboard["page"]
+    values = { id = "page-headers" }
+  }
+
+  override_resource {
+    target = aws_cloudfront_response_headers_policy.dashboard["api"]
+    values = { id = "api-headers" }
+  }
 }
 
 variables {
@@ -118,10 +128,10 @@ run "the_way_of_a_request" {
   assert {
     condition = jsonencode([for way in aws_cloudfront_distribution.dashboard.default_cache_behavior : [
       way.target_origin_id, way.viewer_protocol_policy, sort(way.allowed_methods), way.compress,
-      way.cache_policy_id,
+      way.cache_policy_id, way.response_headers_policy_id,
       [for function in way.function_association : [function.event_type, function.function_arn]],
       ]]) == jsonencode([[
-      "page", "redirect-to-https", ["GET", "HEAD"], true, "658327ea-f89d-4fab-a63d-7e88639e58f6",
+      "page", "redirect-to-https", ["GET", "HEAD"], true, "658327ea-f89d-4fab-a63d-7e88639e58f6", "page-headers",
       [["viewer-request", "arn:aws:cloudfront::123456789012:function/page"]],
     ]])
     error_message = "The page is reached in another way than S-208 says."
@@ -130,10 +140,10 @@ run "the_way_of_a_request" {
   # The number is AWS's rule "CachingDisabled". Kept in the cache, one customer's answer could reach another.
   assert {
     condition = jsonencode([for way in aws_cloudfront_distribution.dashboard.ordered_cache_behavior : [
-      way.path_pattern, way.viewer_protocol_policy, sort(way.allowed_methods), way.cache_policy_id,
+      way.path_pattern, way.viewer_protocol_policy, sort(way.allowed_methods), way.cache_policy_id, way.response_headers_policy_id,
       [for function in way.function_association : [function.event_type, function.function_arn]],
       ]]) == jsonencode([[
-      "/v1/*", "https-only", ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"], "4135ea2d-6df8-44a3-9df3-4b5a84be39ad",
+      "/v1/*", "https-only", ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"], "4135ea2d-6df8-44a3-9df3-4b5a84be39ad", "api-headers",
       [["viewer-request", "arn:aws:cloudfront::123456789012:function/switched-off"]],
     ]])
     error_message = "The API is reached in another way than S-208 says, or its answers are kept."
@@ -157,6 +167,52 @@ run "the_way_of_a_request" {
       name => [title, "cloudfront-js-2.0", true, file("${path.module}/../cloudfront/${name}.js")]
     }
     error_message = "A function is not the tested file, or is not published."
+  }
+}
+
+run "the_headers_of_every_answer" {
+  assert {
+    condition = alltrue([for policy in aws_cloudfront_response_headers_policy.dashboard :
+      one(one(policy.security_headers_config).content_security_policy).content_security_policy == join("; ", [
+        "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'",
+        "connect-src 'self' https://cognito-idp.ap-south-1.amazonaws.com",
+        "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
+      ])
+    ])
+    error_message = "The script rule differs from S-208. Every exception is a way in for a foreign script."
+  }
+
+  assert {
+    condition = { for name, policy in aws_cloudfront_response_headers_policy.dashboard : name => [
+      policy.name,
+      one(one(policy.security_headers_config).frame_options).frame_option,
+      one(one(policy.security_headers_config).referrer_policy).referrer_policy,
+      one(one(policy.security_headers_config).strict_transport_security).access_control_max_age_sec,
+      { for item in one(policy.custom_headers_config).items : item.header => item.value },
+      ] } == {
+      page = ["tank-ai-page-test", "DENY", "no-referrer", 31536000, {
+        Permissions-Policy = "camera=(), geolocation=(), microphone=()"
+        X-Robots-Tag       = "noindex, nofollow"
+      }]
+      api = ["tank-ai-api-test", "DENY", "no-referrer", 31536000, {
+        Cache-Control = "no-store"
+        X-Robots-Tag  = "noindex, nofollow"
+      }]
+    }
+    error_message = "A header differs from S-208, or a browser may keep the API's answers."
+  }
+
+  # "override" replaces what the bucket or the web API says
+  assert {
+    condition = alltrue(flatten([for policy in aws_cloudfront_response_headers_policy.dashboard : [
+      one(one(policy.security_headers_config).content_security_policy).override,
+      one(one(policy.security_headers_config).content_type_options).override,
+      one(one(policy.security_headers_config).frame_options).override,
+      one(one(policy.security_headers_config).referrer_policy).override,
+      one(one(policy.security_headers_config).strict_transport_security).override,
+      [for item in one(policy.custom_headers_config).items : item.override],
+    ]]))
+    error_message = "A weaker header from behind CloudFront would win."
   }
 }
 
