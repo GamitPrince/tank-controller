@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- The dashboard is prepared for a real login (S-204, the first of five steps in `docs/stories/S-204-login-page.md`). In the new mode `login`, one build works in test and live: what differs comes from `/config.json` beside the page, and without a valid file the page says that it is not set up. The dashboard asks for the current token before every request, renews a refused one once and repeats the request once. `npm run build` refuses a fixed token and the mode `http`. The sign-in itself is not built yet, and nothing is deployed.
+
 - The backend is fit for containers (S-198, step 3 of S-196). The audit copy is a daily job of its own, `python -m tankapi.audit_copy`: it copies the last 7 finished days, so a missed day is made up, and ends with an error code if a day fails. The web app no longer runs it, and `apscheduler` is gone. All containers together use at most 16 of the 20 database connections of `tankapi_app`, also while a new version replaces the old one. The web app replaces a connection that the database closed. The consumer finishes its batch when it is told to stop. Nothing is deployed.
 
 - The backend's safes, logs and roles as Terraform files (S-201, second half of step 5 of S-196). Two empty safes wait for the database logins; Terraform never knows a value. Each of the five parts has its own log and exactly the rights it needs: seven small roles replace the one that could read the queue and write both buckets. `infrastructure/README.md` says how to fill the safes. Nothing is deployed.

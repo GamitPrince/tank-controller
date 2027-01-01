@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import {
   ALARM_WINDOW_S,
   createHttpClient,
@@ -7,6 +7,7 @@ import {
   type HttpClient,
 } from './http';
 import { ApiError, kindForStatus, type ApiErrorKind } from './errors';
+import { fixedToken, signedOut, type TokenSource } from './tokens';
 import { SignalId } from '@/signals/catalog';
 import type { TrendPoint } from '@/types/index';
 import type { ReadingMinuteWire } from './adapt';
@@ -27,10 +28,10 @@ function fakeFetch(): FakeFetch {
   return vi.fn();
 }
 
-function clientWith(fetch: FakeFetch): HttpClient {
+function clientWith(fetch: FakeFetch, tokens: TokenSource = fixedToken(TOKEN)): HttpClient {
   return createHttpClient({
     baseUrl: 'http://api.test',
-    token: TOKEN,
+    tokens,
     fetch: fetch as unknown as FetchLike,
     now: () => NOW,
   });
@@ -84,7 +85,7 @@ describe('requests', () => {
 
   it('uses the global fetch when none is given', async () => {
     const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(LATEST));
-    await createHttpClient({ baseUrl: '', token: TOKEN }).getLatest('d');
+    await createHttpClient({ baseUrl: '', tokens: fixedToken(TOKEN) }).getLatest('d');
     expect(spy).toHaveBeenCalledWith('/v1/devices/d/latest', expect.anything());
     spy.mockRestore();
   });
@@ -121,6 +122,98 @@ describe('errors', () => {
   it('reports a body that is not JSON as bad-response', async () => {
     const fetch = fakeFetch().mockResolvedValue(new Response('<html>', { status: 200 }));
     expect(await kindOf(() => clientWith(fetch).getLatest('d'))).toBe('bad-response');
+  });
+});
+
+describe('a token that changes', () => {
+  /** A backend that accepts only the tokens given, and the login that hands them out. */
+  function backendAccepting(accepted: string[]): FakeFetch {
+    return fakeFetch().mockImplementation(async (_url: string, init: RequestInit) => {
+      const sent = (init.headers as Record<string, string>).Authorization;
+      const ok = accepted.some((token) => sent === `Bearer ${token}`);
+      return ok ? jsonResponse(LATEST) : jsonResponse({ detail: 'not authenticated' }, 401);
+    });
+  }
+
+  type FakeLogin = { [K in keyof TokenSource]: Mock<TokenSource[K]> };
+
+  function login(first: string, next: string | null): FakeLogin {
+    return {
+      current: vi.fn<TokenSource['current']>().mockResolvedValue(first),
+      renew: vi.fn<TokenSource['renew']>().mockResolvedValue(next),
+      ended: vi.fn<TokenSource['ended']>(),
+    };
+  }
+
+  it('asks for the token before every request', async () => {
+    const fetch = backendAccepting(['one', 'two']);
+    const tokens = login('one', null);
+    const client = clientWith(fetch, tokens);
+
+    await client.getLatest('d');
+    tokens.current.mockResolvedValue('two');
+    await client.getLatest('d');
+
+    const sent = fetch.mock.calls.map(([, init]) => init.headers.Authorization);
+    expect(sent).toEqual(['Bearer one', 'Bearer two']);
+  });
+
+  it('renews once for three requests refused together, and repeats each once', async () => {
+    const fetch = backendAccepting(['new']);
+    const tokens = login('old', 'new');
+    const client = clientWith(fetch, tokens);
+
+    await Promise.all([client.getLatest('a'), client.getLatest('b'), client.getLatest('c')]);
+
+    expect(tokens.renew).toHaveBeenCalledTimes(1);
+    expect(tokens.renew).toHaveBeenCalledWith('old');
+    expect(fetch).toHaveBeenCalledTimes(6);
+    expect(tokens.ended).not.toHaveBeenCalled();
+  });
+
+  it('ends the login when the renewed token is refused too, without a third try', async () => {
+    const fetch = backendAccepting([]);
+    const tokens = login('old', 'new');
+
+    expect(await kindOf(() => clientWith(fetch, tokens).getLatest('d'))).toBe('unauthenticated');
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(tokens.ended).toHaveBeenCalledWith('new');
+  });
+
+  it('ends the login when there is no other token', async () => {
+    const fetch = backendAccepting([]);
+    const tokens = login('old', null);
+
+    expect(await kindOf(() => clientWith(fetch, tokens).getLatest('d'))).toBe('unauthenticated');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(tokens.ended).toHaveBeenCalledWith('old');
+  });
+
+  it('keeps the login when renewing fails for want of a network, and tries again later', async () => {
+    const tokens = login('old', 'new');
+    tokens.renew.mockRejectedValueOnce(new ApiError('network'));
+    const client = clientWith(backendAccepting(['new']), tokens);
+
+    expect(await kindOf(() => client.getLatest('d'))).toBe('network');
+    expect(tokens.ended).not.toHaveBeenCalled();
+    await expect(client.getLatest('d')).resolves.toBeDefined();
+    expect(tokens.renew).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([403, 404, 500, 503])('neither renews nor ends the login after a %s', async (status) => {
+    const fetch = fakeFetch().mockResolvedValue(jsonResponse({ detail: 'x' }, status));
+    const tokens = login('old', 'new');
+
+    await kindOf(() => clientWith(fetch, tokens).getLatest('d'));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(tokens.renew).not.toHaveBeenCalled();
+    expect(tokens.ended).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing while nobody is signed in', async () => {
+    const fetch = fakeFetch();
+    expect(await kindOf(() => clientWith(fetch, signedOut).getLatest('d'))).toBe('unauthenticated');
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
 

@@ -32,8 +32,21 @@ the app; it never falls back to fixtures.
 The token must be an access token the local backend accepts: the backend checks it against
 `TANKAPI_AUTH_ISSUER`, `TANKAPI_AUTH_CLIENT_ID` and a local `TANKAPI_AUTH_JWKS_FILE` (S-075), so
 sign one with the matching local key. **A `VITE_` variable is compiled into the bundle**: use a
-token only on your own machine and never build a deployable bundle with one. Signing in through
-Cognito is a later story.
+token only on your own machine. `npm run build` refuses to run with a token or in `http` mode.
+
+### For test and live: `login` mode (S-204)
+
+`VITE_API_MODE=login` is for the finished build. One build works in both environments, because what
+differs comes from `/config.json` beside the page: the numbers of the user pool and its client, the
+tank and its device. `config.example.json` shows the fields. To try it, copy it to
+`public/config.json`, which Git ignores. If the file is missing or wrong, the page says "The
+dashboard is not set up" and shows nothing else.
+
+**The sign-in is not built yet.** Until it is, every request in this mode ends with "Not signed
+in" without being sent. The plan is [`docs/stories/S-204-login-page.md`](../docs/stories/S-204-login-page.md).
+
+`src/api/http.ts` asks a token source (`tokens.ts`) before every request. After a 401 it renews the
+token once and repeats the request once; refused again, the login is over. A 403 never ends it.
 
 In `http` mode the header offers only the configured tank (the backend has no tank list yet), the
 latest values are polled every 5 s (`VITE_POLL_INTERVAL_MS`), and the trend shows 1H and 6H; 24H

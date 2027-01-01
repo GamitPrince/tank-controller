@@ -1,7 +1,7 @@
 # S-204: The login page
 
-- **Story ID:** S-204 (issue: none yet, created after approval). Points: 2 for this story, about 11 with the four that follow.
-- **Status:** plan, written 1 Jan 2027. **Waits for the tech lead's approval. Nothing is built.**
+- **Story ID:** S-204 (issue #435). Points: 2 for this story, about 11 with the four that follow.
+- **Status:** approved by the tech lead on 1 Jan 2027, with all recommendations below. Step 1, this story, is built; steps 2 to 5 follow
 - **Component:** dashboard (`dashboard/`). Title scope `dashboard`
 - **Review flags:** one approval from a collaborator other than the author. Not a safety path; `interfaces/`, `.github/`, `backend/` and `infrastructure/terraform/` are not changed. Two new packages, named below.
 
@@ -34,6 +34,8 @@ S-137 proposed Cognito's own login page for later. This plan compares both again
 | ADR-0008 wants logins and failed logins in the audit trail. They happen between browser and Cognito, so the backend never sees them, whichever way we choose | Not recorded today. By AWS's documentation its own log, CloudTrail, records the user pool's actions | A story of its own before live. Not here |
 | A switched-off user keeps a working access token for up to 1 hour, because the backend does not ask Cognito | Known since S-199. The page cannot shorten it | Accepted |
 | A finished build is `mock` by default and shows made-up data. Built with `http`, it would contain the fixed token | A build for the internet must be neither | Step 1 refuses `http` in a finished build. The hosting story builds with `login` |
+| **The dashboard's `package-lock.json` is not in the repository:** its `.gitignore` leaves it out, although `ci.sh` says otherwise (found while building step 1) | The exact version of a package can be pinned, but the packages that it needs itself can change from one build to the next. Not good for a login | Step 2 adds the file |
+| In `http` mode the header's list of plants still shows the made-up plants (read in `DashboardHeader.tsx` while building step 1) | A wrong name beside real data | Step 5, which changes the header |
 
 ## The questions
 
@@ -237,8 +239,8 @@ All under `dashboard/` unless noted.
 
 | Step | Files |
 |---|---|
-| 1 | `src/api/runtimeConfig.ts` (new), `src/api/http.ts`, `src/api/client.ts`, `src/main.tsx`, `src/vite-env.d.ts`, `config.example.json` (new), `.gitignore`, `env.example`, tests. `docs/adr/ADR-0008-backend-and-dashboard.md` (amendment) |
-| 2 | `src/auth/cognito.ts` (new, the only file that knows the library), `src/auth/session.ts`, `src/auth/claims.ts` (new), `src/test/fakeCognito.ts` (new), tests, `package.json`, `package-lock.json` |
+| 1 | `src/api/runtimeConfig.ts`, `src/api/tokens.ts`, `src/api/buildRules.ts`, `src/start.tsx`, `config.example.json` (new), `src/api/http.ts`, `src/api/client.ts`, `src/api/errors.ts`, `src/main.tsx`, `src/vite-env.d.ts`, `vite.config.ts`, `.gitignore`, `env.example`, tests. `docs/adr/ADR-0008-backend-and-dashboard.md` (amendment) |
+| 2 | `src/auth/cognito.ts` (new, the only file that knows the library), `src/auth/session.ts`, `src/auth/claims.ts` (new), `src/test/fakeCognito.ts` (new), tests, `package.json`, `package-lock.json` (new in the repository), `.gitignore` |
 | 3 | `src/auth/SessionGate.tsx`, `src/auth/demo.ts`, `src/auth/texts.ts`, `src/components/TextField.tsx` (new), `src/pages/LoginPage.tsx`, `src/App.tsx`, `src/api/client.ts`, tests |
 | 4 | `src/pages/login/SetUpApp.tsx` (new), `src/layouts/DashboardHeader.tsx`, `package.json`, `package-lock.json`, tests |
 | 5 | `src/auth/useIdle.ts`, `src/layouts/UserMenu.tsx`, `src/pages/AccountNotReadyPage.tsx` (new), `src/layouts/navigation.ts`, `Sidebar.tsx`, `DashboardHeader.tsx`, `src/App.tsx`, tests. `infrastructure/README.md`: the sentence "There is no login page yet" |
@@ -255,7 +257,7 @@ None in `interfaces/`. The page uses Cognito's public API and the backend's exis
 **Step 1**
 1. Without a valid `/config.json`, in the mode that needs it, the page says so and asks for no data. A start page sent instead of the file counts as missing.
 2. Each request carries the token that is valid at that moment. After a 401 there is exactly one renewal, also with three requests at once, and one repeat. After a second 401 the login ends; after a 403 it does not.
-3. A finished build in `http` mode refuses to start, and `login` refuses a fixed token. `mock` and `http` work as before on the development server, without AWS.
+3. A finished build cannot be made in `http` mode or with a fixed token, and `login` refuses a fixed token. `mock` and `http` work as before on the development server, without AWS.
 
 **Step 2**
 4. The password is in no request at sign-in. Tokens are never in `localStorage`, `sessionStorage`, a cookie, the address or the console.
@@ -286,13 +288,24 @@ None in `interfaces/`. The page uses Cognito's public API and the backend's exis
 - **With an account, among the first tests there:** the right column of question 5, with one user for each role, one blocked, one without a customer. Needs gate 3 or the tech lead's word for the trial account.
 - **On the bench:** nothing. **At the site:** once with gloves on the real tablet.
 
+## Results
+
+**Step 1,** on 1 Jan 2027, on a Windows PC, without AWS:
+
+- **`ci.sh`:** passes, 315 tests, 98 % line coverage.
+- **Broken on purpose:** 14 faults, one at a time. 13 made a test fail. The fourteenth changed only the wording for a damaged file: the page still says "not set up".
+- **The build:** with a fixed token, and in `http` mode, it stops with a message that does not show the token.
+- **In the browser,** with a finished `login` build: without `/config.json` the web server sent its start page, and the page said "The dashboard is not set up". With the file, it showed "Not signed in" and sent nothing to the backend. `mock` looks as before.
+- **Not tried:** `http` mode against a running local backend. The tests cover it.
+- **Size:** about 580 added lines in `dashboard/`, half of them tests, instead of the planned 290. The estimates for steps 2 to 5 are probably too low as well; check each one before it starts and split it if needed.
+
 ## Out of scope
 
 The hosting, CloudFront, a domain and the Content Security Policy. A screen for managing users. The history page. Backend and Terraform changes. The list of a user's tanks. Logins in the audit trail. Limits per plant or tank. Company single sign-on, passkeys, "remember this tablet". Other languages than English. Changing one's own password later.
 
 ## Open questions
 
-`[Confirm]` by the tech lead:
+All eight recommendations were approved by the tech lead on 1 Jan 2027.
 
 1. **Our own form instead of Cognito's hosted page?** Recommended: yes. No domain needed, and made for gloves and a shared tablet.
 2. **The library `amazon-cognito-identity-js` 10.1.0?** Recommended: yes, pinned, behind one file. It is from AWS and small, but only three weeks old in this form. Amplify is the older, larger alternative. With it, `qrcode.react` for the QR code.
@@ -305,7 +318,7 @@ The hosting, CloudFront, a domain and the Content Security Policy. A screen for 
 
 ## PR checklist notes
 
-Branch `feature/S-204-login-page`, title `feat(dashboard): let the token and the settings change (S-204)`, `Closes` the issue once it exists. No `safety` label. Co-author prinz-assists. S-202 and S-203 change the same status files; whichever is merged later takes `develop` in first. No merge and no auto-merge by the agent.
+Branch `feature/S-204-login-page`, title `feat(dashboard): let the token and the settings change (S-204)`, `Closes #435`. No `safety` label. Co-author prinz-assists. S-202 and S-203 change the same status files; whichever is merged later takes `develop` in first. No merge and no auto-merge by the agent.
 
 ## Sources
 
