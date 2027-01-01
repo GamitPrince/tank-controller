@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- The dashboard's page on AWS as Terraform files (S-208, the first step of `docs/stories/S-208-dashboard-hosting.md`). The page lies in a private bucket that only our own CloudFront distribution can read. Addresses inside the app, such as `/alarms`, open directly, a missing file stays an error, and `/v1/*` answers "not available" until the API is connected. `infrastructure/check.sh` now hides any AWS login, so no test can use one by mistake. Nothing is deployed.
+
 - The dashboard knows who is signed in, or how far a sign-in has come (S-210, second half of the second step of S-204), but no screen shows it yet. A token that the backend refuses is renewed once. Without a network a person stays signed in. Signing out clears everything first, and no late answer brings a login back. Role and customer are read by the same rule as in the backend, only for drawing the screen.
 
 - The dashboard can sign in with Cognito (S-207, first half of the second step of S-204), but no screen uses it yet. It proves the password without sending it, and knows the new password at the first login, the setup of the authenticator app and its code. It renews the login a minute before it ends, and keeps it in memory only. AWS's library for this, `amazon-cognito-identity-js` 10.1.0, is used in one file. Tested against a simulated Cognito only. `dashboard/package-lock.json` is now in the repository, and CI installs exactly what it says.

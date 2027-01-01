@@ -1,6 +1,6 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2027-01-01, by S-210.
+**Last updated:** 2027-01-01, by S-208.
 **Status:** Phase 1 code is built and tested locally; nothing is deployed. The uplink changed on 23 Dec 2026: the ESP32 is dropped from Phase 1 and the FRDM publishes over its own Ethernet port (S-161, amending ADR-0004 and ADR-0005). **The FRDM has sent its records to AWS IoT Core on the bench and lost none in the outage tests (S-177). Of its real inputs the application reads the 15 contacts (S-170)**, checked with ground wires and not yet with 24 V, **and the six PT100s (S-172)**, checked with one sensor on each chip select in turn and not yet with six at once. The driver for the two 4-20 mA inputs, through an AD4111, is written and tested with a simulated chip only (S-175). There is no real one yet, so both levels are recorded as `fault`.
 
 Where the FRDM's own uplink stands:
@@ -31,7 +31,7 @@ This file is a short folder-level summary, refreshed as part of every story's De
 | `hardware/` | Bill of materials and wiring notes only. The pin mapping has been delivered and used (S-131); schematics and hardware test records stay private, never in this repo. |
 | `interfaces/` | CBOR record schema and versioned signal list, current with the firmware, backend and dashboard. |
 | `docs/` | ADR-0003 to 0009 merged and amended; ADR-0004 and ADR-0005 gained a further Amendments (23 Dec 2026, S-161) section each, dropping the ESP32 from Phase 1 and moving the device key/certificate to the FRDM. ADR-0001 is still Proposed; **ADR-0002 (hardware) is still unwritten and is the EE's**, even though the pin mapping it will record has been delivered. Every Phase 1 story has a spec in `docs/stories/`. |
-| `infrastructure/` | Terraform files for the way from a device to the queue (own CA, registration at the first connection, device policy, topic rule, queues; S-193) and for the write-once buckets of the raw archive and the audit copy (S-194), for the user login with its Lambda trigger (S-199, S-206), for the backend's network with its private load balancer (S-200), for its database safes, logs and roles (S-201), for its five containers (S-202), and for its services and daily jobs (S-205), checked in CI since S-192 without an AWS account, **never applied**. `bootstrap-state.sh` sets a budget alert before anything else in a new account (S-196). All six steps of the backend on AWS are written ([S-196](docs/stories/S-196-backend-on-aws.md)), and no container has ever started there. No Terraform state and no deployed resource. |
+| `infrastructure/` | Terraform files for the way from a device to the queue (own CA, registration at the first connection, device policy, topic rule, queues; S-193) and for the write-once buckets of the raw archive and the audit copy (S-194), for the user login with its Lambda trigger (S-199, S-206), for the backend's network with its private load balancer (S-200), for its database safes, logs and roles (S-201), for its five containers (S-202), for its services and daily jobs (S-205), and for the dashboard's page with CloudFront (S-208), checked in CI since S-192 without an AWS account, **never applied**. `bootstrap-state.sh` sets a budget alert before anything else in a new account (S-196). All six steps of the backend on AWS are written ([S-196](docs/stories/S-196-backend-on-aws.md)), and no container has ever started there. No Terraform state and no deployed resource. |
 | `scripts/` & `.github/` | CI jobs for firmware, simulator, backend, esp32 and dashboard, each with an 80% line-coverage gate, a check of the Terraform files (S-192), plus `pr-policy`, `interfaces-review` and a backend Docker build that pushes to GitHub Container Registry (not AWS). `terraform.yml`, which never ran, was removed in S-192. |
 
 ---
@@ -63,7 +63,7 @@ Read from GitHub on 2026-12-23, after PR #349 merged:
 2. **The EE's remaining hardware work:** ADR-0002 is unwritten.
 3. **Whether the pilot site provides Ethernet at the panel is not confirmed.** Without it Phase 1 has no path to the cloud.
 4. **Nothing runs the trim yet.** Old readings and scans are deleted only once the raw archive holds them, by `tankapi/trim.py` (S-186, migration 0017). It has to be put on a schedule with the deployment; until it runs, the database only grows. All 6 steps of S-181 are built and measured: each reading is stored once, not twice (S-184), and TimescaleDB compresses the readings and the minutes (S-185). A device needs 38 MB a day instead of 630 (S-187). The other fault S-179 found, no index on the time of `scan_records`, is fixed by migration 0013 (S-180).
-5. **The dashboard has no deployment target** while gate 3 is open.
+5. **The dashboard is not deployed** while gate 3 is open. Its hosting is planned and approved ([S-208](docs/stories/S-208-dashboard-hosting.md)), and the page is written as Terraform files. It also needs a domain, which the tech lead buys after gate 3.
 
 ---
 

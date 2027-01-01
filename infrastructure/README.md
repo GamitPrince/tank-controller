@@ -4,7 +4,8 @@ The cloud setup on AWS as Terraform files (ADR-0007, ADR-0009). **Nothing here h
 
 | Path | What it is |
 |---|---|
-| `terraform/` | The Terraform files: the way from a device to the queue, and the buckets for the raw archive and the audit copy (design: [S-191](../docs/stories/S-191-aws-data-path.md)), the user login ([S-199](../docs/stories/S-199-user-login.md)), the backend's network ([S-200](../docs/stories/S-200-network.md)), its safes, logs and roles ([S-201](../docs/stories/S-201-safes-logs-roles.md)), its containers ([S-202](../docs/stories/S-202-backend-containers.md)), and the services and daily jobs ([S-205](../docs/stories/S-205-services-and-jobs.md)) |
+| `terraform/` | The Terraform files: the way from a device to the queue, and the buckets for the raw archive and the audit copy (design: [S-191](../docs/stories/S-191-aws-data-path.md)), the user login ([S-199](../docs/stories/S-199-user-login.md)), the backend's network ([S-200](../docs/stories/S-200-network.md)), its safes, logs and roles ([S-201](../docs/stories/S-201-safes-logs-roles.md)), its containers ([S-202](../docs/stories/S-202-backend-containers.md)), the services and daily jobs ([S-205](../docs/stories/S-205-services-and-jobs.md)), and the dashboard's page ([S-208](../docs/stories/S-208-dashboard-hosting.md)) |
+| `cloudfront/` | The two small functions that CloudFront runs, and their test |
 | `terraform/tests/` | Terraform's own tests, with a mocked AWS |
 | `check.sh` | The check below |
 | `bootstrap-state.sh` | Runs first in a new account: sets the budget alert, then makes the bucket for Terraform's state |
@@ -13,13 +14,13 @@ The cloud setup on AWS as Terraform files (ADR-0007, ADR-0009). **Nothing here h
 
 ## Check the files
 
-No AWS account and no login are needed. With Terraform 1.17.3, the version that CI uses:
+No AWS account and no login are needed. With Terraform 1.17.3, the version that CI uses, and Node:
 
 ```bash
 bash infrastructure/check.sh
 ```
 
-It checks the format, validates the files and runs the tests. If `terraform` is not on the PATH, name it with `TERRAFORM=/path/to/terraform`. The first run downloads the AWS provider, 179 MB, or 0.8 GB unpacked, into `terraform/.terraform/`, which Git ignores.
+It tests the two CloudFront functions, checks the format, validates the files and runs the tests. It hides any AWS login of your PC from them. If `terraform` is not on the PATH, name it with `TERRAFORM=/path/to/terraform`. The first run downloads the AWS provider, 179 MB, or 0.8 GB unpacked, into `terraform/.terraform/`, which Git ignores.
 
 The `infrastructure` job in `.github/workflows/ci.yml` runs the same script on every pull request that changes this folder, and a failure blocks the merge. GitHub deploys nothing.
 
@@ -127,7 +128,7 @@ It is done when the log says `The login tankapi_app has its password and its rig
 
 ### Switched off when idle
 
-`switched_on = false`, plan and apply: no container, load balancer, public address or schedule is left, and about 1 US dollar a month. Queues, buckets, users, safes and logs stay. What the devices send meanwhile waits in the queue for 7 days and is **lost after that**. Pause the database in Tiger's console as well. To switch on again, wake the database first, then `switched_on = true`, plan and apply.
+`switched_on = false`, plan and apply: no container, load balancer, public address or schedule is left, and about 1 US dollar a month. Queues, buckets, users, safes, logs and the dashboard's page stay. What the devices send meanwhile waits in the queue for 7 days and is **lost after that**. Pause the database in Tiger's console as well. To switch on again, wake the database first, then `switched_on = true`, plan and apply.
 
 `terraform destroy` leaves the descriptions of the containers (ECS task definitions) in the account. They cost nothing.
 

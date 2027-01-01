@@ -33,6 +33,10 @@ mock_provider "aws" {
     defaults = { arn = "arn:aws:ecs:ap-south-1:123456789012:task-definition/another:1" }
   }
 
+  mock_resource "aws_cloudfront_function" {
+    defaults = { arn = "arn:aws:cloudfront::123456789012:function/x" }
+  }
+
   # One address each, where a test has to tell them apart
   override_resource {
     target = aws_ecs_task_definition.part["audit-copy"]
@@ -239,6 +243,7 @@ run "switched_off_nothing_costs_by_the_hour" {
       ])),
       [
         "aws_ecs_service", "aws_scheduler_schedule", "aws_lb", "aws_lb_listener",
+        "aws_cloudfront_distribution", "aws_cloudfront_function", "aws_cloudfront_origin_access_control",
         "aws_cloudwatch_log_group", "aws_cognito_user_group", "aws_cognito_user_pool", "aws_cognito_user_pool_client",
         "aws_default_security_group", "aws_ecs_cluster", "aws_ecs_task_definition",
         "aws_iam_role", "aws_iam_role_policy", "aws_iam_role_policy_attachment", "aws_internet_gateway",

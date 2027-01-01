@@ -23,6 +23,10 @@ mock_provider "aws" {
   mock_resource "aws_lb_target_group" {
     defaults = { arn = "arn:aws:elasticloadbalancing:ap-south-1:123456789012:targetgroup/x/1" }
   }
+
+  mock_resource "aws_cloudfront_function" {
+    defaults = { arn = "arn:aws:cloudfront::123456789012:function/x" }
+  }
 }
 
 variables {
@@ -164,6 +168,7 @@ run "nobody_else_gets_these_rights" {
       "aws_iam_role program", "aws_iam_role_policy program",
       "aws_iam_role scheduler", "aws_iam_role_policy scheduler",
       "aws_iot_policy device", "aws_s3_bucket_policy write_once",
+      "aws_s3_bucket_policy dashboard",
     ])
     error_message = "A role or a policy was added or removed."
   }
