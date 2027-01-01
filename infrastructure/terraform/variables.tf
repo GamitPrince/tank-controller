@@ -33,6 +33,15 @@ variable "device_ca_certificate" {
   }
 }
 
+variable "backend_image" {
+  description = "The backend's image, named by its checksum, so that nobody can change what runs by moving a tag"
+  type        = string
+  validation {
+    condition     = can(regex("^ghcr\\.io/gamitprince/tank-controller/backend@sha256:[0-9a-f]{64}$", var.backend_image))
+    error_message = "Give our own image with its checksum: ghcr.io/gamitprince/tank-controller/backend@sha256:<64 digits>."
+  }
+}
+
 variable "cost_center" {
   description = "Cost center tag for resource billing"
   type        = string
