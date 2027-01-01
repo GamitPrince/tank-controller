@@ -1,4 +1,4 @@
-# The user login (S-199). No AWS account and no login, the provider is mocked. "apply" only
+# The user login (S-199, S-206). No AWS account and no login, the provider is mocked. "apply" only
 # fills in made-up values for what AWS would answer. The function is really packed.
 mock_provider "aws" {
   mock_resource "aws_iam_role" {
@@ -127,23 +127,46 @@ run "the_app_client_has_no_secret_and_short_tokens" {
     condition = (
       aws_cognito_user_pool_client.spa.user_pool_id == "ap-south-1_pool1" &&
       !aws_cognito_user_pool_client.spa.generate_secret &&
-      aws_cognito_user_pool_client.spa.explicit_auth_flows == toset(["ALLOW_USER_SRP_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]) &&
+      aws_cognito_user_pool_client.spa.explicit_auth_flows == toset(["ALLOW_USER_SRP_AUTH"]) &&
       aws_cognito_user_pool_client.spa.prevent_user_existence_errors == "ENABLED" &&
       aws_cognito_user_pool_client.spa.enable_token_revocation
     )
-    error_message = "The app client differs from S-199."
+    error_message = "The app client differs from S-199 and S-206. ALLOW_REFRESH_TOKEN_AUTH does not work with rotation."
   }
 
   assert {
     condition = (
       aws_cognito_user_pool_client.spa.access_token_validity == 1 &&
       aws_cognito_user_pool_client.spa.id_token_validity == 1 &&
-      aws_cognito_user_pool_client.spa.refresh_token_validity == 30 &&
       [for units in aws_cognito_user_pool_client.spa.token_validity_units :
-        [units.access_token, units.id_token, units.refresh_token]
-      ] == [["hours", "hours", "days"]]
+        [units.access_token, units.id_token]
+      ] == [["hours", "hours"]]
     )
     error_message = "A blocked user's token would work for more than one hour."
+  }
+}
+
+run "a_login_ends_after_12_hours_and_its_refresh_token_changes" {
+  assert {
+    condition = (
+      aws_cognito_user_pool_client.spa.refresh_token_validity == 12 &&
+      [for units in aws_cognito_user_pool_client.spa.token_validity_units : units.refresh_token] == ["hours"]
+    )
+    error_message = "The refresh token does not end 12 hours after the sign-in."
+  }
+
+  assert {
+    condition = [for rotation in aws_cognito_user_pool_client.spa.refresh_token_rotation :
+      [rotation.feature, tostring(rotation.retry_grace_period_seconds)]
+    ] == [["ENABLED", "60"]]
+    error_message = "A renewal gives no new refresh token, or the old one works for another time than 60 seconds."
+  }
+}
+
+run "there_is_time_to_set_up_the_second_factor" {
+  assert {
+    condition     = aws_cognito_user_pool_client.spa.auth_session_validity == 15
+    error_message = "Each step of a sign-in may not take 15 minutes. AWS's default of 3 is too short for a new user."
   }
 }
 

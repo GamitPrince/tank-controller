@@ -145,7 +145,7 @@ Until there is a screen for it, the tech lead creates users by hand, in the AWS 
 2. Open the user and set the field `custom:customer_id` to the customer's number, the `id` in the database table `customers`: digits only, no leading zero. **Our own staff get no number.** Check it twice: a wrong number shows the user another customer's data.
 3. Add the user to **exactly one** group: `operator`, `maintenance` or `admin` for a customer's user, `service` for our own staff, who see every customer. Without a group, or with two, the backend refuses the user.
 
-A user can change their own name and nothing else. In live, everybody needs an authenticator app and sets it up at the first login; in test it is voluntary. There is no login page yet.
+A user can change their own name and nothing else. In live, everybody needs an authenticator app and sets it up at the first login; in test it is voluntary. Each step of a sign-in may take 15 minutes, and 12 hours after it everybody has to sign in again (S-206). There is no login page yet.
 
 | What happened | What to do |
 |---|---|
