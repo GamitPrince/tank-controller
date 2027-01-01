@@ -47,7 +47,7 @@ from tankapi.db import (
 )
 from tankapi.readings import HTTP_NOT_FOUND, HTTP_UNPROCESSABLE, NOT_FOUND, QualityName
 from tankapi.records import Quality
-from tankapi.session import get_session
+from tankapi.session import SessionDependency
 
 # Thirty-one days per request: a month's alarm list in one call. [Confirm]
 MAX_RANGE_S = 31 * 86_400
@@ -94,7 +94,6 @@ class AlarmHistory(BaseModel):
 
 
 router = APIRouter()
-SessionDependency = Annotated[Session, Depends(get_session)]
 CallerDependency = Annotated[Caller, Depends(require_caller)]
 
 

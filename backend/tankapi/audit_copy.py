@@ -1,173 +1,87 @@
-"""Daily S3 Object Lock copy of the audit trail (S-117).
+"""The daily copy of the audit trail to a write-once S3 bucket (S-117), its own job since S-198.
 
-ADR-0008 decision 4: audit trail = append-only table + daily write-once S3 copy
-with Object Lock (Compliance mode, 365-day retention). This module queries
-``audit_entries``, encodes them as JSONL, and writes each day's batch to a
-separate S3 object named by its date and keyed by UTC.
+ADR-0008 decision 4: the audit trail is an append-only table and a daily write-once copy.
+``python -m tankapi.audit_copy`` writes one object per UTC day, ``audit-<date>.jsonl``, with
+one entry of ``audit_entries`` per line.
 
-The scheduler runs at a configurable UTC hour each day (env
-``TANKAPI_AUDIT_COPY_SCHEDULE_HOUR``, default 2 AM). Each run queries entries
-created today (UTC) and later, and writes them to S3 if any exist. If the same
-day's run is called twice, only new entries are written (idempotent).
-
-[Confirm] Errors are logged but do not crash the backend; a copy that fails
-leaves the caller with the entry in the database and the previous day's copy
-in S3. The scheduler continues. A missing or inaccessible bucket is a
-configuration error, logged as a warning on startup.
+- **Each run copies the last 7 finished days,** so a day on which nothing ran is made up.
+- **The same day again is harmless.** The entries never change, so the object gets a second
+  version with the same bytes. The bucket keeps every version and lets nobody delete one before
+  its time, so a later run, or a second one at the same time, can neither damage nor replace a
+  copy. The job only needs the right to add objects.
+- **A day that fails does not hold up the others,** and the job then ends with an error code.
 """
 
 from __future__ import annotations
 
 import json
 import logging
-from datetime import UTC, datetime, timedelta
+import os
+from collections.abc import Mapping
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import boto3
-from apscheduler.schedulers.background import BackgroundScheduler
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from tankapi.db import AuditRow
+from tankapi.sample_time import SECONDS_PER_DAY
+from tankapi.session import DATABASE_URL_VARIABLE, make_engine
 
 log = logging.getLogger(__name__)
 
+DAYS = 7
+MS_PER_DAY = SECONDS_PER_DAY * 1000
+ENV_BUCKET = "TANKAPI_AUDIT_COPY_S3_BUCKET"
+ENV_REGION = "TANKAPI_AUDIT_COPY_S3_REGION"
+COLUMNS = [column.key for column in AuditRow.__table__.columns]
 
-def copy_audit_to_s3(
-    session: Session, s3_client: Any, bucket_name: str, date: datetime | None = None
-) -> tuple[int, str]:
-    """Copy all ``audit_entries`` for a given date to S3 as JSONL.
 
-    Writes all entries for the date to a single JSONL object; calling this
-    again on the same day overwrites the previous copy (S3 versioning; Object
-    Lock keeps all versions). The result never has duplicates.
+def copy_day(session: Session, s3_client: Any, bucket: str, day: date) -> int:
+    """Copy the entries of one UTC day and return how many; a day without any gets no object."""
+    start_ms = int(datetime(day.year, day.month, day.day, tzinfo=UTC).timestamp()) * 1000
+    of_day = (AuditRow.at_unix_ms >= start_ms) & (AuditRow.at_unix_ms < start_ms + MS_PER_DAY)
+    # In a fixed order, so that the same day always gives the same bytes.
+    rows = session.scalars(select(AuditRow).where(of_day).order_by(AuditRow.id)).all()
+    if rows:
+        lines = [json.dumps({name: getattr(row, name) for name in COLUMNS}) for row in rows]
+        body = "\n".join(lines) + "\n"
+        s3_client.put_object(Bucket=bucket, Key=f"audit-{day.isoformat()}.jsonl", Body=body)
+    log.info("%d audit entries of %s copied", len(rows), day)
+    return len(rows)
 
-    Args:
-        session: SQLAlchemy session.
-        s3_client: boto3 S3 client.
-        bucket_name: S3 bucket name.
-        date: Date (UTC) for which to copy entries. Default: yesterday UTC.
 
-    Returns:
-        Tuple of (rows_copied, s3_key).
+def copy_finished_days(engine: Engine, s3_client: Any, bucket: str, today: date) -> list[date]:
+    """Copy the last finished days, each on its own, and return the ones that failed."""
+    failed = []
+    for back in range(DAYS, 0, -1):
+        day = today - timedelta(days=back)
+        try:
+            with Session(engine) as session:
+                copy_day(session, s3_client, bucket, day)
+        except Exception:
+            log.exception("the audit entries of %s were not copied", day)
+            failed.append(day)
+    return failed
 
-    Raises:
-        No exception: errors are logged. Returns (0, "") on failure.
-    """
-    if date is None:
-        date = datetime.now(UTC).date() - timedelta(days=1)
 
-    # Query entries for the given date (all times in UTC).
-    start_ms = int(datetime.combine(date, datetime.min.time(), tzinfo=UTC).timestamp() * 1000)
-    end_ms = int(
-        (datetime.combine(date, datetime.min.time(), tzinfo=UTC) + timedelta(days=1)).timestamp()
-        * 1000
-    )
-
+def main(environ: Mapping[str, str] = os.environ) -> None:
+    """Copy once, with the environment's settings; none has a default."""
+    logging.basicConfig(level=logging.INFO)
+    required = (ENV_BUCKET, ENV_REGION, DATABASE_URL_VARIABLE)
+    if missing := [name for name in required if not environ.get(name)]:
+        raise SystemExit(f"the audit copy cannot start, not set: {', '.join(missing)}")
+    s3_client = boto3.client("s3", region_name=environ[ENV_REGION])
+    engine = make_engine(environ[DATABASE_URL_VARIABLE], connections=1)
     try:
-        rows = session.scalars(
-            select(AuditRow).where(AuditRow.at_unix_ms >= start_ms, AuditRow.at_unix_ms < end_ms)
-        ).all()
-        if not rows:
-            log.debug("No audit entries for %s", date)
-            return (0, "")
-
-        # Encode as JSONL.
-        jsonl_lines = [
-            json.dumps(
-                {
-                    "id": row.id,
-                    "at_unix_ms": row.at_unix_ms,
-                    "subject": row.subject,
-                    "role": row.role,
-                    "method": row.method,
-                    "route": row.route,
-                    "device_id": row.device_id,
-                    "query": row.query,
-                    "status": row.status,
-                }
-            )
-            for row in rows
-        ]
-        jsonl_text = "\n".join(jsonl_lines) + "\n"
-
-        # Write to S3 with the date as the key.
-        s3_key = f"audit-{date.isoformat()}.jsonl"
-        s3_client.put_object(Bucket=bucket_name, Key=s3_key, Body=jsonl_text)
-
-        log.info(
-            "Copied %d audit entries for %s to s3://%s/%s",
-            len(rows),
-            date,
-            bucket_name,
-            s3_key,
-        )
-        return (len(rows), s3_key)
-
-    except Exception as e:
-        log.error("Failed to copy audit entries for %s: %s", date, e)
-        return (0, "")
+        today = datetime.now(UTC).date()
+        failed = copy_finished_days(engine, s3_client, environ[ENV_BUCKET], today)
+    finally:
+        engine.dispose()
+    if failed:
+        raise SystemExit(f"the audit copy failed for {', '.join(map(str, failed))}")
 
 
-def _audit_copy_job(
-    engine: Engine, s3_client: Any, bucket_name: str, date: datetime | None = None
-) -> None:
-    """Job that runs on the schedule."""
-    try:
-        with Session(engine) as session:
-            copy_audit_to_s3(session, s3_client, bucket_name, date)
-    except Exception as e:
-        log.error("Audit copy job failed: %s", e)
-
-
-def start_audit_copy_scheduler(
-    engine: Engine, s3_client: Any, bucket_name: str, schedule_hour: int = 2
-) -> BackgroundScheduler:
-    """Start the daily audit copy scheduler.
-
-    Args:
-        engine: SQLAlchemy engine.
-        s3_client: boto3 S3 client.
-        bucket_name: S3 bucket name.
-        schedule_hour: Hour (UTC, 0-23) to run the copy. Default: 2 AM.
-
-    Returns:
-        The scheduler instance (already started).
-    """
-    scheduler = BackgroundScheduler()
-    scheduler.add_job(
-        _audit_copy_job,
-        "cron",
-        hour=schedule_hour,
-        minute=0,
-        second=0,
-        args=(engine, s3_client, bucket_name),
-        id="audit_copy",
-        name="Daily audit copy to S3",
-        replace_existing=True,
-    )
-    scheduler.start()
-    log.info("Audit copy scheduler started: daily at %02d:00 UTC", schedule_hour)
-    return scheduler
-
-
-def create_and_start_scheduler(
-    engine: Engine, bucket_name: str, region: str, schedule_hour: int = 2
-) -> BackgroundScheduler | None:
-    """Create S3 client and start the audit copy scheduler.
-
-    Args:
-        engine: SQLAlchemy engine.
-        bucket_name: S3 bucket name.
-        region: AWS region for S3.
-        schedule_hour: Hour (UTC, 0-23) to run the copy. Default: 2 AM.
-
-    Returns:
-        The scheduler instance (already started), or None on error.
-    """
-    try:
-        s3_client = boto3.client("s3", region_name=region)
-        return start_audit_copy_scheduler(engine, s3_client, bucket_name, schedule_hour)
-    except Exception as e:
-        log.error("Failed to create S3 client or start scheduler: %s", e)
-        return None
+if __name__ == "__main__":  # pragma: no cover
+    main()

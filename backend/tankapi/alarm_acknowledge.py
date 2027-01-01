@@ -32,7 +32,7 @@ from tankapi.alarm_rules import AlarmState
 from tankapi.auth import Caller, Role, require_caller
 from tankapi.db import NOTE_MAX_CHARS, AlarmAcknowledgementRow, AlarmEventRow, AlarmThresholdRow
 from tankapi.readings import HTTP_NOT_FOUND, NOT_FOUND
-from tankapi.session import get_session
+from tankapi.session import SessionDependency
 
 ACKNOWLEDGING_ROLES = frozenset({Role.OPERATOR, Role.MAINTENANCE, Role.ADMIN})
 RAISED = frozenset({AlarmState.HIGH, AlarmState.LOW})
@@ -64,7 +64,6 @@ class Acknowledgement(BaseModel):
 
 
 router = APIRouter()
-SessionDependency = Annotated[Session, Depends(get_session)]
 CallerDependency = Annotated[Caller, Depends(require_caller)]
 
 

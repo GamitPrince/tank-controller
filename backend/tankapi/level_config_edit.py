@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 from tankapi.auth import Caller, require_caller
 from tankapi.db import LevelConfigRow, StrappingPointRow
 from tankapi.level import CALCULATION_VERSION, StrappingPoint, StrappingTable
-from tankapi.session import get_session
+from tankapi.session import SessionDependency
 from tankapi.settings_edit import (
     MS_PER_S,
     now_ms,
@@ -78,7 +78,6 @@ class LevelConfigSet(LevelConfigRequest):
 
 
 router = APIRouter()
-SessionDependency = Annotated[Session, Depends(get_session)]
 CallerDependency = Annotated[Caller, Depends(require_caller)]
 
 

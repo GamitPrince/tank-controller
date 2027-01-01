@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from tankapi.alarm_rules import AlarmClass, Direction, Measure, Threshold
 from tankapi.auth import Caller, require_caller
 from tankapi.db import AlarmThresholdRow
-from tankapi.session import get_session
+from tankapi.session import SessionDependency
 from tankapi.settings_edit import (
     MS_PER_S,
     now_ms,
@@ -66,7 +66,6 @@ class ThresholdSet(ThresholdRequest):
 
 
 router = APIRouter()
-SessionDependency = Annotated[Session, Depends(get_session)]
 CallerDependency = Annotated[Caller, Depends(require_caller)]
 
 
