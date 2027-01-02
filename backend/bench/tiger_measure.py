@@ -39,7 +39,7 @@ HOURS_PER_DAY = 24
 # Copies get sequences far above the loaded ones, so no two scans share a key.
 SEQUENCE_STEP = 10_000_000
 REPEATS = 50
-SERVICE = Caller(subject="bench", role=Role.SERVICE, customer_id=None)
+SERVICE = Caller(subject="bench", role=Role.SERVICE, customer_id=None, limit=None)
 STORED_TABLES = ("scan_records", "reading_samples", "untimed_readings", "reading_minutes")
 SEGMENTS = "timescaledb.segmentby = 'device_id, signal_id'"
 

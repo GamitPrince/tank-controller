@@ -28,7 +28,7 @@ TANK_ID = 101
 OTHER_CUSTOMER_ID = 20
 OTHER_TANK_ID = 201
 RACE_TIMEOUT_S = 20
-ADMIN = Caller("admin-1", Role.ADMIN, CUSTOMER_ID)
+ADMIN = Caller("admin-1", Role.ADMIN, CUSTOMER_ID, None)
 
 
 def add(engine: Engine, *rows):
@@ -145,7 +145,7 @@ def test_claim_device_raises_on_tank_not_found(site: Engine) -> None:
 def test_claim_device_raises_on_wrong_customer(site: Engine) -> None:
     """Customer that doesn't own tank raises ValueError."""
     with Session(site) as db, pytest.raises(ValueError, match="Tank .* not found or not owned"):
-        claim_device(db, "device-5", TANK_ID, Caller("admin-2", Role.ADMIN, 999))
+        claim_device(db, "device-5", TANK_ID, Caller("admin-2", Role.ADMIN, 999, None))
 
 
 @pytest.fixture

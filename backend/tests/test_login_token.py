@@ -22,11 +22,15 @@ def trigger(event: dict[str, Any]) -> dict[str, Any]:
     return module.handler(event, None)
 
 
-def caller(groups: list[str], customer: str | None, **metadata: str) -> auth.Caller:
+def caller(
+    groups: list[str], customer: str | None, limit: str | None = "all", **metadata: str
+) -> auth.Caller:
     """Signs in a user of these groups: the trigger's claims go into the access token."""
     attributes = {"sub": "user-1", "email": "user@example.com"}
     if customer is not None:
         attributes[auth.CUSTOMER_CLAIM] = customer
+    if limit is not None:
+        attributes[auth.LIMIT_CLAIM] = limit
     answer = trigger(
         {
             "version": "2",
@@ -40,8 +44,8 @@ def caller(groups: list[str], customer: str | None, **metadata: str) -> auth.Cal
         }
     )
     details = answer["response"]["claimsAndScopeOverrideDetails"]["accessTokenGeneration"]
-    # Without the trigger's claim the token has no customer, as Cognito's own has none.
-    claims = {auth.CUSTOMER_CLAIM: None} | details["claimsToAddOrOverride"]
+    # Without the trigger's claims the token has no customer and no limit, as Cognito's own.
+    claims = {auth.CUSTOMER_CLAIM: None, auth.LIMIT_CLAIM: None} | details["claimsToAddOrOverride"]
     token = tokens.token(**claims, **{auth.GROUPS_CLAIM: groups or None})
     credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
     return auth.require_caller(tokens.settings(), credentials)
@@ -49,11 +53,24 @@ def caller(groups: list[str], customer: str | None, **metadata: str) -> auth.Cal
 
 @pytest.mark.parametrize("role", ["operator", "maintenance", "admin"])
 def test_a_customers_user_gets_the_role_and_the_customer(role: str) -> None:
-    assert caller([role], "42") == auth.Caller("user-1", auth.Role(role), 42)
+    assert caller([role], "42") == auth.Caller("user-1", auth.Role(role), 42, None)
 
 
 def test_our_own_staff_need_no_customer() -> None:
-    assert caller(["service"], None) == auth.Caller("user-1", auth.Role.SERVICE, None)
+    staff = auth.Caller("user-1", auth.Role.SERVICE, None, None)
+    assert caller(["service"], None, limit=None) == staff
+
+
+def test_a_limit_reaches_the_backend_as_it_was_written() -> None:
+    limit = auth.Limit(frozenset({3, 7}), frozenset({12}))
+    assert caller(["operator"], "42", "plants:3,7 tanks:12").limit == limit
+
+
+@pytest.mark.parametrize("limit", [None, "", " ", "plants"])
+def test_a_lost_or_damaged_limit_is_refused_and_not_filled_in(limit: str | None) -> None:
+    with pytest.raises(HTTPException) as refused:
+        caller(["operator"], "42", limit)
+    assert refused.value.status_code == auth.HTTP_FORBIDDEN
 
 
 @pytest.mark.parametrize(
@@ -75,5 +92,7 @@ def test_no_customer_or_not_exactly_one_role_is_refused(
     assert refused.value.status_code == auth.HTTP_FORBIDDEN
 
 
-def test_what_the_browser_sends_along_does_not_choose_the_customer() -> None:
-    assert caller(["operator"], "42", **{auth.CUSTOMER_CLAIM: "43"}).customer_id == 42
+def test_what_the_browser_sends_along_chooses_neither_customer_nor_limit() -> None:
+    sent = {auth.CUSTOMER_CLAIM: "43", auth.LIMIT_CLAIM: "all"}
+    found = caller(["operator"], "42", "tanks:12", **sent)
+    assert (found.customer_id, found.limit) == (42, auth.Limit(frozenset(), frozenset({12})))

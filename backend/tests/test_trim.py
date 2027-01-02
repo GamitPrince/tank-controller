@@ -38,7 +38,7 @@ DAY_S = 86_400
 # Longer than a test takes, so that a row "just inside" a limit stays inside.
 SOON_S = 60
 BOOT = bytes(range(16))
-SERVICE = Caller(subject="test", role=Role.SERVICE, customer_id=None)
+SERVICE = Caller(subject="test", role=Role.SERVICE, customer_id=None, limit=None)
 NOTHING = Trimmed(0, 0, 0, 0)
 ON_BOTH = pytest.mark.postgres
 ROW_BY_ROW = pytest.mark.parametrize("dialect", [SQLITE, POSTGRES])

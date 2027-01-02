@@ -6,6 +6,7 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- A user can be limited to some plants or tanks of their customer (S-221). The backend reads the limit from the login token and checks it on every `/v1` request; outside it, everything answers as for another customer. A missing or unreadable limit gives no access, and an admin is never limited. The user pool has no field for it yet, so a limit cannot be set and the login must not be deployed before that story.
 - Level % and volume of a tank over a chosen period (S-217): `GET /v1/tanks/{tank_id}/level/history`, per second (up to 1 hour) or per minute (up to 31 days, with the figures of the average, lowest and highest value). Each point carries its quality and uses the level configuration of its time; times with nothing stored stay empty.
 
 - The backend returns a tank's current alarm thresholds and level configuration (S-216): `GET` on the two paths that could only be written. Every role of the tank's customer may read them. The dashboard does not use them yet.

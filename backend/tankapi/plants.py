@@ -17,7 +17,9 @@ whatever the number of tanks.
 
 Scoping follows S-078: service sees every customer's plants, which is why each plant
 carries its ``customer_id``, and any other caller only their own customer's. A
-customer without plants gets an empty list. Every service request is recorded in the
+customer without plants gets an empty list. A user limited to some plants or tanks
+(S-221) gets those only: a plant in the limit with all its tanks, and a plant of
+which only tanks are named with just those. Every service request is recorded in the
 audit trail (S-080).
 """
 
@@ -26,11 +28,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import Select, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from tankapi.auth import Caller, Role, require_caller
+from tankapi.auth import Caller, require_caller
 from tankapi.db import AssignmentRow, PlantRow, TankRow
+from tankapi.ownership import tanks_seen_by
 from tankapi.session import SessionDependency
 
 MAX_TANKS = 1000
@@ -72,8 +75,9 @@ def get_plants(
 ) -> PlantList:
     """The plants and tanks the caller may see, at most ``limit`` tanks."""
     query = (
-        _visible(select(PlantRow, TankRow), caller)
+        select(PlantRow, TankRow)
         .outerjoin(TankRow, TankRow.plant_id == PlantRow.id)
+        .where(tanks_seen_by(caller))
         .order_by(PlantRow.customer_id, PlantRow.id, TankRow.id)
         .limit(limit + 1)
     )
@@ -94,14 +98,6 @@ def get_plants(
         for plant, group in groupby(shown, key=lambda row: row[0])
     ]
     return PlantList(plants=plants, more=len(rows) > limit)
-
-
-def _visible(query: Select, caller: Caller) -> Select:
-    """Only the plants and tanks the caller may see. A limit of a user to some plants or
-    tanks (ADR-0008 decision 3) does not exist yet; for this list it belongs here."""
-    if caller.role is Role.SERVICE:
-        return query
-    return query.where(PlantRow.customer_id == caller.customer_id)
 
 
 def _devices_now(session: Session, tank_ids: list[int]) -> dict[int, list[str]]:

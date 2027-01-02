@@ -49,7 +49,7 @@ from sqlalchemy.orm import Session
 
 from tankapi.auth import Caller, Role, require_caller
 from tankapi.db import GapRow, SampleRow, ScanRow, UntimedReadingRow
-from tankapi.ownership import OverlappingAssignmentsError, Window, customer_windows
+from tankapi.ownership import OverlappingAssignmentsError, Window, tanks_seen_by, windows_on
 from tankapi.records import DEVICE_ID_MAX_BYTES, GapRecord, LostScan, Quality
 from tankapi.sample_time import range_bound, to_unix_s
 from tankapi.session import SessionDependency
@@ -158,11 +158,12 @@ def get_readings(
 def caller_windows(
     session: Session, caller: Caller, device_id: str, start: int, end: int
 ) -> list[Window] | None:
-    """``None`` for service, who sees everything; else when the caller's customer had the device."""
+    """``None`` for service, who sees everything; else when the device was on a tank that the
+    caller may see."""
     if caller.role is Role.SERVICE:
         return None
     try:
-        return customer_windows(session, device_id, caller.customer_id, start, end)
+        return windows_on(session, device_id, tanks_seen_by(caller), start, end)
     except OverlappingAssignmentsError as error:
         # Refused rather than guessed (S-073 [Confirm] 4); an admin must fix the rows.
         log.error("readings refused to %s: %s", caller.subject, error)

@@ -40,7 +40,8 @@ from sqlalchemy import ColumnElement, and_, or_, select
 
 from tankapi.alarm_history import tank_visible
 from tankapi.auth import Caller, Role, require_caller
-from tankapi.db import AssignmentRow, ConfigChangeRow, TankRow
+from tankapi.db import AssignmentRow, ConfigChangeRow, PlantRow, TankRow
+from tankapi.ownership import plants_seen_by
 from tankapi.readings import HTTP_NOT_FOUND, HTTP_UNPROCESSABLE, NOT_FOUND
 from tankapi.session import SessionDependency
 
@@ -97,7 +98,7 @@ def get_config_change_history(
     at = ConfigChangeRow.at_unix_ms
     query = (
         select(ConfigChangeRow)
-        .where(_concerns(tank_id), at >= start, at < end)
+        .where(_concerns(tank_id, caller), at >= start, at < end)
         .order_by(at.desc(), ConfigChangeRow.id.desc())
         .limit(limit + 1)
     )
@@ -111,12 +112,18 @@ def get_config_change_history(
     )
 
 
-def _concerns(tank_id: int) -> ColumnElement[bool]:
+def _concerns(tank_id: int, caller: Caller) -> ColumnElement[bool]:
     """Changes of the tank itself, of its plant, and devices moved away from it.
 
     A move is stored once, with the new tank; the assignment it closed names the old one.
+    The plant's changes are left out for a user who may see this tank but not the plant (S-221).
     """
-    plant = select(TankRow.plant_id).where(TankRow.id == tank_id).scalar_subquery()
+    plant = (
+        select(PlantRow.id)
+        .join(TankRow, TankRow.plant_id == PlantRow.id)
+        .where(TankRow.id == tank_id, plants_seen_by(caller))
+        .scalar_subquery()
+    )
     on_this_tank = select(AssignmentRow.id).where(AssignmentRow.tank_id == tank_id)
     moved_away = and_(
         ConfigChangeRow.kind == "device_assignment", ConfigChangeRow.before_row_id.in_(on_this_tank)

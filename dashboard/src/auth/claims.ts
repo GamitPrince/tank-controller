@@ -16,6 +16,12 @@ export interface Access {
 const GROUPS_CLAIM = 'cognito:groups';
 const CUSTOMER_CLAIM = 'custom:customer_id';
 const CUSTOMER_ID = /^[1-9][0-9]{0,17}$/;
+// Which plants or tanks the user is held to (S-221), or "all". The page only needs to know
+// whether the backend can read it: the backend alone applies it.
+const LIMIT_CLAIM = 'custom:access_limit';
+const NO_LIMIT = 'all';
+const IDS = '[1-9][0-9]{0,17}(?:,[1-9][0-9]{0,17})*';
+const LIMIT = new RegExp(`^(?:plants:${IDS}(?: tanks:${IDS})?|tanks:${IDS})$`);
 
 /** What the token allows, or null where the backend would answer 403. */
 export function accessFrom(claims: Claims): Access | null {
@@ -28,5 +34,8 @@ export function accessFrom(claims: Claims): Access | null {
   if (role === 'service') return { role, customerId: null };
   const customerId = claims[CUSTOMER_CLAIM];
   if (typeof customerId !== 'string' || !CUSTOMER_ID.test(customerId)) return null;
-  return { role, customerId };
+  const limit = claims[LIMIT_CLAIM];
+  // An admin is never limited.
+  const readable = typeof limit === 'string' && role !== 'admin' && LIMIT.test(limit);
+  return limit === NO_LIMIT || readable ? { role, customerId } : null;
 }

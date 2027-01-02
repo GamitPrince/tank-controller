@@ -37,7 +37,11 @@ class Refusal extends Error {
 export class FakeCognito {
   /** Steps after the password, in this order. */
   steps: string[] = [];
-  claims: Body = { 'cognito:groups': ['operator'], 'custom:customer_id': '7' };
+  claims: Body = {
+    'cognito:groups': ['operator'],
+    'custom:customer_id': '7',
+    'custom:access_limit': 'all',
+  };
   /** More parameters of a step, for example what else the new password needs. */
   parameters: Record<string, string> = {};
   offline = false;

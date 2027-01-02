@@ -99,7 +99,7 @@ describe('while signed in', () => {
     await signIn();
     const changed = vi.fn();
     const stop = session.subscribe(changed);
-    cognito.claims = { 'cognito:groups': ['admin'], 'custom:customer_id': '7' };
+    cognito.claims = { ...cognito.claims, 'cognito:groups': ['admin'] };
     passSeconds(TOKEN_LIFETIME_S);
     await session.tokens.current();
     await session.tokens.current();
