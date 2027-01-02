@@ -110,9 +110,12 @@ On 2 Jan 2027, on a Windows PC, on SQLite.
 - User administration, where a customer's admin sets the limits.
 - Showing the limit in the dashboard. It gets only what the user may see.
 
-## To confirm in the review
+## The roles that the tech lead described on 2 Jan 2027
 
-- `[Confirm]` The tech lead answered question 1 with "the limits are according to the roles, which we already have in the docs". The documents give no plants or tanks to a role; they say that any user "may be limited to specific plants or tanks". So the role decides who can be limited and what they may do, and the limit itself is set for each user.
+Asked whether a limit belongs to the role or to the user, the tech lead gave an example: a company admin appoints plant managers; a plant manager sees all tanks of the plant and appoints area supervisors; an area supervisor sees the tanks of the area and appoints operators and technicians; an operator sees the tanks assigned to them; a technician checks the tanks that the supervisor gives them.
+
+- **For this story:** tanks are assigned to a person, so the limit stays with each user, as built.
+- **Not built here:** these roles, areas inside a plant, and who may appoint whom. ADR-0008 has the roles operator, maintenance, admin and service and no technician role, so this needs an amendment and stories of its own, which the tech lead has not ordered yet.
 
 ## PR checklist notes
 
