@@ -119,16 +119,17 @@ It deletes for good, only what has an archive key, and runs as the owner of the 
 - While the database does not answer, nothing is fetched.
 - On SIGTERM it finishes the batch in hand, deletes those messages and ends (S-198).
 
-### The audit copy (S-117, S-198)
+### The audit copy (S-117, S-198, S-215)
 
 ```bash
 python -m tankapi.audit_copy
 ```
 
-Run once a day, it copies the audit entries of the last 7 finished UTC days to the write-once bucket, one file per day: `audit-<date>.jsonl`. Its settings are in `env.example`. Nothing runs it on a schedule yet.
+Run once a day, it copies the records of the last 7 finished UTC days to the write-once bucket, one file per day and table: `audit-<date>.jsonl` (our staff's requests), `audit-config-changes-<date>.jsonl` (settings, claims and limits) and `audit-alarm-acknowledgements-<date>.jsonl`. Its settings are in `env.example`. Nothing runs it on a schedule yet.
 
-- A day on which it did not run is made up by the next run. The same day again only adds a version with the same content.
-- If a day fails, the others are still copied, and the job ends with an error code.
+- A day on which it did not run is made up by the next run. A day that is copied already is only compared with the database.
+- A new copy is read back. A copy that differs from the database means that a row was changed or removed (or that S3 did not keep what was sent): it is not written again, and the job fails for that day.
+- If a day or table fails, the others are still copied, and the job ends with an error code.
 
 ### Database connections (S-198)
 
