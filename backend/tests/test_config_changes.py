@@ -75,10 +75,14 @@ def test_postgres_refuses_truncate(site: Engine) -> None:
     [
         {"role": "operator"},
         {"role": "maintenance"},
-        {"kind": "device_assignment"},
+        {"kind": "login"},
         {"subject": ""},
         {"at_unix_ms": -1},
         {"tank_id": 99},  # no such tank
+        {"tank_id": None},  # neither tank nor plant
+        {"plant_id": 7, "kind": "limits"},  # both
+        {"tank_id": None, "plant_id": 7},  # a plant has limits only
+        {"tank_id": None, "plant_id": 99, "kind": "limits"},  # no such plant
         {"after_row_id": None, "after": None},  # changes nothing
         {"after_row_id": None},  # a value without its row
         {"before_row_id": 1},  # a row without its value
