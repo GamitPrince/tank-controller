@@ -36,6 +36,7 @@ def test_openapi_documents_get_paths_the_writes_and_the_version(client) -> None:
     assert schema["info"]["version"] == version("tankapi")
     assert set(schema["paths"]) == {
         "/health",
+        "/v1/plants",
         "/v1/devices/{device_id}/readings",
         "/v1/devices/{device_id}/latest",
         "/v1/devices/{device_id}/claim",

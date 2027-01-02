@@ -1,6 +1,6 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2027-01-02, by S-212.
+**Last updated:** 2027-01-02, by S-213.
 **Status:** Phase 1 code is built and tested locally; nothing is deployed. The uplink changed on 23 Dec 2026: the ESP32 is dropped from Phase 1 and the FRDM publishes over its own Ethernet port (S-161, amending ADR-0004 and ADR-0005). **The FRDM has sent its records to AWS IoT Core on the bench and lost none in the outage tests (S-177). Of its real inputs the application reads the 15 contacts (S-170)**, checked with ground wires and not yet with 24 V, **and the six PT100s (S-172)**, checked with one sensor on each chip select in turn and not yet with six at once. The driver for the two 4-20 mA inputs, through an AD4111, is written and tested with a simulated chip only (S-175). There is no real one yet, so both levels are recorded as `fault`.
 
 Where the FRDM's own uplink stands:
@@ -87,7 +87,7 @@ Not fixed; each needs scheduling by the tech lead.
 | Login: 3 minutes for each step | **Fixed by S-206 in the Terraform files, found in S-204.** Cognito's default is too short to set up an authenticator app. Now 15 minutes, a refresh token of 12 hours instead of 30 days, and a new refresh token at each renewal. Whether Cognito behaves so shows only in a real account. |
 | Dashboard: `npm audit` reports `parse5` | **Open, found in S-207.** It belongs to `jsdom`, which only our tests use, and is not delivered. The fix needs the next major version of `jsdom`. |
 | Dashboard: the overview goes blank | **Open, found in S-212.** If a device has no reading yet for one of its signals, the backend leaves the signal out, and the tank picture makes the whole page disappear. |
-| Dashboard: a user's own tanks | **Open, found in S-204.** The backend cannot list the tanks that a user may see, so the dashboard shows one configured tank. Needed before a second customer. |
+| Dashboard: a user's own tanks | **Partly fixed by S-213, found in S-204.** The backend now lists the plants and tanks that a user may see (`GET /v1/plants`). The dashboard does not use the list yet and still shows one configured tank. Needed before a second customer. |
 | Logins are not in the audit trail | **Open, found in S-204.** ADR-0008 decision 4 wants logins and failed logins recorded, but they go straight to Cognito. Needed before live. |
 | Backend: claims and limits fail with the backend's own login | **Fixed by S-203.** The login may now save a device claim and the limits of a plant or tank, and nothing more. The fix also closes two gaps in the same code: a claim could take a device from another customer, and an operator could change limits. The two gaps it left are closed by S-209 (migration 0019): claims, moves and limits are recorded with the values before and after, and a claim beyond the device limit is refused. |
 | The daily audit copy is not complete | **Open, found in S-209.** ADR-0008 decision 4 wants each day's audit records in the write-once copy. It holds only the requests of our own staff, not the changes of settings, claims and limits (`config_changes`) nor the alarm acknowledgements. Needed before live. |
