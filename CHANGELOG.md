@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- Level % and volume of a tank over a chosen period (S-217): `GET /v1/tanks/{tank_id}/level/history`, per second (up to 1 hour) or per minute (up to 31 days, with the figures of the average, lowest and highest value). Each point carries its quality and uses the level configuration of its time; times with nothing stored stay empty.
+
 - The backend returns a tank's current alarm thresholds and level configuration (S-216): `GET` on the two paths that could only be written. Every role of the tank's customer may read them. The dashboard does not use them yet.
 
 - The daily write-once audit copy is complete (S-215). Besides our staff's requests it now holds the changes of settings, claims and limits and the alarm acknowledgements, one file per day and table. The job compares every copy with the database and fails, without writing again, if they differ. For that the Terraform files let it read its own objects and list the audit bucket. Nothing is deployed.
