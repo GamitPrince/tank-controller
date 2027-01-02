@@ -1,6 +1,6 @@
 # S-212: The sign-in screen and the gate
 
-- **Story ID:** S-212 (first half of step 3 of 5 of [S-204](S-204-login-page.md)). Points: 1 of the 2 planned for step 3
+- **Story ID:** S-212 (issue #450, first half of step 3 of 5 of [S-204](S-204-login-page.md)). Points: 1 of the 2 planned for step 3
 - **Status:** approved by the tech lead on 1 Jan 2027 with S-204's plan. Built
 - **Component:** dashboard (`dashboard/`). Title scope `dashboard`
 - **Review flags:** one approval from a collaborator other than the author. Not a safety path; `interfaces/`, `.github/`, the backend, Terraform, `package.json` and `package-lock.json` are not changed.
@@ -83,6 +83,7 @@ On 1 Jan 2027, on a Windows PC, without AWS and without a connection to a real C
 - **Broken on purpose:** 15 faults, one at a time in a copy, and each made a test fail. Among them: pages only hidden, old pages kept after a sign-out, a button pressed twice, the password in the HTML, in the console and in `sessionStorage`. The unchanged copy passes.
 - **In the browser:** a finished `login` build under `script-src 'self'; style-src 'self'` shows the screen without one refusal by that rule. Its way to Cognito was blocked on purpose, and it said "Could not reach the sign-in service". Nothing was in the browser's storage.
 - **Found by looking and changed:** the message about missing input stayed after the input was there, and the second button was too pale.
+- **On 2 Jan 2027, with `develop` taken in (S-209, S-211):** the whole `dashboard/ci.sh` passes again. The rule for scripts in the browser check was the one of S-211, apart from the address of Cognito, which was left out on purpose.
 - **Size:** about 660 added lines, 300 of them tests.
 
 ## Found on the way
@@ -101,4 +102,4 @@ None.
 
 ## PR checklist notes
 
-Branch `feature/S-212-sign-in-screens`, title `feat(dashboard): add the sign-in screen (S-212)`. No `safety` label. Co-author prinz-assists. S-209, S-211 and S-213 change the same status files; whichever is merged later takes `develop` in first. No merge and no auto-merge by the agent.
+Branch `feature/S-212-sign-in-screens`, title `feat(dashboard): add the sign-in screen (S-212)`. No `safety` label. Co-author prinz-assists. S-213 changes the same status files; whichever is merged later takes `develop` in first. No merge and no auto-merge by the agent.
