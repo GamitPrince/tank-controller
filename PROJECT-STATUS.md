@@ -1,6 +1,6 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2027-01-02, by S-218.
+**Last updated:** 2027-01-02, by S-220. A tank's stored readings can be taken out as CSV (`GET /v1/tanks/{tank_id}/readings.csv`, local only, no dashboard button yet).
 **Status:** Phase 1 code is built and tested locally; nothing is deployed. The uplink changed on 23 Dec 2026: the ESP32 is dropped from Phase 1 and the FRDM publishes over its own Ethernet port (S-161, amending ADR-0004 and ADR-0005). **The FRDM has sent its records to AWS IoT Core on the bench and lost none in the outage tests (S-177). Of its real inputs the application reads the 15 contacts (S-170)**, checked with ground wires and not yet with 24 V, **and the six PT100s (S-172)**, checked with one sensor on each chip select in turn and not yet with six at once. The driver for the two 4-20 mA inputs, through an AD4111, is written and tested with a simulated chip only (S-175). There is no real one yet, so both levels are recorded as `fault`.
 
 Where the FRDM's own uplink stands:

@@ -43,6 +43,7 @@ def test_openapi_documents_get_paths_the_writes_and_the_version(client) -> None:
         "/v1/tanks/{tank_id}/alarms",
         "/v1/tanks/{tank_id}/config-changes",
         "/v1/tanks/{tank_id}/readings/minutes",
+        "/v1/tanks/{tank_id}/readings.csv",
         "/v1/tanks/{tank_id}/level/history",
         "/v1/alarms/{event_id}/acknowledgement",
         "/v1/tanks/{tank_id}/alarm-thresholds",
