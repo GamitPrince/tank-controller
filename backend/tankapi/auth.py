@@ -18,8 +18,12 @@ The caller is the token's ``sub``, with a role and a customer (S-076, ADR-0008
 decision 3). The role is the one ADR-0008 role named in ``cognito:groups``;
 other group names are ignored. The customer is ``custom:customer_id``, our
 ``customers.id`` as decimal digits, and a service caller (our staff) is never
-tied to one. A token that passes but names no role, two roles, or no usable
-customer gets 403 with a fixed detail; the reason is logged, never the token.
+tied to one. ``custom:access_limit`` holds a user to some plants or tanks of the
+customer (S-221): ``all``, or for example ``plants:3,7 tanks:12``. There is no
+default, so a limit that got lost does not open the whole customer, and an admin
+is never limited. A token that passes but names no role, two roles, no usable
+customer or no usable limit gets 403 with a fixed detail; the reason is logged,
+never the token.
 A handler takes the caller with ``Depends(require_caller)``; FastAPI runs the
 check once per request. A customer's caller reads only that customer's share of
 a device (S-078, ``tankapi.readings``); service reads every device, and each of
@@ -60,6 +64,10 @@ CUSTOMER_CLAIM = "custom:customer_id"
 # A positive decimal integer without padding; 18 digits always fit a BIGINT, and
 # [0-9] rather than \d refuses other scripts' digits.
 CUSTOMER_ID_PATTERN = re.compile(r"[1-9][0-9]{0,17}")
+LIMIT_CLAIM = "custom:access_limit"
+NO_LIMIT = "all"
+_IDS = rf"{CUSTOMER_ID_PATTERN.pattern}(?:,{CUSTOMER_ID_PATTERN.pattern})*"
+LIMIT_PATTERN = re.compile(rf"plants:({_IDS})(?: tanks:({_IDS}))?|tanks:({_IDS})")
 
 HTTP_UNAUTHORIZED = 401
 HTTP_FORBIDDEN = 403
@@ -122,16 +130,29 @@ ROLES_BY_GROUP = {role.value: role for role in Role}
 
 
 class CallerRefused(Exception):
-    """A valid token whose role or customer cannot be used; the message is the logged reason."""
+    """A valid token whose role, customer or limit cannot be used; the message is the logged
+    reason."""
+
+
+@dataclass(frozen=True)
+class Limit:
+    """The only plants, with all their tanks, and the only other tanks that a user may see."""
+
+    plants: frozenset[int]
+    tanks: frozenset[int]
 
 
 @dataclass(frozen=True)
 class Caller:
-    """Who sent a request whose token passed: ``customer_id`` is ``None`` for service only."""
+    """Who sent a request whose token passed: ``customer_id`` is ``None`` for service only.
+
+    ``limit`` is ``None`` for everything of the customer. It has no default on purpose.
+    """
 
     subject: str
     role: Role
     customer_id: int | None
+    limit: Limit | None
 
 
 def get_settings() -> AuthSettings | None:
@@ -164,7 +185,7 @@ def require_caller(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> Caller:
     """The caller of a ``/v1`` request; 401 without a valid token, 403 without a usable
-    role or customer, 503 unconfigured."""
+    role, customer or limit, 503 unconfigured."""
     if settings is None:
         log.error("token check is not configured; refusing every /v1 request")
         raise HTTPException(HTTP_UNAVAILABLE, "not available")
@@ -185,9 +206,14 @@ def require_caller(
 def caller_from(claims: dict[str, Any]) -> Caller:
     """The caller named by a verified token's claims; raises :class:`CallerRefused`."""
     role = _role(claims.get(GROUPS_CLAIM))
-    # Service is our staff, never one customer's: any customer value is ignored.
-    customer_id = None if role is Role.SERVICE else _customer_id(claims.get(CUSTOMER_CLAIM))
-    return Caller(subject=claims["sub"], role=role, customer_id=customer_id)
+    if role is Role.SERVICE:
+        # Our staff, never one customer's: any customer or limit is ignored.
+        return Caller(subject=claims["sub"], role=role, customer_id=None, limit=None)
+    customer_id = _customer_id(claims.get(CUSTOMER_CLAIM))
+    limit = _limit(claims.get(LIMIT_CLAIM))
+    if role is Role.ADMIN and limit is not None:
+        raise CallerRefused("an admin with a limit")
+    return Caller(subject=claims["sub"], role=role, customer_id=customer_id, limit=limit)
 
 
 def _role(groups: Any) -> Role:
@@ -204,6 +230,21 @@ def _customer_id(value: Any) -> int:
     if not isinstance(value, str) or not CUSTOMER_ID_PATTERN.fullmatch(value):
         raise CallerRefused("no customer, or not a positive decimal id")
     return int(value)
+
+
+def _limit(value: Any) -> Limit | None:
+    """``None`` only for the word ``all``; whatever cannot be read is refused."""
+    if value == NO_LIMIT:
+        return None
+    found = LIMIT_PATTERN.fullmatch(value) if isinstance(value, str) else None
+    if found is None:
+        raise CallerRefused("no limit, or not one that can be read")
+    plants, tanks_too, tanks_only = found.groups()
+    return Limit(_numbers(plants), _numbers(tanks_too or tanks_only))
+
+
+def _numbers(ids: str | None) -> frozenset[int]:
+    return frozenset(int(number) for number in ids.split(",")) if ids else frozenset()
 
 
 def _verified_claims(settings: AuthSettings, token: str) -> dict[str, Any]:

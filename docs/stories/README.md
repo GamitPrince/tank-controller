@@ -217,6 +217,7 @@ Not on the story card. Repo infrastructure identified while working through Phas
 | S-214 | Refresh the project status to 2 Jan 2027 | 1 | **In progress** (S-214, #453) | Spec: [`S-214-status-refresh.md`](S-214-status-refresh.md). `PROJECT-STATUS.md` and this table brought up to what GitHub showed that day. Docs only |
 | S-215 | Complete the daily write-once audit copy | 2 | **Done** (S-215, #456, PR #458) | Spec: [`S-215-complete-audit-copy.md`](S-215-complete-audit-copy.md). Changes of settings, claims and limits and alarm acknowledgements are copied too, and each copy is compared with the database. |
 | S-216 | The API returns a tank's alarm thresholds and level configuration | 1 | **In progress** (S-216, #455) | Spec: [`S-216-read-settings.md`](S-216-read-settings.md). `GET` for both, for every role of the tank's customer |
+| S-221 | A user can be limited to some plants or tanks | 3 | **In progress** (S-221, #465) | Spec: [`S-221-plant-tank-limit.md`](S-221-plant-tank-limit.md). The backend checks the limit in the token on every `/v1` request; a missing or unreadable one gives no access. Admins are never limited. The field in the user pool, needed to set a limit, is a later story. |
 
 Decided 26 Nov 2026 and done as their own stories: removing `gateway/` (S-055), moving the link library to `shared/link-protocol/` (S-056), blocking cppcheck and caching the Zephyr tree (S-057).
 

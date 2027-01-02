@@ -18,8 +18,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from tankapi.alarm_history import tank_visible
 from tankapi.auth import Caller, Role, require_caller
 from tankapi.db import PlantRow, TankRow
 from tankapi.limits import (
@@ -28,6 +30,7 @@ from tankapi.limits import (
     set_plant_limits,
     set_tank_limits,
 )
+from tankapi.ownership import plants_seen_by
 from tankapi.session import SessionDependency
 from tankapi.settings_edit import now_ms, record_change
 
@@ -137,17 +140,15 @@ def _require_admin(caller: Caller) -> None:
 
 
 def _require_plant_access(session: Session, caller: Caller, plant_id: int) -> None:
-    """Verify the caller's customer owns the plant."""
-    plant = session.get(PlantRow, plant_id)
-    if not plant or plant.customer_id != caller.customer_id:
+    """Verify the caller's customer owns the plant, and the caller's limit holds all of it."""
+    query = select(PlantRow.id).where(PlantRow.id == plant_id, plants_seen_by(caller))
+    if caller.role is Role.SERVICE or session.scalar(query) is None:
         raise HTTPException(status_code=403, detail="Forbidden")
 
 
 def _require_tank_access(session: Session, caller: Caller, tank_id: int) -> None:
-    """Verify the caller's customer owns the tank."""
-    tank = session.get(TankRow, tank_id)
-    if not tank:
+    """Verify the caller's customer owns the tank, and it is inside the caller's limit."""
+    if not session.get(TankRow, tank_id):
         raise HTTPException(status_code=404, detail="Tank not found")
-    plant = session.get(PlantRow, tank.plant_id)
-    if not plant or plant.customer_id != caller.customer_id:
+    if caller.role is Role.SERVICE or not tank_visible(session, caller, tank_id):
         raise HTTPException(status_code=403, detail="Forbidden")

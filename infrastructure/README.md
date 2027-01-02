@@ -155,6 +155,8 @@ A user can change their own name and nothing else. In live, everybody needs an a
 | Password forgotten | Users cannot reset it themselves, and "reset password" does not work in this pool. Set a new temporary one: `aws cognito-idp admin-set-user-password --user-pool-id <pool> --username <email> --password <temporary> --no-permanent` |
 | Phone with the authenticator app lost | `aws cognito-idp admin-delete-software-token --user-pool-id <pool> --username <email>`. The user sets up a new one at the next login |
 
+**Not yet: the limit to some plants or tanks** (S-221). The backend now wants a second field, `custom:access_limit`, from every customer's user, and the trigger copies it into the token. `cognito.tf` does not make that field yet; a story of its own does. Until then every customer's user would be refused, so do not apply these files with a backend from S-221 or later.
+
 **Never add an app client without a list of the fields that users may change** (`write_attributes`), and never put `custom:customer_id` on that list. AWS otherwise lets users change their own customer.
 
 `terraform output backend_login_settings` shows what the backend needs to check the tokens.

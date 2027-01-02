@@ -17,7 +17,13 @@ takes whole Unix seconds and refuses anything else.
 
 ``customer_windows`` (S-077) answers the same question for a whole time range
 at once, for one customer, so a query can filter a range's scans in one go
-instead of asking ``owner_at`` once per scan.
+instead of asking ``owner_at`` once per scan. ``windows_on`` does it for any set of
+tanks, such as those a caller may see.
+
+``tanks_seen_by`` and ``plants_seen_by`` are the one rule for what a caller may see:
+service everything, everybody else their customer's plants and tanks, and of those
+only the ones in their limit (S-221). Every ``/v1`` query that returns something of a
+plant, tank or device goes through them.
 
 Nothing here writes. Claiming, moving, releasing and the audit trail are later
 stories.
@@ -29,9 +35,10 @@ from dataclasses import dataclass
 from enum import Enum
 from itertools import pairwise
 
-from sqlalchemy import ColumnElement, and_, or_, select
+from sqlalchemy import ColumnElement, and_, or_, select, true
 from sqlalchemy.orm import Session
 
+from tankapi.auth import Caller, Role
 from tankapi.db import AssignmentRow, DeviceRow, PlantRow, TankRow
 
 
@@ -57,10 +64,26 @@ class OverlappingAssignmentsError(RuntimeError):
 
 @dataclass(frozen=True)
 class Window:
-    """A stretch ``[start, end)`` on one customer's tanks; ``end`` is ``None`` while it lasts."""
+    """A stretch ``[start, end)`` on the tanks asked for; ``end`` is ``None`` while it lasts."""
 
     start: int
     end: int | None
+
+
+def plants_seen_by(caller: Caller) -> ColumnElement[bool]:
+    """Whether the caller may see a ``PlantRow`` itself, and so everything in it."""
+    if caller.role is Role.SERVICE:
+        return true()
+    own = PlantRow.customer_id == caller.customer_id
+    return own if caller.limit is None else and_(own, PlantRow.id.in_(caller.limit.plants))
+
+
+def tanks_seen_by(caller: Caller) -> ColumnElement[bool]:
+    """Whether the caller may see a ``TankRow``, in a query that joins it to its ``PlantRow``."""
+    if caller.limit is None:
+        return plants_seen_by(caller)
+    named = and_(PlantRow.customer_id == caller.customer_id, TankRow.id.in_(caller.limit.tanks))
+    return or_(plants_seen_by(caller), named)
 
 
 def owner_now(session: Session, device_id: str) -> Owner | Unowned:
@@ -110,8 +133,16 @@ def customer_windows(
     a span of time lay wholly with this customer. An overlap anywhere in the device's
     assignments raises :class:`OverlappingAssignmentsError`, even outside the range.
     """
+    return windows_on(session, device_id, PlantRow.customer_id == customer_id, start, end)
+
+
+def windows_on(
+    session: Session, device_id: str, tanks: ColumnElement[bool], start: int, end: int
+) -> list[Window]:
+    """As ``customer_windows``, for the tanks that a condition on ``PlantRow`` and ``TankRow``
+    names. All assignments are read, because one on another tank can be the overlapping one."""
     query = (
-        select(AssignmentRow.valid_from_unix_s, AssignmentRow.valid_to_unix_s, PlantRow.customer_id)
+        select(AssignmentRow.valid_from_unix_s, AssignmentRow.valid_to_unix_s, tanks)
         .join(TankRow, TankRow.id == AssignmentRow.tank_id)
         .join(PlantRow, PlantRow.id == TankRow.plant_id)
         .where(AssignmentRow.device_id == device_id)
@@ -123,8 +154,8 @@ def customer_windows(
         if earlier_end is None or earlier_end > later_start:
             raise OverlappingAssignmentsError(f"device {device_id!r} has overlapping assignments")
     windows: list[Window] = []
-    for valid_from, valid_to, owner in rows:
-        if owner != customer_id:
+    for valid_from, valid_to, on_these in rows:
+        if not on_these:
             continue
         if windows and windows[-1].end == valid_from:
             windows[-1] = Window(windows[-1].start, valid_to)

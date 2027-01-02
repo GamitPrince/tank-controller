@@ -45,6 +45,7 @@ from tankapi.db import (
     PlantRow,
     TankRow,
 )
+from tankapi.ownership import tanks_seen_by
 from tankapi.readings import HTTP_NOT_FOUND, HTTP_UNPROCESSABLE, NOT_FOUND, QualityName
 from tankapi.records import Quality
 from tankapi.session import SessionDependency
@@ -135,12 +136,10 @@ def get_alarm_history(
 
 
 def tank_visible(session: Session, caller: Caller, tank_id: int) -> bool:
-    """Whether the tank exists and, unless the caller is service, is their customer's."""
-    query = select(PlantRow.customer_id).join(TankRow, TankRow.plant_id == PlantRow.id)
-    owner = session.scalar(query.where(TankRow.id == tank_id))
-    if owner is None:
-        return False
-    return caller.role is Role.SERVICE or owner == caller.customer_id
+    """Whether the tank exists and is the caller's to see, by customer and limit."""
+    query = select(TankRow.id).join(PlantRow, PlantRow.id == TankRow.plant_id)
+    found = session.scalar(query.where(TankRow.id == tank_id, tanks_seen_by(caller)))
+    return found is not None
 
 
 def _tank_events(tank_id: int) -> Select:

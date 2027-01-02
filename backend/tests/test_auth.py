@@ -30,6 +30,7 @@ PAST = -(auth.LEEWAY_S + tokens.LIFETIME_S)
 FUTURE = auth.LEEWAY_S + tokens.LIFETIME_S
 GROUPS = auth.GROUPS_CLAIM
 CUSTOMER = auth.CUSTOMER_CLAIM
+LIMIT = auth.LIMIT_CLAIM
 
 
 def b64(data: bytes) -> str:
@@ -80,7 +81,7 @@ def caller(**changes: object) -> auth.Caller:
 
 
 def test_valid_access_token_names_its_caller() -> None:
-    assert caller(sub="u-7") == auth.Caller("u-7", auth.Role.OPERATOR, 7)
+    assert caller(sub="u-7") == auth.Caller("u-7", auth.Role.OPERATOR, 7, None)
 
 
 @pytest.mark.parametrize(
@@ -93,7 +94,7 @@ def test_valid_access_token_names_its_caller() -> None:
     ],
 )
 def test_each_role_is_read_with_its_customer(role: auth.Role, customer_id: int | None) -> None:
-    assert caller(**{GROUPS: [role.value]}) == auth.Caller("user-1", role, customer_id)
+    assert caller(**{GROUPS: [role.value]}) == auth.Caller("user-1", role, customer_id, None)
 
 
 @pytest.mark.parametrize("customer", [None, "abc", "0"], ids=["none", "malformed", "zero"])
@@ -101,11 +102,32 @@ def test_service_caller_needs_no_customer(customer: str | None) -> None:
     assert caller(**{GROUPS: ["service"], CUSTOMER: customer}).customer_id is None
 
 
+@pytest.mark.parametrize("role", ["operator", "maintenance"])
+@pytest.mark.parametrize(
+    ("limit", "plants", "tanks"),
+    [
+        ("plants:3", {3}, set()),
+        ("tanks:12", set(), {12}),
+        ("plants:3,7 tanks:12,123456789012345678", {3, 7}, {12, 123456789012345678}),
+    ],
+)
+def test_a_limit_names_plants_tanks_or_both(
+    role: str, limit: str, plants: set[int], tanks: set[int]
+) -> None:
+    found = caller(**{GROUPS: [role], LIMIT: limit}).limit
+    assert found == auth.Limit(frozenset(plants), frozenset(tanks))
+
+
+@pytest.mark.parametrize("limit", [None, "all", "plants:3", "nonsense"])
+def test_service_is_never_limited(limit: str | None) -> None:
+    assert caller(**{GROUPS: ["service"], LIMIT: limit}).limit is None
+
+
 def test_group_names_that_are_not_roles_are_ignored() -> None:
     groups = ["plant-north", "operator", "us-east-1_pool_Google", 5]
 
     assert caller(**{GROUPS: groups, CUSTOMER: "123456789012345678"}) == auth.Caller(
-        "user-1", auth.Role.OPERATOR, 123456789012345678
+        "user-1", auth.Role.OPERATOR, 123456789012345678, None
     )
 
 
@@ -128,9 +150,25 @@ def test_group_names_that_are_not_roles_are_ignored() -> None:
         pytest.param({CUSTOMER: 7}, id="number-not-string-customer"),
         pytest.param({CUSTOMER: "1" * 19}, id="too-long-customer"),
         pytest.param({CUSTOMER: "٧"}, id="arabic-indic-digit-customer"),
+        pytest.param({LIMIT: None}, id="no-limit"),
+        pytest.param({LIMIT: ""}, id="empty-limit"),
+        pytest.param({LIMIT: "ALL"}, id="all-in-capitals"),
+        pytest.param({LIMIT: "all tanks:12"}, id="all-and-a-limit"),
+        pytest.param({LIMIT: "plants:"}, id="limit-without-numbers"),
+        pytest.param({LIMIT: "3,7"}, id="limit-only-numbers"),
+        pytest.param({LIMIT: "tanks:12 plants:3"}, id="tanks-before-plants"),
+        pytest.param({LIMIT: "plants:3 plants:7"}, id="plants-twice"),
+        pytest.param({LIMIT: "plants:3, 7"}, id="space-in-the-numbers"),
+        pytest.param({LIMIT: "plants:3,"}, id="comma-at-the-end"),
+        pytest.param({LIMIT: "tanks:0"}, id="zero-in-the-limit"),
+        pytest.param({LIMIT: "plant:3"}, id="misspelt-limit"),
+        pytest.param({LIMIT: "plants:3\n"}, id="line-break-after-the-limit"),
+        pytest.param({LIMIT: 3}, id="number-not-string-limit"),
+        pytest.param({LIMIT: ["all"]}, id="list-not-string-limit"),
+        pytest.param({GROUPS: ["admin"], LIMIT: "plants:3"}, id="admin-with-a-limit"),
     ],
 )
-def test_valid_token_without_a_usable_role_or_customer_is_forbidden(
+def test_valid_token_without_a_usable_role_customer_or_limit_is_forbidden(
     client: TestClient, caplog: pytest.LogCaptureFixture, changes: dict[str, object]
 ) -> None:
     caplog.set_level(logging.INFO, logger=auth.__name__)

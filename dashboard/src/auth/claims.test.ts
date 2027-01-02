@@ -3,9 +3,11 @@ import { accessFrom } from './claims';
 
 const GROUPS = 'cognito:groups';
 const CUSTOMER = 'custom:customer_id';
+const LIMIT = 'custom:access_limit';
 const claims = (changes: Record<string, unknown> = {}): Record<string, unknown> => ({
   [GROUPS]: ['operator'],
   [CUSTOMER]: '7',
+  [LIMIT]: 'all',
   ...changes,
 });
 
@@ -16,7 +18,9 @@ describe('accessFrom', () => {
   });
 
   it.each([undefined, 'abc', '0', '7'])('never ties service to a customer (%s)', (customer) => {
-    const access = accessFrom(claims({ [GROUPS]: ['service'], [CUSTOMER]: customer }));
+    const access = accessFrom(
+      claims({ [GROUPS]: ['service'], [CUSTOMER]: customer, [LIMIT]: undefined }),
+    );
     expect(access).toEqual({ role: 'service', customerId: null });
   });
 
@@ -27,6 +31,17 @@ describe('accessFrom', () => {
       customerId: '123456789012345678',
     });
   });
+
+  it.each(['plants:3', 'tanks:12', 'plants:3,7 tanks:12,123456789012345678'])(
+    'accepts the limit %s, but not for an admin',
+    (limit) => {
+      for (const role of ['operator', 'maintenance']) {
+        const access = accessFrom(claims({ [GROUPS]: [role], [LIMIT]: limit }));
+        expect(access).toEqual({ role, customerId: '7' });
+      }
+      expect(accessFrom(claims({ [GROUPS]: ['admin'], [LIMIT]: limit }))).toBeNull();
+    },
+  );
 
   it.each([
     ['no groups', { [GROUPS]: undefined }],
@@ -47,6 +62,21 @@ describe('accessFrom', () => {
     ['a number instead of text', { [CUSTOMER]: 7 }],
     ['19 digits', { [CUSTOMER]: '1'.repeat(19) }],
     ['digits of another script', { [CUSTOMER]: '٧' }],
+    ['no limit', { [LIMIT]: undefined }],
+    ['an empty limit', { [LIMIT]: '' }],
+    ['all in capitals', { [LIMIT]: 'ALL' }],
+    ['all and a limit', { [LIMIT]: 'all tanks:12' }],
+    ['a limit without numbers', { [LIMIT]: 'plants:' }],
+    ['a limit that is only numbers', { [LIMIT]: '3,7' }],
+    ['tanks before plants', { [LIMIT]: 'tanks:12 plants:3' }],
+    ['plants twice', { [LIMIT]: 'plants:3 plants:7' }],
+    ['a space in the numbers', { [LIMIT]: 'plants:3, 7' }],
+    ['a comma at the end', { [LIMIT]: 'plants:3,' }],
+    ['a zero', { [LIMIT]: 'tanks:0' }],
+    ['a misspelt word', { [LIMIT]: 'plant:3' }],
+    ['a line break after the limit', { [LIMIT]: 'plants:3\n' }],
+    ['a number instead of a limit', { [LIMIT]: 3 }],
+    ['a list instead of a limit', { [LIMIT]: ['all'] }],
   ])('refuses %s', (_case, changes) => {
     expect(accessFrom(claims(changes))).toBeNull();
   });

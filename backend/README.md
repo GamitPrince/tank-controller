@@ -155,7 +155,9 @@ Ubuntu:
 .venv/bin/python -m uvicorn tankapi.main:app --reload
 ```
 
-The token check (S-075) reads three environment settings, none of them written in the repository: `TANKAPI_AUTH_ISSUER` (the user pool's issuer URL), `TANKAPI_AUTH_CLIENT_ID` (its app client), and exactly one of `TANKAPI_AUTH_JWKS_FILE` (a local JWKS file) or `TANKAPI_AUTH_JWKS_URL` (the pool's JWKS, HTTPS only). Without them every `/v1` request gets 503; `/health` needs no token. A valid token must also name exactly one role in `cognito:groups` (`operator`, `maintenance`, `admin` or `service`) and, except for `service`, a customer in `custom:customer_id` (S-076); otherwise the request gets 403.
+The token check (S-075) reads three environment settings, none of them written in the repository: `TANKAPI_AUTH_ISSUER` (the user pool's issuer URL), `TANKAPI_AUTH_CLIENT_ID` (its app client), and exactly one of `TANKAPI_AUTH_JWKS_FILE` (a local JWKS file) or `TANKAPI_AUTH_JWKS_URL` (the pool's JWKS, HTTPS only). Without them every `/v1` request gets 503; `/health` needs no token. A valid token must also name exactly one role in `cognito:groups` (`operator`, `maintenance`, `admin` or `service`) and, except for `service`, a customer in `custom:customer_id` (S-076) and a limit in `custom:access_limit` (S-221); otherwise the request gets 403.
+
+The limit is `all` for the whole customer, or the numbers of the plants and tanks that an operator or a maintenance user may see: `plants:3,7`, `tanks:12` or `plants:3,7 tanks:12`. A plant brings all its tanks. An admin must have `all`. Whatever lies outside answers as another customer's would, and a device shows only its time on tanks inside the limit. The rule is in `tankapi.ownership` (`plants_seen_by`, `tanks_seen_by`), and `tests/test_access_limit.py` tries every `/v1` endpoint.
 
 Then open <http://127.0.0.1:8000/health>, or <http://127.0.0.1:8000/docs> for the OpenAPI page. Uvicorn binds to `127.0.0.1` by default, so the app is not reachable from other machines.
 
