@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from tankapi.alarm_history import tank_visible
 from tankapi.auth import Caller, require_caller
-from tankapi.db import AssignmentRow, PlantRow, SampleRow, TankRow
+from tankapi.db import SampleRow
 from tankapi.level import (
     CALCULATION_VERSION,
     LOOP_HIGH_UA,
@@ -35,7 +35,7 @@ from tankapi.level import (
 )
 from tankapi.level_config import LevelConfig, LevelConfigError, level_configs_between
 from tankapi.liveness import StaleRules, get_stale_rules, update_rate_ms
-from tankapi.ownership import OverlappingAssignmentsError, customer_windows
+from tankapi.ownership import OverlappingAssignmentsError, Stretch, tank_stretches
 from tankapi.reading_minutes import MINUTES_TABLE, READING_MINUTES
 from tankapi.readings import (
     HTTP_NOT_FOUND,
@@ -58,8 +58,6 @@ MAX_MINUTE_POINTS = 1440
 
 log = logging.getLogger(__name__)
 Configs = list[tuple[int, int | None, LevelConfig]]
-# One device's time on the tank: device_id and [start, end) inside the asked range.
-Stretch = tuple[str, int, int]
 
 
 class Resolution(str, Enum):
@@ -119,7 +117,7 @@ def get_level_history(
     if not tank_visible(session, caller, tank_id):
         raise HTTPException(HTTP_NOT_FOUND, NOT_FOUND)
     try:
-        stretches = _stretches(session, tank_id, start, end)
+        stretches = tank_stretches(session, tank_id, start, end)
         configs = level_configs_between(session, tank_id, start, end)
     except (OverlappingAssignmentsError, LevelConfigError) as error:
         log.error("level history refused for tank %s: %s", tank_id, error)
@@ -137,26 +135,6 @@ def get_level_history(
         points=points,
         next_from=next_from,
     )
-
-
-def _stretches(session: Session, tank_id: int, start: int, end: int) -> list[Stretch]:
-    ends = AssignmentRow.valid_to_unix_s
-    query = select(AssignmentRow.device_id, AssignmentRow.valid_from_unix_s, ends).where(
-        AssignmentRow.tank_id == tank_id,
-        AssignmentRow.valid_from_unix_s < end,
-        ends.is_(None) | (ends > start),
-    )
-    rows = session.execute(query).all()
-    customer_id = session.scalar(
-        select(PlantRow.customer_id).join(TankRow).where(TankRow.id == tank_id)
-    )
-    for device_id in {row.device_id for row in rows}:
-        # Only for its refusal of overlapping assignments, which could mix two tanks.
-        customer_windows(session, device_id, customer_id, start, end)
-    return [
-        (device, max(start, since), end if until is None else min(end, until))
-        for device, since, until in rows
-    ]
 
 
 def _config_at(configs: Configs, t: int) -> LevelConfig | None:

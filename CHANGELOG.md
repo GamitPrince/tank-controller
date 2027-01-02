@@ -111,6 +111,7 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Fixed
 
+- The per-minute readings of a tank no longer include another tank's minutes when a device was moved (S-219). A minute is returned only if the device was on that tank for all of it, so the minute of a claim or move is left out.
 - The backend's own login can save device claims and the limits of a plant or tank (S-203). Its rights allowed only reading there, so both would have failed in the cloud; run `python -m tankapi.migrate` on an existing database. **A claim no longer takes a device from another customer:** it is refused with 403. Of two claims at the same time one wins and the other gets 409. Only the customer's admin may set limits now, not an operator or maintenance. Nothing was deployed.
 
 - Requests of our own staff could block each other when all database connections were in use, and PostgreSQL's errors quoted the row that was refused, in the log too (S-198).

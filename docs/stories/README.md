@@ -248,3 +248,4 @@ None open. `AGENTS.md` section 5 was corrected to match the EE's inventory in S-
 
 The story card is a Claude Doc owned by the project manager, so I have not changed it. These are recommendations for it.
 | S-217 | Level % and volume of a tank over a period | 2 | **Done** (S-217, #457) | Spec: [`S-217-level-history.md`](S-217-level-history.md). `GET /v1/tanks/{tank_id}/level/history`, per second or per minute, computed on read from the stored radar readings. Backend only, no migration. Prepares the CSV export of P1-23. |
+| S-219 | Per-minute readings of a moved device | 2 | **Done** (S-219, #463) | Bug. Spec: [`S-219-minutes-moved-device.md`](S-219-minutes-moved-device.md). A tank gets only the minutes its device spent wholly on it |
