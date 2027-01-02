@@ -90,7 +90,7 @@ locals {
   }
 
   # What a program may do in AWS. The parts that are not here get no role, so no rights at all.
-  # Objects can be added, and not read, deleted or unlocked.
+  # Objects can be added, and not deleted or unlocked. Only the audit copy reads, its own objects.
   program_rights = {
     consumer = [
       {
@@ -110,8 +110,15 @@ locals {
     audit-copy = [
       {
         Effect   = "Allow"
-        Action   = ["s3:PutObject"]
+        Action   = ["s3:PutObject", "s3:GetObject"] # read back and compared (S-215)
         Resource = ["${aws_s3_bucket.write_once["audit"].arn}/audit-*"]
+      },
+      {
+        # Without this S3 answers "access denied" instead of "no such object". The bucket
+        # holds audit copies only.
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = [aws_s3_bucket.write_once["audit"].arn]
       }
     ]
   }
