@@ -33,6 +33,6 @@ P1-17 (stored data and retention), P1-21 (navigation), P1-22 (colour code).
 Scheduled or emailed reports. Cross-tank or fleet comparison (Phase 4). Any trend-based alarm or prediction.
 
 ## Open questions
-- `[Confirm]` Is the PDF report required in Phase 1, or can it move to Phase 2 given it has no ADR?
+- Decided by the tech lead on 2 Jan 2027: the PDF report is in Phase 1. ADR-0008 is amended with the PDF story.
 - `[Confirm]` Server-side or client-side PDF rendering, and which library?
 - `[Confirm]` Maximum period and point count for a single chart.
