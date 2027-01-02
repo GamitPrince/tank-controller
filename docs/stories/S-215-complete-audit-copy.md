@@ -59,4 +59,4 @@ None.
 
 ## PR checklist notes
 
-Branch `feature/S-215-complete-audit-copy`, title `feat(dashboard): complete the daily audit copy (S-215)`, `Closes #456`, label `story`. No merge by the agent.
+Branch `feature/S-215-audit-copy-complete`, title `feat(dashboard): complete the daily audit copy (S-215)`, `Closes #456`, label `story`. No merge by the agent.
