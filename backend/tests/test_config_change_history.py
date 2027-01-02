@@ -100,6 +100,7 @@ def test_changes_come_newest_first_with_both_kinds(site, client) -> None:
         "subject": "admin-1",
         "role": "admin",
         "kind": "level_configuration",
+        "plant_id": None,
         "before_row_id": None,
         "after_row_id": 1,
         "before": None,

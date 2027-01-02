@@ -8,12 +8,16 @@ read-only: the router has no other method, and nothing here writes to the
 database or sends anything to a device. The change log is advisory cloud history,
 never a trip or interlock (AGENTS.md section 1).
 
+Since S-209 a tank's log also holds the devices claimed for it, moved to it and moved away
+from it, and the limits of the tank and of its plant. ``plant_id`` is set for the plant's
+limits only. A claim never names an earlier customer's tank: it has no ``before`` then.
+
 ``from`` and ``to`` are Unix **milliseconds** ``[Confirm]`` 1, matching the
 stored ``at_unix_ms`` column; this differs from ``alarm_history``, whose range is
 in seconds because ``alarm_events.unix_time_s`` is seconds.
 
 Each row carries what S-101 stored: who made the change (``subject`` and
-``role``), its ``kind`` (``alarm_threshold`` or ``level_configuration``), the
+``role``), its ``kind`` (see ``ChangeKind``), the
 closed and opened row IDs, and the values ``before`` and ``after`` parsed from
 their JSON text into structured values ``[Confirm]`` 2. Either value may be null
 (a created change has no ``before``, a removal no ``after``), never both.
@@ -32,11 +36,11 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, and_, or_, select
 
 from tankapi.alarm_history import tank_visible
 from tankapi.auth import Caller, Role, require_caller
-from tankapi.db import ConfigChangeRow
+from tankapi.db import AssignmentRow, ConfigChangeRow, TankRow
 from tankapi.readings import HTTP_NOT_FOUND, HTTP_UNPROCESSABLE, NOT_FOUND
 from tankapi.session import SessionDependency
 
@@ -44,7 +48,7 @@ from tankapi.session import SessionDependency
 MAX_RANGE_MS = 31 * 86_400 * 1_000
 MAX_CHANGES = 1000
 
-ChangeKind = Literal["alarm_threshold", "level_configuration"]
+ChangeKind = Literal["alarm_threshold", "level_configuration", "device_assignment", "limits"]
 
 
 class ConfigChange(BaseModel):
@@ -55,6 +59,7 @@ class ConfigChange(BaseModel):
     subject: str
     role: Role
     kind: ChangeKind
+    plant_id: int | None
     before_row_id: int | None
     after_row_id: int | None
     before: Any | None
@@ -92,7 +97,7 @@ def get_config_change_history(
     at = ConfigChangeRow.at_unix_ms
     query = (
         select(ConfigChangeRow)
-        .where(ConfigChangeRow.tank_id == tank_id, at >= start, at < end)
+        .where(_concerns(tank_id), at >= start, at < end)
         .order_by(at.desc(), ConfigChangeRow.id.desc())
         .limit(limit + 1)
     )
@@ -106,6 +111,19 @@ def get_config_change_history(
     )
 
 
+def _concerns(tank_id: int) -> ColumnElement[bool]:
+    """Changes of the tank itself, of its plant, and devices moved away from it.
+
+    A move is stored once, with the new tank; the assignment it closed names the old one.
+    """
+    plant = select(TankRow.plant_id).where(TankRow.id == tank_id).scalar_subquery()
+    on_this_tank = select(AssignmentRow.id).where(AssignmentRow.tank_id == tank_id)
+    moved_away = and_(
+        ConfigChangeRow.kind == "device_assignment", ConfigChangeRow.before_row_id.in_(on_this_tank)
+    )
+    return or_(ConfigChangeRow.tank_id == tank_id, ConfigChangeRow.plant_id == plant, moved_away)
+
+
 def _change(row: ConfigChangeRow) -> ConfigChange:
     return ConfigChange(
         id=row.id,
@@ -113,6 +131,7 @@ def _change(row: ConfigChangeRow) -> ConfigChange:
         subject=row.subject,
         role=row.role,
         kind=row.kind,
+        plant_id=row.plant_id,
         before_row_id=row.before_row_id,
         after_row_id=row.after_row_id,
         before=_parsed(row.before),
