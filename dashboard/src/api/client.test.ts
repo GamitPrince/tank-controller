@@ -28,6 +28,8 @@ describe('configFromEnv', () => {
   it('uses the mock and the fixtures when nothing is set', () => {
     const config = configFromEnv({});
     expect(config.mode).toBe('mock');
+    expect(config.tokens).toBe(signedOut);
+    expect(config.session).toBeNull();
     expect(config.plants).toBe(fixturePlants);
     expect(config.pollIntervalMs).toBe(MOCK_POLL_INTERVAL_MS);
     expect(createClient(config)).toBe(mockClient);
@@ -65,13 +67,15 @@ describe('configFromEnv', () => {
     },
   );
 
-  it('takes the tank of login mode from /config.json, and starts with nobody signed in', () => {
+  it('takes the tank of login mode from /config.json, and starts with nobody signed in', async () => {
     const config = configFromEnv({ VITE_API_MODE: 'login' }, RUNTIME);
     expect(config).toMatchObject({ mode: 'login', baseUrl: '', pollIntervalMs: HTTP_POLL_INTERVAL_MS });
     expect(config.plants.map((plant) => plant.tanks)).toEqual([
       [{ id: '7', name: 'Tank 7', deviceId: 'frdm-test-0007' }],
     ]);
-    expect(config.tokens).toBe(signedOut);
+    expect(config.tokens).toBe(config.session?.tokens);
+    expect(config.session?.state()).toMatchObject({ step: 'sign-in' });
+    await expect(config.tokens.current()).rejects.toMatchObject({ kind: 'unauthenticated' });
     expect(createClient(config)).not.toBe(mockClient);
   });
 

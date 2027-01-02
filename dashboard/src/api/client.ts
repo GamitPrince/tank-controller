@@ -18,6 +18,8 @@ import { mockClient } from './mock';
 import { ConfigError, runtimeConfig, type RuntimeConfig } from './runtimeConfig';
 import { fixedToken, signedOut, type TokenSource } from './tokens';
 import type { TankApiClient } from './types';
+import { createCognitoLogin } from '@/auth/cognito';
+import { Session } from '@/auth/session';
 import type { Plant } from '@/types/index';
 
 export type ApiMode = 'mock' | 'http' | 'login';
@@ -26,6 +28,8 @@ export interface ApiConfig {
   mode: ApiMode;
   baseUrl: string;
   tokens: TokenSource;
+  /** Who is signed in. Null in the modes without a login. */
+  session: Session | null;
   /** The plants and tanks the header offers. */
   plants: readonly Plant[];
   /** How often the newest values are fetched. */
@@ -68,12 +72,17 @@ function onePlant(tankId: string, deviceId: string): Plant {
   };
 }
 
-function loginTank(env: EnvLike, runtime: RuntimeConfig | null): Plant {
+function loginConfig(
+  env: EnvLike,
+  runtime: RuntimeConfig | null,
+): Pick<ApiConfig, 'session' | 'tokens' | 'plants'> {
   if (env.VITE_API_TOKEN?.trim()) {
     throw new ConfigError('VITE_API_MODE=login takes no VITE_API_TOKEN');
   }
   if (!runtime) throw new ConfigError('VITE_API_MODE=login needs /config.json');
-  return onePlant(runtime.tankId, runtime.deviceId);
+  const { userPoolId, userPoolClientId: clientId, tankId, deviceId } = runtime;
+  const session = new Session(() => createCognitoLogin({ userPoolId, clientId }));
+  return { session, tokens: session.tokens, plants: [onePlant(tankId, deviceId)] };
 }
 
 export function configFromEnv(env: EnvLike, runtime: RuntimeConfig | null = null): ApiConfig {
@@ -83,6 +92,7 @@ export function configFromEnv(env: EnvLike, runtime: RuntimeConfig | null = null
       mode,
       baseUrl: '',
       tokens: signedOut,
+      session: null,
       plants: fixturePlants,
       pollIntervalMs: MOCK_POLL_INTERVAL_MS,
     };
@@ -92,14 +102,14 @@ export function configFromEnv(env: EnvLike, runtime: RuntimeConfig | null = null
     pollIntervalMs: pollInterval(env),
   };
   if (mode === 'login') {
-    return { mode, ...shared, tokens: signedOut, plants: [loginTank(env, runtime)] };
+    return { mode, ...shared, ...loginConfig(env, runtime) };
   }
   if (mode !== 'http') {
     throw new ConfigError(`VITE_API_MODE must be mock, http or login, not "${mode}"`);
   }
   const token = required(env, 'VITE_API_TOKEN');
   const plant = onePlant(required(env, 'VITE_TANK_ID'), required(env, 'VITE_DEVICE_ID'));
-  return { mode, ...shared, tokens: fixedToken(token), plants: [plant] };
+  return { mode, ...shared, tokens: fixedToken(token), session: null, plants: [plant] };
 }
 
 export function createClient(config: ApiConfig): TankApiClient {
