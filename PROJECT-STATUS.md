@@ -1,6 +1,6 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2027-01-02, by S-212.
+**Last updated:** 2027-01-02, by S-214.
 **Status:** Phase 1 code is built and tested locally; nothing is deployed. The uplink changed on 23 Dec 2026: the ESP32 is dropped from Phase 1 and the FRDM publishes over its own Ethernet port (S-161, amending ADR-0004 and ADR-0005). **The FRDM has sent its records to AWS IoT Core on the bench and lost none in the outage tests (S-177). Of its real inputs the application reads the 15 contacts (S-170)**, checked with ground wires and not yet with 24 V, **and the six PT100s (S-172)**, checked with one sensor on each chip select in turn and not yet with six at once. The driver for the two 4-20 mA inputs, through an AD4111, is written and tested with a simulated chip only (S-175). There is no real one yet, so both levels are recorded as `fault`.
 
 Where the FRDM's own uplink stands:
@@ -38,11 +38,11 @@ This file is a short folder-level summary, refreshed as part of every story's De
 
 ## 2. Repository and release state
 
-Read from GitHub on 2026-12-23, after PR #349 merged:
+Read from GitHub on 2027-01-02, before S-214's own issue: 216 issues (215 closed, 1 open: #449, S-213) and 236 pull requests (211 merged, 1 open: #452, 24 closed without merging). Four issues are closed as *not planned*: #77 (S-037), #255 (S-125), #257 (S-126) and #274 (S-134).
 
-- **No issue was open before S-165's own; every other issue is closed.** Four were closed as *not planned*: #77 (S-037), #255 (S-125), #257 (S-126) and #274 (S-134).
-- Merged 9–10 Dec: S-147 (#310), S-148 (#312), S-149's spec (#314), S-150 (#316), S-151 (#318), S-152 (#320). Merged 11 Dec: S-153 (#323), S-154 (#325), S-149's pre-bench verification (#326), S-155 (#329). Merged 12 Dec: S-156 (#331), S-157 (#333). Since then: S-158 (#335), S-160 (#343), S-159 (#345), S-161 (#347), S-162 (#349). S-163 and S-164 are the numbers the S-162 spec proposes for the next two uplink stories, so S-165 was taken for this refresh.
-- **`develop` is 161 commits ahead of `main`, and the repository has no tags at all.** Nothing has been released and Phase 1 has never been cut to `main`. Whether to tag a `v0.1.0` is the tech lead's decision, not scheduled.
+- S-125 (main tank screen) and S-126 (colour code with text) never reached `develop`: the tech lead discarded that dashboard work on 5 Dec 2026 (#255, #257), and S-127 to S-129 then built the dashboard anew. The story table's rows P1-21 to P1-23 and P1-26 still say Not started and have not been checked against the story card.
+- Merged 9–10 Dec: S-147 (#310), S-148 (#312), S-149's spec (#314), S-150 (#316), S-151 (#318), S-152 (#320). Merged 11 Dec: S-153 (#323), S-154 (#325), S-149's pre-bench verification (#326), S-155 (#329). Merged 12 Dec: S-156 (#331), S-157 (#333). Since then: S-158 (#335), S-160 (#343), S-159 (#345), S-161 (#347), S-162 (#349). All issues up to S-212 are closed now; the story table is in `docs/stories/README.md`.
+- **`develop` is 211 commits ahead of `main`, and the repository has no tags at all.** Nothing has been released and Phase 1 has never been cut to `main`. Whether to tag a `v0.1.0` is the tech lead's decision, not scheduled.
 - **The story numbering collided once.** The provisioning fix was written as S-151, which the FRDM watchdog story already held, and became S-155 (#328, PR #329); S-157 renamed its spec file to match. Take the next free number from `gh issue list --state all`, never by guessing.
 - **Milestones are barely used:** Sprint 1 holds 31 closed issues and Sprint 4 holds 4; Sprint 2 and Sprint 3 are empty, though roughly a hundred stories passed through in between. Milestone hygiene has not been kept up.
 - cbor2 is pinned at 6.3.0 in the simulator and the backend, with a `<7` ceiling (S-178). The tech lead decided on 29 Dec 2026 to upgrade in Phase 1 because of security holes in 5.9.0, which replaces the deferral recorded in S-142.
@@ -75,7 +75,7 @@ Not fixed; each needs scheduling by the tech lead.
 |---|---|
 | Broken workflow | **Fixed by S-144** (PR #305). `.github/workflows/audit-bucket-setup.yml`, added with S-117, held only comments � a manual AWS CLI runbook with no `on:`, `jobs:` or `name:` key � so GitHub started it on every push to `develop` and failed it each time. The runbook moved to `infrastructure/audit-bucket-setup.md` and no workflow replaced it. Nothing in it has been run and no AWS account exists. |
 | All npm vulnerabilities | **Fully cleared by S-145 and S-146**: S-145 cleared the `@vitest/mocker` path-traversal (medium); S-146 upgraded `eslint` to 9.39.5 and `@typescript-eslint/*` to 8.75.0, clearing 11 vulnerabilities (5 moderate glob ReDoS, 6 high minimatch ReDoS). All devDependencies; `npm audit` shows zero vulnerabilities. |
-| Stale remote branches | Six survived their squash-merges: `feature/S-081-refresh-agents-md`, `feature/S-082-backend-level-volume`, `feature/S-125-main-tank-screen`, `feature/S-126-colour-code-with-text`, `feature/S-131-board-overlay`, `feature/S-134-upgrade-cbor2` (the last from closed PR #279). Harmless, but branch auto-delete is not catching everything. |
+| Stale remote branches | Eight are left over from merged or closed pull requests: `feature/S-081-refresh-agents-md`, `feature/S-082-backend-level-volume`, `feature/S-125-main-tank-screen`, `feature/S-126-colour-code-with-text`, `feature/S-131-board-overlay`, `feature/S-134-upgrade-cbor2`, `feature/S-166-frdm-certificates` and a Dependabot branch of the simulator (closed PR #374). Harmless, but branch auto-delete is not catching everything. |
 | FRDM Ethernet: live reconnect not detected | **Fixed by S-168** with Zephyr's own patch, carried in `firmware/patches/`. A board build stops if the Zephyr it uses lacks the patch. |
 | FRDM Ethernet: first message stuck at startup | **Fixed by S-173** with our own one-line patch, because Zephyr has no fix yet. The driver switched the transmitter off and on again too fast for the hardware. Remove the patch once Zephyr has its own fix. |
 | FRDM crypto: two threads at once crash the board | **Open, found in S-174; the application does not do this.** The lock in NXP's crypto driver does nothing in Zephyr 4.5.0. Only one thread at a time may use PSA crypto or TLS. Look at it again before a second thread needs them. |
