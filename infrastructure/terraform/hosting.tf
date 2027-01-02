@@ -5,11 +5,36 @@
 # provider for it: a test that does not replace that one too would ask the real AWS.
 
 locals {
+  # Which scripts may run, and where the page may connect to: only to us and to the login.
+  # Every exception here is a way in for a foreign script (S-204).
+  content_security_policy = join("; ", [
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self'",
+    "connect-src 'self' https://cognito-idp.${var.aws_region}.amazonaws.com",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ])
+
   # AWS's own rules, with the numbers from its documentation. "keep" holds a file as long as
   # its Cache-Control header says, "never" holds nothing.
   cache_rules = {
     keep  = "658327ea-f89d-4fab-a63d-7e88639e58f6" # Managed-CachingOptimized
     never = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad" # Managed-CachingDisabled
+  }
+
+  # Headers that CloudFront's settings have no field for
+  extra_headers = {
+    page = {
+      Permissions-Policy = "camera=(), geolocation=(), microphone=()"
+      X-Robots-Tag       = "noindex, nofollow"
+    }
+    api = {
+      Cache-Control = "no-store"
+      X-Robots-Tag  = "noindex, nofollow"
+    }
   }
 }
 
@@ -86,8 +111,45 @@ resource "aws_cloudfront_function" "dashboard" {
   code    = file("${path.module}/../cloudfront/${each.key}.js")
 }
 
-# TODO(S-211): the headers, with the rule about which scripts may run, are missing here.
-#
+resource "aws_cloudfront_response_headers_policy" "dashboard" {
+  for_each = local.extra_headers
+
+  name = "tank-ai-${each.key}-${var.environment}"
+
+  security_headers_config {
+    content_security_policy {
+      content_security_policy = local.content_security_policy
+      override                = true
+    }
+    content_type_options {
+      override = true
+    }
+    frame_options {
+      frame_option = "DENY"
+      override     = true
+    }
+    referrer_policy {
+      referrer_policy = "no-referrer"
+      override        = true
+    }
+    strict_transport_security {
+      access_control_max_age_sec = 31536000 # a year
+      override                   = true
+    }
+  }
+
+  custom_headers_config {
+    dynamic "items" {
+      for_each = each.value
+      content {
+        header   = items.key
+        value    = items.value
+        override = true
+      }
+    }
+  }
+}
+
 # NEVER add a custom_error_response: it counts for the whole address, and would turn the API's
 # "you may not see this" into the start page with "200 OK".
 resource "aws_cloudfront_distribution" "dashboard" {
@@ -104,12 +166,13 @@ resource "aws_cloudfront_distribution" "dashboard" {
   }
 
   default_cache_behavior {
-    target_origin_id       = "page"
-    viewer_protocol_policy = "redirect-to-https"
-    allowed_methods        = ["GET", "HEAD"]
-    cached_methods         = ["GET", "HEAD"]
-    compress               = true
-    cache_policy_id        = local.cache_rules.keep
+    target_origin_id           = "page"
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = local.cache_rules.keep
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.dashboard["page"].id
 
     function_association {
       event_type   = "viewer-request"
@@ -120,12 +183,13 @@ resource "aws_cloudfront_distribution" "dashboard" {
   # TODO(S-208): step 3 sends these to the web API. Until then the function answers, and the
   # bucket, which CloudFront wants to have named here, is never asked.
   ordered_cache_behavior {
-    path_pattern           = "/v1/*"
-    target_origin_id       = "page"
-    viewer_protocol_policy = "https-only" # no detour for a token that came unencrypted
-    allowed_methods        = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
-    cached_methods         = ["GET", "HEAD"]
-    cache_policy_id        = local.cache_rules.never
+    path_pattern               = "/v1/*"
+    target_origin_id           = "page"
+    viewer_protocol_policy     = "https-only" # no detour for a token that came unencrypted
+    allowed_methods            = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+    cached_methods             = ["GET", "HEAD"]
+    cache_policy_id            = local.cache_rules.never
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.dashboard["api"].id
 
     function_association {
       event_type   = "viewer-request"

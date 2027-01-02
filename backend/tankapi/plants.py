@@ -6,9 +6,9 @@ writes to the database or sends anything to a device.
 
 A plant without tanks and a tank without a device are listed too. A device is on a
 tank while its assignment has no end, as in ``ownership.owner_now``, so one that
-moved away is not shown with its old tank. Nothing stops an admin from putting two
-devices on one tank (S-119), so ``device_ids`` is a list and no device is picked
-or hidden ``[Confirm]``.
+moved away is not shown with its old tank. A tank may hold several devices unless
+its limit says otherwise (S-209), so ``device_ids`` is a list and no device is
+picked or hidden ``[Confirm]``.
 
 The order is customer, plant, tank, each by number, which a new name does not
 change. ``limit`` counts the tanks, and a plant without tanks as one; ``more`` says

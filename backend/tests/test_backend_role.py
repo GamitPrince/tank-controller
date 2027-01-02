@@ -247,11 +247,22 @@ def test_the_role_claims_and_moves_a_device(granted, client) -> None:  # noqa: F
         first, second = db.scalars(query.order_by(AssignmentRow.valid_from_unix_s))
     assert (first.tank_id, first.valid_to_unix_s) == (1, second.valid_from_unix_s)
     assert (second.tank_id, second.valid_to_unix_s) == (2, None)
+    assert logged(granted) == [("device_assignment", 1, None), ("device_assignment", 2, None)]
 
 
 @ON_POSTGRES
-@pytest.mark.parametrize("route", ["/v1/plants/1/limits", "/v1/tanks/1/limits"])
-def test_the_role_sets_limits(client, route: str) -> None:
+@pytest.mark.parametrize(
+    "route, place", [("/v1/plants/1/limits", (None, 1)), ("/v1/tanks/1/limits", (1, None))]
+)
+def test_the_role_sets_limits(granted, client, route: str, place: tuple) -> None:  # noqa: F811
     limits = {"max_devices": 5, "max_records_per_day": 90_000}
     assert client.post(route, json=limits, headers=person("admin", 1)).status_code == 200
     assert client.get(route, headers=person("operator", 1)).json() == limits
+    assert logged(granted) == [("limits", *place)]
+
+
+def logged(engine: Engine) -> list[tuple[str, int | None, int | None]]:
+    """Kind, tank and plant of each recorded change."""
+    row = ConfigChangeRow
+    with engine.connect() as db:
+        return [tuple(r) for r in db.execute(select(row.kind, row.tank_id, row.plant_id))]

@@ -1,7 +1,7 @@
 # S-213: A user sees the list of their own plants and tanks
 
-- **Story ID:** S-213 (the issue is not created yet). Points: 2
-- **Status:** built locally on 1 Jan 2027; waits for the tech lead's approval to publish
+- **Story ID:** S-213 (issue #449). Points: 2
+- **Status:** built on 1 Jan 2027; the tech lead approved publishing it on 2 Jan 2027
 - **Component:** backend (`backend/`), title scope `dashboard`
 - **Review flags:** one approval from a collaborator other than the author. Not a safety path; `interfaces/`, `infrastructure/` and `.github/` are not changed
 
@@ -91,8 +91,10 @@ On 1 Jan 2027, on a Windows PC with PostgreSQL 18 and TimescaleDB.
 | Backend tests on SQLite, in three parts at the same time, and lint | 881 passed, coverage 97 %, `plants.py` covered completely. One of them, the list of all addresses in `test_health.py`, failed first because the new address was missing there; it was corrected and run again |
 | The tests of this endpoint, of claims and of the role's rights on PostgreSQL, as `tankai_dev` | 74 passed |
 | 13 rules broken on purpose, one at a time | A test failed each time |
+| On 2 Jan 2027, with S-209 and S-211 merged in: all backend tests on SQLite, and lint | Passed, coverage 98 % |
+| The same day: all tests that use PostgreSQL, as `tankai_dev` | 481 passed, 8 skipped because they need a superuser; CI runs those |
 
-**Not shown:** the other PostgreSQL tests were not run locally; CI runs them. The restricted role is tried by switching to it inside another login, not with a real login as `tankapi_app`.
+**Not shown:** the restricted role is tried by switching to it inside another login, not with a real login as `tankapi_app`.
 
 ## Out of scope
 
@@ -101,7 +103,7 @@ On 1 Jan 2027, on a Windows PC with PostgreSQL 18 and TimescaleDB.
 
 ## Open questions `[Confirm]`
 
-1. **`device_ids` is a list** (recommended, taken). Nothing stops an admin from putting two devices on one tank: S-119 does not check it, and the limit on devices is not enforced (S-203). One field would have to hide one of them. If a tank may only ever have one device, the claim must refuse the second; that is a story of its own.
+1. **`device_ids` is a list** (recommended, taken). A tank may hold several devices unless an admin sets its device limit to one, which a claim respects since S-209. One field would have to hide one of them. If a tank may only ever have one device, the claim must always refuse the second; that is a story of its own.
 2. **Each plant carries `customer_id`** (recommended, taken). Our staff see every customer's plants, and two customers may use the same plant name.
 3. **No second page** (recommended, taken). 1000 tanks are far more than one customer has. When all customers together pass that, our staff need pages or a choice of customer.
 

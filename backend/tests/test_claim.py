@@ -14,6 +14,7 @@ from sqlalchemy import Engine, event, select
 from sqlalchemy.orm import Session
 
 from tankapi import auth, session
+from tankapi.auth import Caller, Role
 from tankapi.claim import claim_device
 from tankapi.db import AssignmentRow, CustomerRow, DeviceRow, PlantRow, TankRow
 from tankapi.main import app
@@ -27,6 +28,7 @@ TANK_ID = 101
 OTHER_CUSTOMER_ID = 20
 OTHER_TANK_ID = 201
 RACE_TIMEOUT_S = 20
+ADMIN = Caller("admin-1", Role.ADMIN, CUSTOMER_ID)
 
 
 def add(engine: Engine, *rows):
@@ -57,7 +59,7 @@ def site(engine: Engine) -> Engine:
 def test_claim_device_creates_device_and_assignment(site: Engine) -> None:
     """Device is created and assigned to tank."""
     with Session(site) as db:
-        result = claim_device(db, "device-1", TANK_ID, CUSTOMER_ID)
+        result = claim_device(db, "device-1", TANK_ID, ADMIN)
         db.commit()
 
     assert result["device_id"] == "device-1"
@@ -80,11 +82,11 @@ def test_claim_device_creates_device_and_assignment(site: Engine) -> None:
 def test_claim_device_is_idempotent(site: Engine) -> None:
     """Claiming same device to same tank twice succeeds (idempotent)."""
     with Session(site) as db:
-        result1 = claim_device(db, "device-2", TANK_ID, CUSTOMER_ID)
+        result1 = claim_device(db, "device-2", TANK_ID, ADMIN)
         db.commit()
 
     with Session(site) as db:
-        result2 = claim_device(db, "device-2", TANK_ID, CUSTOMER_ID)
+        result2 = claim_device(db, "device-2", TANK_ID, ADMIN)
         db.commit()
 
     assert result1 == result2
@@ -108,11 +110,11 @@ def test_claim_device_to_different_tank_closes_old_assignment(site: Engine) -> N
         db.commit()
 
     with Session(site) as db:
-        claim_device(db, "device-3", TANK_ID, CUSTOMER_ID)
+        claim_device(db, "device-3", TANK_ID, ADMIN)
         db.commit()
 
     with Session(site) as db:
-        claim_device(db, "device-3", 102, CUSTOMER_ID)
+        claim_device(db, "device-3", 102, ADMIN)
         db.commit()
 
     with Session(site) as db:
@@ -137,13 +139,13 @@ def test_claim_device_to_different_tank_closes_old_assignment(site: Engine) -> N
 def test_claim_device_raises_on_tank_not_found(site: Engine) -> None:
     """Tank not found raises ValueError."""
     with Session(site) as db, pytest.raises(ValueError, match="Tank .* not found"):
-        claim_device(db, "device-4", 9999, CUSTOMER_ID)
+        claim_device(db, "device-4", 9999, ADMIN)
 
 
 def test_claim_device_raises_on_wrong_customer(site: Engine) -> None:
     """Customer that doesn't own tank raises ValueError."""
     with Session(site) as db, pytest.raises(ValueError, match="Tank .* not found or not owned"):
-        claim_device(db, "device-5", TANK_ID, 999)
+        claim_device(db, "device-5", TANK_ID, Caller("admin-2", Role.ADMIN, 999))
 
 
 @pytest.fixture
