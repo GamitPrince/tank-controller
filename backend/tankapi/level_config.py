@@ -19,6 +19,7 @@ entry, is a later admin story.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import pairwise
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
@@ -62,6 +63,32 @@ def level_config_at(session: Session, tank_id: int, unix_time_s: int) -> LevelCo
     if len(rows) > 1:
         raise LevelConfigError(f"tank {tank_id} has overlapping level configurations")
     return _config(rows[0]) if rows else None
+
+
+def level_configs_between(
+    session: Session, tank_id: int, start: int, end: int
+) -> list[tuple[int, int | None, LevelConfig]]:
+    """The tank's configurations that hold anywhere in ``[start, end)``, each with its own
+    ``[valid_from, valid_to)``, oldest first; for many readings at once (S-217).
+
+    Overlapping or broken ones raise :class:`LevelConfigError`, as in :func:`level_config_at`.
+    """
+    ends = LevelConfigRow.valid_to_unix_s
+    query = (
+        select(LevelConfigRow)
+        .options(selectinload(LevelConfigRow.points))
+        .where(
+            LevelConfigRow.tank_id == tank_id,
+            LevelConfigRow.valid_from_unix_s < end,
+            or_(ends.is_(None), ends > start),
+        )
+        .order_by(LevelConfigRow.valid_from_unix_s)
+    )
+    rows = session.scalars(query).all()
+    for earlier, later in pairwise(rows):
+        if earlier.valid_to_unix_s is None or earlier.valid_to_unix_s > later.valid_from_unix_s:
+            raise LevelConfigError(f"tank {tank_id} has overlapping level configurations")
+    return [(r.valid_from_unix_s, r.valid_to_unix_s, _config(r)) for r in rows]
 
 
 def _config(row: LevelConfigRow) -> LevelConfig:
