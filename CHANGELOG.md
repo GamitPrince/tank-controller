@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- The backend returns a tank's current alarm thresholds and level configuration (S-216): `GET` on the two paths that could only be written. Every role of the tank's customer may read them. The dashboard does not use them yet.
+
 - The backend lists the plants and tanks that the signed-in user may see, with the devices on each tank now (S-213): `GET /v1/plants`. A customer's user gets only their own customer's, our own staff get all of them, and that request is recorded. The dashboard does not use it yet and still shows one configured tank. Nothing is deployed.
 
 - The dashboard has a sign-in screen (S-212, first half of the third step of S-204), in the mode `login` only, which is not in use yet. Without a login it removes its pages with every value they held, so neither an old value nor a late answer can show up, and after signing in the page of the same address opens. One text covers every refused sign-in and does not tell which email addresses exist. Fields and the main button are 56 px high for gloves. The steps after the password follow. Tested against a simulated Cognito only.

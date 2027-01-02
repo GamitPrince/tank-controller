@@ -17,7 +17,7 @@ story.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -36,6 +36,7 @@ class ThresholdInForce:
     id: int
     tank_id: int
     threshold: Threshold
+    valid_from: int = field(default=0, compare=False)
 
     @property
     def key(self) -> AlarmKey:
@@ -78,4 +79,4 @@ def _in_force(row: AlarmThresholdRow) -> ThresholdInForce:
         limit=row.limit_value,
         deadband=row.deadband,
     )
-    return ThresholdInForce(row.id, row.tank_id, threshold)
+    return ThresholdInForce(row.id, row.tank_id, threshold, row.valid_from_unix_s)
