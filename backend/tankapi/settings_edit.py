@@ -51,6 +51,12 @@ def require_editor(session: Session, caller: Caller, tank_id: int) -> None:
         raise HTTPException(HTTP_NOT_FOUND, NOT_FOUND)
 
 
+def require_viewer(session: Session, caller: Caller, tank_id: int) -> None:
+    """404 unless the tank is the caller's to see; every role may read (S-216)."""
+    if not tank_visible(session, caller, tank_id):
+        raise HTTPException(HTTP_NOT_FOUND, NOT_FOUND)
+
+
 def refuse(reason: str) -> HTTPException:
     """A change that breaks a rule the request body alone cannot show."""
     return HTTPException(HTTP_UNPROCESSABLE, reason)

@@ -194,7 +194,7 @@ Both keep a message for 14 days. The second counts from the first arrival in the
 | Bucket | What is in it | Lock in live | Lock in test |
 |---|---|---|---|
 | `tank-ai-archive-<environment>-<account ID>` | Every original message, refused ones under `refused/`. After 90 days the only copy of the readings | Governance, 3650 days | Governance, 1 day |
-| `tank-ai-audit-<environment>-<account ID>` | One file a day with the audit trail | Compliance, 365 days | Compliance, 1 day |
+| `tank-ai-audit-<environment>-<account ID>` | One file a day for each part of the audit trail: requests, changes, acknowledgements | Compliance, 365 days | Compliance, 1 day |
 
 The backend may only add objects. Nothing expires: when a lock ends, the object stays. The settings the backend needs are in `backend/env.example`; `terraform output` shows the names of the buckets.
 

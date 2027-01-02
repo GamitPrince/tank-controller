@@ -220,8 +220,10 @@ def test_the_backend_runs_as_the_role(granted, backend, client) -> None:  # noqa
         client.get("/v1/devices/DEV-A/latest", headers=operator),
         client.get("/v1/devices/DEV-A/readings", params=window | {"signal": RADAR}, headers=admin),
         client.get("/v1/tanks/1/readings/minutes", params=minutes, headers=operator),
+        client.get("/v1/tanks/1/alarm-thresholds", headers=operator),
+        client.get("/v1/tanks/1/level-configuration", headers=operator),
     ]
-    assert [response.status_code for response in reads] == [200] * 5
+    assert [response.status_code for response in reads] == [200] * 7
     assert reads[0].json()["plants"][0]["tanks"][0]["device_ids"] == ["DEV-A"]
     edits = [
         client.put("/v1/tanks/1/alarm-thresholds", json=THRESHOLD_BODY, headers=staff()),

@@ -8,6 +8,9 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 - Level % and volume of a tank over a chosen period (S-217): `GET /v1/tanks/{tank_id}/level/history`, per second (up to 1 hour) or per minute (up to 31 days, with the figures of the average, lowest and highest value). Each point carries its quality and uses the level configuration of its time; times with nothing stored stay empty.
 
+- The backend returns a tank's current alarm thresholds and level configuration (S-216): `GET` on the two paths that could only be written. Every role of the tank's customer may read them. The dashboard does not use them yet.
+
+- The daily write-once audit copy is complete (S-215). Besides our staff's requests it now holds the changes of settings, claims and limits and the alarm acknowledgements, one file per day and table. The job compares every copy with the database and fails, without writing again, if they differ. For that the Terraform files let it read its own objects and list the audit bucket. Nothing is deployed.
 - The backend lists the plants and tanks that the signed-in user may see, with the devices on each tank now (S-213): `GET /v1/plants`. A customer's user gets only their own customer's, our own staff get all of them, and that request is recorded. The dashboard does not use it yet and still shows one configured tank. Nothing is deployed.
 
 - The dashboard has a sign-in screen (S-212, first half of the third step of S-204), in the mode `login` only, which is not in use yet. Without a login it removes its pages with every value they held, so neither an old value nor a late answer can show up, and after signing in the page of the same address opens. One text covers every refused sign-in and does not tell which email addresses exist. Fields and the main button are 56 px high for gloves. The steps after the password follow. Tested against a simulated Cognito only.

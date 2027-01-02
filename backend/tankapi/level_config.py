@@ -18,7 +18,7 @@ entry, is a later admin story.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import pairwise
 
 from sqlalchemy import or_, select
@@ -34,6 +34,8 @@ class LevelConfig:
 
     calculation_version: int
     table: StrappingTable
+    id: int = field(default=0, compare=False)
+    valid_from: int = field(default=0, compare=False)
 
 
 class LevelConfigError(RuntimeError):
@@ -104,4 +106,4 @@ def _config(row: LevelConfigRow) -> LevelConfig:
     except ValueError as error:
         message = f"tank {row.tank_id} level configuration {row.version} is broken: {error}"
         raise LevelConfigError(message) from error
-    return LevelConfig(row.calculation_version, table)
+    return LevelConfig(row.calculation_version, table, row.id, row.valid_from_unix_s)

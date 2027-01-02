@@ -129,8 +129,12 @@ run "what_each_program_may_do" {
       ]]
       audit-copy = [aws_iam_role.program["audit-copy"].id, [{
         Effect   = "Allow"
-        Action   = ["s3:PutObject"]
+        Action   = ["s3:PutObject", "s3:GetObject"]
         Resource = ["${aws_s3_bucket.write_once["audit"].arn}/audit-*"]
+        }, {
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = [aws_s3_bucket.write_once["audit"].arn]
       }]]
     }
     error_message = "A program may do more or less than in the table of S-196."

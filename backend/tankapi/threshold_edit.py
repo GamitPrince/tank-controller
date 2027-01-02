@@ -1,4 +1,4 @@
-"""Setting one of a tank's advisory alarm thresholds (S-102, P1-18).
+"""A tank's advisory alarm thresholds: setting one (S-102, P1-18), reading them (S-216).
 
 ``PUT /v1/tanks/{tank_id}/alarm-thresholds`` with one threshold's measure,
 signal, direction, class, limit and deadband sets that alarm's limit from the
@@ -12,6 +12,9 @@ range in the transmitted unit (``interfaces/signals-v1.yaml``), and a low limit
 lies below the high limit of the same measure, signal and class in force, and
 the reverse (S-101 [Confirm] 3). These are cloud alarms for people; nothing
 here reaches a device or the hardwired safety chain.
+
+``GET`` on the same path returns the thresholds in force at the server's second,
+to every role of the tank's customer and to service; none set is an empty list.
 """
 
 from typing import Annotated
@@ -32,8 +35,10 @@ from tankapi.settings_edit import (
     record_change,
     refuse,
     require_editor,
+    require_viewer,
     too_soon,
 )
+from tankapi.thresholds import ThresholdInForce, thresholds_at
 
 KIND = "alarm_threshold"
 MICROAMPS = (4_000, 20_000)  # 4 to 20 mA
@@ -65,8 +70,45 @@ class ThresholdSet(ThresholdRequest):
     replaced: int | None
 
 
+class ThresholdNow(ThresholdRequest):
+    """A threshold in force: its row ID and the server second it holds from."""
+
+    id: int
+    valid_from: int
+
+
+class Thresholds(BaseModel):
+    thresholds: list[ThresholdNow]
+
+
 router = APIRouter()
 CallerDependency = Annotated[Caller, Depends(require_caller)]
+
+
+@router.get("/tanks/{tank_id}/alarm-thresholds")
+def get_thresholds(
+    session: SessionDependency,
+    caller: CallerDependency,
+    tank_id: Annotated[int, Path(ge=1)],
+) -> Thresholds:
+    """The tank's thresholds in force now, oldest first."""
+    require_viewer(session, caller, tank_id)
+    found = thresholds_at(session, tank_id, now_ms() // MS_PER_S)
+    return Thresholds(thresholds=[_now(item) for item in found])
+
+
+def _now(item: ThresholdInForce) -> ThresholdNow:
+    rule = item.threshold
+    return ThresholdNow(
+        measure=rule.measure,
+        signal_id=rule.signal_id,
+        direction=rule.direction,
+        alarm_class=rule.alarm_class,
+        limit=rule.limit,
+        deadband=rule.deadband,
+        id=item.id,
+        valid_from=item.valid_from,
+    )
 
 
 @router.put("/tanks/{tank_id}/alarm-thresholds")
