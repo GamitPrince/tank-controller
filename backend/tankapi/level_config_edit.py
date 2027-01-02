@@ -1,4 +1,4 @@
-"""Setting a tank's level configuration (S-103, P1-04).
+"""A tank's level configuration: setting it (S-103, P1-04), reading it (S-216).
 
 ``PUT /v1/tanks/{tank_id}/level-configuration`` with the transducer range, the
 tank's full height, the strapping points and the calculation version sets the
@@ -15,6 +15,10 @@ the backend's own (S-101 [Confirm] 3). The range must also span the whole tank,
 that rule: a stored configuration is read as it stands (``tankapi.level_config``),
 so a figure already computed never turns into an error. The level display lives
 in the cloud; nothing here reaches a device.
+
+``GET`` on the same path returns the configuration in force at the server's
+second, to every role of the tank's customer and to service, or ``null`` if the
+tank has none.
 """
 
 from typing import Annotated
@@ -28,6 +32,7 @@ from sqlalchemy.orm import Session
 from tankapi.auth import Caller, require_caller
 from tankapi.db import LevelConfigRow, StrappingPointRow
 from tankapi.level import CALCULATION_VERSION, StrappingPoint, StrappingTable
+from tankapi.level_config import LevelConfig, level_config_at
 from tankapi.session import SessionDependency
 from tankapi.settings_edit import (
     MS_PER_S,
@@ -35,6 +40,7 @@ from tankapi.settings_edit import (
     record_change,
     refuse,
     require_editor,
+    require_viewer,
     too_soon,
 )
 
@@ -77,8 +83,46 @@ class LevelConfigSet(LevelConfigRequest):
     replaced: int | None
 
 
+class LevelConfigNow(LevelConfigRequest):
+    """The configuration in force: its row ID and version, and the second it holds from."""
+
+    id: int
+    version: int
+    valid_from: int
+
+
+class LevelConfigRead(BaseModel):
+    configuration: LevelConfigNow | None
+
+
 router = APIRouter()
 CallerDependency = Annotated[Caller, Depends(require_caller)]
+
+
+@router.get("/tanks/{tank_id}/level-configuration")
+def get_level_config(
+    session: SessionDependency,
+    caller: CallerDependency,
+    tank_id: Annotated[int, Path(ge=1)],
+) -> LevelConfigRead:
+    """The tank's level configuration in force now."""
+    require_viewer(session, caller, tank_id)
+    found = level_config_at(session, tank_id, now_ms() // MS_PER_S)
+    return LevelConfigRead(configuration=None if found is None else _now(found))
+
+
+def _now(config: LevelConfig) -> LevelConfigNow:
+    table = config.table
+    return LevelConfigNow(
+        calculation_version=config.calculation_version,
+        range_low_mm=table.range_low_mm,
+        range_high_mm=table.range_high_mm,
+        max_height_mm=table.max_height_mm,
+        points=[PointRequest(height_mm=p.height_mm, volume_l=p.volume_l) for p in table.points],
+        id=config.id,
+        version=table.version,
+        valid_from=config.valid_from,
+    )
 
 
 @router.put("/tanks/{tank_id}/level-configuration")

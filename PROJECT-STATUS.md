@@ -1,6 +1,6 @@
 # Tank-AI Phase 1 Project Status
 
-**Last updated:** 2027-01-02, by S-215.
+**Last updated:** 2027-01-02, by S-216.
 **Status:** Phase 1 code is built and tested locally; nothing is deployed. The uplink changed on 23 Dec 2026: the ESP32 is dropped from Phase 1 and the FRDM publishes over its own Ethernet port (S-161, amending ADR-0004 and ADR-0005). **The FRDM has sent its records to AWS IoT Core on the bench and lost none in the outage tests (S-177). Of its real inputs the application reads the 15 contacts (S-170)**, checked with ground wires and not yet with 24 V, **and the six PT100s (S-172)**, checked with one sensor on each chip select in turn and not yet with six at once. The driver for the two 4-20 mA inputs, through an AD4111, is written and tested with a simulated chip only (S-175). There is no real one yet, so both levels are recorded as `fault`.
 
 Where the FRDM's own uplink stands:
@@ -41,7 +41,7 @@ This file is a short folder-level summary, refreshed as part of every story's De
 Read from GitHub on 2027-01-02, after PR #452 merged and before S-214's own issue: 216 issues, all closed, and 236 pull requests (212 merged, 24 closed without merging). Four issues are closed as *not planned*: #77 (S-037), #255 (S-125), #257 (S-126) and #274 (S-134).
 
 - S-125 (main tank screen) and S-126 (colour code with text) never reached `develop`: the tech lead discarded that dashboard work on 5 Dec 2026 (#255, #257), and S-127 to S-129 then built the dashboard anew. The story table now shows P1-21 to P1-23 and P1-26 as partly done; accepting them is the tech lead's decision.
-- Merged 9–10 Dec: S-147 (#310), S-148 (#312), S-149's spec (#314), S-150 (#316), S-151 (#318), S-152 (#320). Merged 11 Dec: S-153 (#323), S-154 (#325), S-149's pre-bench verification (#326), S-155 (#329). Merged 12 Dec: S-156 (#331), S-157 (#333). Since then: S-158 (#335), S-160 (#343), S-159 (#345), S-161 (#347), S-162 (#349). All issues up to S-213 are closed now; the story table is in `docs/stories/README.md`.
+- Merged 9–10 Dec: S-147 (#310), S-148 (#312), S-149's spec (#314), S-150 (#316), S-151 (#318), S-152 (#320). Merged 11 Dec: S-153 (#323), S-154 (#325), S-149's pre-bench verification (#326), S-155 (#329). Merged 12 Dec: S-156 (#331), S-157 (#333). Since then: S-158 (#335), S-160 (#343), S-159 (#345), S-161 (#347), S-162 (#349). All issues up to S-213 were closed then; the story table is in `docs/stories/README.md`.
 - **`develop` is 212 commits ahead of `main`, and the repository has no tags at all.** Nothing has been released and Phase 1 has never been cut to `main`. Whether to tag a `v0.1.0` is the tech lead's decision, not scheduled.
 - **The story numbering collided once.** The provisioning fix was written as S-151, which the FRDM watchdog story already held, and became S-155 (#328, PR #329); S-157 renamed its spec file to match. Take the next free number from `gh issue list --state all`, never by guessing.
 - **Milestones are barely used:** Sprint 1 holds 31 closed issues and Sprint 4 holds 4; Sprint 2 and Sprint 3 are empty, though roughly a hundred stories passed through in between. Milestone hygiene has not been kept up.
