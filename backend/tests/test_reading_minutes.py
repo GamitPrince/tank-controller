@@ -14,8 +14,9 @@ import access_tokens
 import pytest
 from conftest import POSTGRES
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, select, text
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
 from test_alarm_thresholds import add
 from test_reading_samples import LEVEL, MINUTE, level, refresh_minutes, scan
 from test_store import store
@@ -311,3 +312,41 @@ def test_the_timescale_aggregate_is_served(engine: Engine, client) -> None:
         (row["signal_id"], row["samples"], row["min_value"], row["max_value"], row["avg_value"])
         for row in response.json()["minutes"]
     ] == [(LEVEL, 2, 10, 20, 15.0)]
+
+
+def move_device_a(engine: Engine, after_s: int) -> None:
+    """DEV-A leaves Example Co's tank 71 for Sample Ltd's tank 81, ``after_s`` past T."""
+    moved = int(T.timestamp()) + after_s
+    with Session(engine) as db, db.begin():
+        old = db.scalars(select(AssignmentRow).where(AssignmentRow.device_id == DEVICE_A)).one()
+        old.valid_to_unix_s = moved
+        db.flush()
+        db.add(AssignmentRow(device_id=DEVICE_A, tank_id=81, valid_from_unix_s=moved))
+
+
+def test_a_moved_device_gives_each_tank_only_its_own_minutes(site, client) -> None:
+    move_device_a(site, after_s=150)
+    aggregate(site, *((DEVICE_A, T + timedelta(minutes=m), SIGNAL_1) for m in range(5)))
+    old = minutes_query(client, tank=71, headers=customer(EXAMPLE))
+    new = minutes_query(client, tank=81, headers=customer(SAMPLE))
+    assert listed(old) == [(at(1), SIGNAL_1), (at(0), SIGNAL_1)]
+    assert listed(new) == [(at(4), SIGNAL_1), (at(3), SIGNAL_1)]
+
+
+def test_the_limit_counts_only_the_tanks_own_minutes(site, client) -> None:
+    move_device_a(site, after_s=120)
+    aggregate(site, *((DEVICE_A, T + timedelta(minutes=m), SIGNAL_1) for m in range(5)))
+    response = minutes_query(client, limit=2)
+    assert listed(response) == [(at(1), SIGNAL_1), (at(0), SIGNAL_1)]
+    assert response.json()["more"] is False
+
+
+def test_overlapping_assignments_are_refused(site, client) -> None:
+    t_unix = int(T.timestamp())
+    add(
+        site,
+        AssignmentRow(
+            device_id=DEVICE_A, tank_id=81, valid_from_unix_s=t_unix, valid_to_unix_s=t_unix + 60
+        ),
+    )
+    assert minutes_query(client).status_code == 500

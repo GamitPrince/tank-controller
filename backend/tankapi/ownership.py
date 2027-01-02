@@ -44,6 +44,10 @@ class Owner:
     tank_id: int
 
 
+# One device's time on a tank: device_id and [start, end) in Unix seconds.
+Stretch = tuple[str, int, int]
+
+
 class Unowned(Enum):
     """Why a device has no owner. Either way, no customer may see its records."""
 
@@ -131,3 +135,28 @@ def customer_windows(
         else:
             windows.append(Window(valid_from, valid_to))
     return [w for w in windows if w.start < end and (w.end is None or w.end > start)]
+
+
+def tank_stretches(session: Session, tank_id: int, start: int, end: int) -> list[Stretch]:
+    """Each device's time on the tank inside ``[start, end)``.
+
+    An overlap in the assignments of one of these devices could mix two tanks, so it raises
+    :class:`OverlappingAssignmentsError`.
+    """
+    ends = AssignmentRow.valid_to_unix_s
+    query = select(AssignmentRow.device_id, AssignmentRow.valid_from_unix_s, ends).where(
+        AssignmentRow.tank_id == tank_id,
+        AssignmentRow.valid_from_unix_s < end,
+        ends.is_(None) | (ends > start),
+    )
+    rows = session.execute(query).all()
+    customer_id = session.scalar(
+        select(PlantRow.customer_id).join(TankRow).where(TankRow.id == tank_id)
+    )
+    for device_id in {row.device_id for row in rows}:
+        # Only for its refusal of overlapping assignments.
+        customer_windows(session, device_id, customer_id, start, end)
+    return [
+        (device, max(start, since), end if until is None else min(end, until))
+        for device, since, until in rows
+    ]

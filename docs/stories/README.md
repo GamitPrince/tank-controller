@@ -219,6 +219,7 @@ Not on the story card. Repo infrastructure identified while working through Phas
 | S-216 | The API returns a tank's alarm thresholds and level configuration | 1 | **Done** (S-216, #455, PR #460) | Spec: [`S-216-read-settings.md`](S-216-read-settings.md). `GET` for both, for every role of the tank's customer |
 | S-217 | Level % and volume of a tank over a period | 2 | **Done** (S-217, #457, PR #459) | Spec: [`S-217-level-history.md`](S-217-level-history.md). `GET /v1/tanks/{tank_id}/level/history`, per second or per minute, computed on read from the stored radar readings. Backend only, no migration. Prepares the CSV export of P1-23. |
 | S-218 | Bring the documents up after S-215 to S-217 | 1 | **Done** (S-218, #461) | Spec: [`S-218-status-after-s217.md`](S-218-status-after-s217.md). Stories marked done, counts and the P1-18 row brought up to date, the decision on PDF reports and login records recorded. Docs only |
+| S-219 | Per-minute readings of a moved device | 2 | **Done** (S-219, #463) | Bug. Spec: [`S-219-minutes-moved-device.md`](S-219-minutes-moved-device.md). A tank gets only the minutes its device spent wholly on it |
 
 Decided 26 Nov 2026 and done as their own stories: removing `gateway/` (S-055), moving the link library to `shared/link-protocol/` (S-056), blocking cppcheck and caching the Zephyr tree (S-057).
 

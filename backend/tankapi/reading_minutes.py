@@ -5,6 +5,9 @@ the per-minute aggregates from the ``reading_minutes`` continuous aggregate (S-1
 the tank's device(s), whose ``minute`` timestamp is in ``[start_time, end_time)``, newest first,
 at most ``limit`` of them; ``more`` says whether older ones in the range were left out.
 
+A minute is returned only if the device was on this tank for all of it (S-219), so no
+reading of another tank, which may be another customer's, gets in.
+
 It is read-only: the router has no other method, and nothing here writes to the database or
 sends anything to a device. These aggregates are advisory analytics about readings (S-034),
 built from good samples only (S-100).
@@ -22,6 +25,8 @@ the tanks of their own customer. Another customer's tank answers exactly as an u
 so IDs cannot be probed. All service requests are recorded in the audit trail (S-080).
 """
 
+import logging
+import math
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -35,8 +40,10 @@ from sqlalchemy import (
     Select,
     SmallInteger,
     String,
+    and_,
     column,
     inspect,
+    or_,
     select,
     table,
 )
@@ -44,13 +51,20 @@ from sqlalchemy.orm import Session
 
 from tankapi.alarm_history import tank_visible
 from tankapi.auth import Caller, require_caller
-from tankapi.db import AssignmentRow
-from tankapi.readings import HTTP_NOT_FOUND, HTTP_UNPROCESSABLE, NOT_FOUND
+from tankapi.ownership import OverlappingAssignmentsError, Stretch, tank_stretches
+from tankapi.readings import (
+    HTTP_NOT_FOUND,
+    HTTP_SERVER_ERROR,
+    HTTP_UNPROCESSABLE,
+    NOT_FOUND,
+)
+from tankapi.sample_time import range_bound
 from tankapi.session import SessionDependency
 
 # Thirty-one days per request: a month's minute readings in one call. [Confirm]
 MAX_RANGE_S = 31 * 86_400
 MAX_MINUTES = 1440
+MINUTE_S = 60
 READING_MINUTES = "reading_minutes"
 # The continuous aggregate of migration 0009; no model, since nothing but TimescaleDB writes it.
 MINUTES_TABLE = table(
@@ -92,6 +106,7 @@ class ReadingMinutesResponse(BaseModel):
     more: bool
 
 
+log = logging.getLogger(__name__)
 router = APIRouter()
 CallerDependency = Annotated[Caller, Depends(require_caller)]
 
@@ -119,24 +134,23 @@ def get_tank_reading_minutes(
     if not tank_visible(session, caller, tank_id):
         raise HTTPException(HTTP_NOT_FOUND, NOT_FOUND)
 
-    device_ids = _tank_devices(session, tank_id, start_time, end_time)
-    if not device_ids or not _aggregate_exists(session):
+    stretches = _stretches(session, tank_id, start_time, end_time)
+    if not stretches or not _aggregate_exists(session):
         return _response(tank_id, start_time, end_time, [], more=False)
 
-    rows = session.execute(_minutes_query(device_ids, start_time, end_time, limit)).all()
+    rows = session.execute(_minutes_query(stretches, start_time, end_time, limit)).all()
     minutes = [_minute(row) for row in rows[:limit]]
     return _response(tank_id, start_time, end_time, minutes, more=len(rows) > limit)
 
 
-def _tank_devices(session: Session, tank_id: int, start: datetime, end: datetime) -> list[str]:
-    """The devices assigned to the tank at any time in [start, end)."""
-    assigned = select(AssignmentRow.device_id).where(
-        AssignmentRow.tank_id == tank_id,
-        AssignmentRow.valid_from_unix_s < int(end.timestamp()),
-        AssignmentRow.valid_to_unix_s.is_(None)
-        | (AssignmentRow.valid_to_unix_s > int(start.timestamp())),
-    )
-    return list(session.scalars(assigned.distinct()).all())
+def _stretches(session: Session, tank_id: int, start: datetime, end: datetime) -> list[Stretch]:
+    # One minute past the end, so a stretch is not cut off inside the last asked minute.
+    since, until = math.floor(start.timestamp()), math.ceil(end.timestamp()) + MINUTE_S
+    try:
+        return tank_stretches(session, tank_id, since, until)
+    except OverlappingAssignmentsError as error:
+        log.error("reading minutes refused for tank %s: %s", tank_id, error)
+        raise HTTPException(HTTP_SERVER_ERROR, "server error") from None
 
 
 def _aggregate_exists(session: Session) -> bool:
@@ -144,16 +158,25 @@ def _aggregate_exists(session: Session) -> bool:
     return inspect(session.connection()).has_table(READING_MINUTES)
 
 
-def _minutes_query(device_ids: list[str], start: datetime, end: datetime, limit: int) -> Select:
+def _minutes_query(stretches: list[Stretch], start: datetime, end: datetime, limit: int) -> Select:
+    device, minute = MINUTES_TABLE.c.device_id, MINUTES_TABLE.c.minute
+    wholly_on_tank = (
+        and_(
+            device == device_id,
+            minute >= range_bound(since),
+            minute <= range_bound(max(0, until - MINUTE_S)),
+        )
+        for device_id, since, until in stretches
+    )
     # One row past the limit says whether older rows were left out.
     return (
         select(*MINUTES_TABLE.c[tuple(ReadingMinute.model_fields)])
         .where(
-            MINUTES_TABLE.c.device_id.in_(device_ids),
-            MINUTES_TABLE.c.minute >= start.astimezone(UTC),
-            MINUTES_TABLE.c.minute < end.astimezone(UTC),
+            or_(*wholly_on_tank),
+            minute >= start.astimezone(UTC),
+            minute < end.astimezone(UTC),
         )
-        .order_by(MINUTES_TABLE.c.minute.desc(), MINUTES_TABLE.c.signal_id)
+        .order_by(minute.desc(), MINUTES_TABLE.c.signal_id)
         .limit(limit + 1)
     )
 
