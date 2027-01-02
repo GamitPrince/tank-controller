@@ -1,7 +1,7 @@
 # S-208: The dashboard's hosting on AWS, as code
 
 - **Story ID:** S-208 (issue [#445](https://github.com/GamitPrince/tank-controller/issues/445)). Points: 3 for step 1, about 11 with the steps that follow.
-- **Status:** the tech lead approved the plan on 1 Jan 2027, with all eight recommendations. Step 1 is built, without the headers (S-211)
+- **Status:** the tech lead approved the plan on 1 Jan 2027, with all eight recommendations. Step 1 is built: the page (this story) and its headers ([S-211](S-211-page-headers.md))
 - **Component:** `infrastructure/`. Title scope `dashboard`, as in S-196 to S-206
 - **Review flags:** one approval from a collaborator other than the author. Not a safety path; `interfaces/`, `.github/`, `backend/` and the dashboard's code are not changed.
 
@@ -150,7 +150,7 @@ One issue and one pull request each. Numbers are given when the issues are creat
 | Step | Story | About | Points |
 |---|---|---|---|
 | 1 | **S-208: The page.** Bucket, CloudFront, the function for the app's addresses. `/v1/*` answers 503 | 440 lines, measured | 3, both |
-| 1b | **S-211: The headers,** with the rule about which scripts may run | 130 lines | |
+| 1b | **S-211: The headers,** with the rule about which scripts may run | 120 lines, measured | |
 | 2 | **The address.** Domain setting, two certificates, entries in the zone, HTTPS at the load balancer | 240 lines | 2 |
 | 3 | **The API.** The way to the load balancer, its way in, `/v1/*`, the switch, the 5-second fault | 300 lines | 3 |
 | 4 | **Settings and upload.** `/config.json`, `publish-dashboard.sh`, the guide for the first start | 300 lines | 2 |

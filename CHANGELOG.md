@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- The security headers of the dashboard's page in the Terraform files (S-211, second half of the first step of S-208). The browser runs only our own scripts and connects only to our own address and to Cognito. Nobody can show the page inside another one, HTTPS is remembered for a year, and no browser keeps an answer of the API. Nothing is deployed.
+
 - Device claims and limits are recorded, and the device limit counts (S-209). Every claim and move of a device and every change of a plant's or tank's limits is written to the change log `config_changes` with who, when and the values before and after; if that fails, the change is not made. A tank's history shows them. A claim that would put more devices on a plant or tank than its limit allows is refused with 409; devices already there stay. Migration 0019: run `python -m tankapi.migrate` on an existing database. Nothing was deployed.
 
 - The dashboard's page on AWS as Terraform files (S-208, the first step of `docs/stories/S-208-dashboard-hosting.md`). The page lies in a private bucket that only our own CloudFront distribution can read. Addresses inside the app, such as `/alarms`, open directly, a missing file stays an error, and `/v1/*` answers "not available" until the API is connected. `infrastructure/check.sh` now hides any AWS login, so no test can use one by mistake. Nothing is deployed.
