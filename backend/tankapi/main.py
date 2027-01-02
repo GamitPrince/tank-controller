@@ -2,9 +2,9 @@
 
 Phase 1 is read-only: the backend receives and serves plant data and never
 sends a command to a device. It serves the health probe (S-066) and, under
-the ``/v1`` prefix, the read-only readings query (S-072) and latest values
-with their liveness (S-084), a tank's alarm history (S-091) and its settings
-change log (S-108), and the
+the ``/v1`` prefix, the caller's plants and tanks (S-213), the read-only
+readings query (S-072) and latest values with their liveness (S-084), a
+tank's alarm history (S-091) and its settings change log (S-108), and the
 writes a person makes, cloud records only: acknowledging an alarm (S-093) and
 setting a tank's alarm thresholds (S-102) and level configuration (S-103),
 never sent to a device.
@@ -27,6 +27,7 @@ from tankapi.config_change_history import router as config_change_history_router
 from tankapi.latest import router as latest_router
 from tankapi.level_config_edit import router as level_config_edit_router
 from tankapi.limits_edit import router as limits_edit_router
+from tankapi.plants import router as plants_router
 from tankapi.reading_minutes import router as reading_minutes_router
 from tankapi.readings import router as readings_router
 from tankapi.threshold_edit import router as threshold_edit_router
@@ -51,6 +52,7 @@ v1 = APIRouter(
     prefix=V1_PREFIX,
     dependencies=[Depends(require_caller), Depends(noting_requests(V1_PREFIX))],
 )
+v1.include_router(plants_router)
 v1.include_router(readings_router)
 v1.include_router(latest_router)
 v1.include_router(alarm_history_router)

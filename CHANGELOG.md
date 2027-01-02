@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Added
 
+- The backend lists the plants and tanks that the signed-in user may see, with the devices on each tank now (S-213): `GET /v1/plants`. A customer's user gets only their own customer's, our own staff get all of them, and that request is recorded. The dashboard does not use it yet and still shows one configured tank. Nothing is deployed.
+
 - The dashboard has a sign-in screen (S-212, first half of the third step of S-204), in the mode `login` only, which is not in use yet. Without a login it removes its pages with every value they held, so neither an old value nor a late answer can show up, and after signing in the page of the same address opens. One text covers every refused sign-in and does not tell which email addresses exist. Fields and the main button are 56 px high for gloves. The steps after the password follow. Tested against a simulated Cognito only.
 
 - The security headers of the dashboard's page in the Terraform files (S-211, second half of the first step of S-208). The browser runs only our own scripts and connects only to our own address and to Cognito. Nobody can show the page inside another one, HTTPS is remembered for a year, and no browser keeps an answer of the API. Nothing is deployed.
@@ -92,7 +94,7 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Changed
 
-- `PROJECT-STATUS.md` and the story table brought up to 2 Jan 2027 (S-214, docs only): the counts read from GitHub, the rows of P1-12, P1-17, P1-20 and S-212, the leftover branches, and the two dashboard stories that were dropped.
+- `PROJECT-STATUS.md` and the story table brought up to 2 Jan 2027 (S-214, docs only): the counts read from GitHub, the rows of P1-12, P1-17, P1-20 and S-213, the leftover branches, and the two dashboard stories that were dropped.
 
 - cbor2 goes from 5.9.0 to 6.3.0 in the simulator and the backend together (S-178), which closes security holes that cbor2's own advisories name for 5.9.0. The tech lead decided this on 29 Dec 2026, in place of the deferral to Phase 2 (S-142). The backend's decoder also accepts only text and bytes as map keys. The record format and the firmware do not change.
 

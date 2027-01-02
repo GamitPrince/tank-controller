@@ -16,17 +16,17 @@ Docs: `PROJECT-STATUS.md`, `docs/stories/README.md`, `CHANGELOG.md`, this spec.
 One collaborator other than the author. No EE review, no `safety` label, no interfaces review.
 
 ## Decisions already made
-Facts read with `gh` and `git` on 2 Jan 2027, at `develop` commit `afe4934`, before this story's issue:
-- 216 issues: 215 closed, 1 open (#449, S-213). Closed as *not planned*: #77, #255, #257, #274.
-- 236 pull requests: 211 merged, 1 open (#452), 24 closed without merging.
-- `develop` is 211 commits ahead of `main`; there are no tags.
+Facts read with `gh` and `git` on 2 Jan 2027, at `develop` commit `9b12b5a` (after PR #452 merged), not counting this story's own issue:
+- 216 issues, all closed. Closed as *not planned*: #77, #255, #257, #274.
+- 236 pull requests: 212 merged, 24 closed without merging.
+- `develop` is 212 commits ahead of `main`; there are no tags.
 - #255 and #257 say that the tech lead discarded that dashboard work on 5 Dec 2026 and that nothing reached `develop`.
 - Eight remote branches are left over from merged or closed pull requests.
 
 ## Files to create or change
 - `docs/stories/S-214-status-refresh.md`: this spec.
 - `PROJECT-STATUS.md`: the date line, section 2 and the row about the leftover branches.
-- `docs/stories/README.md`: the note above the P1 table, the rows P1-12, P1-17 and P1-20, the totals note, S-212 as done and the row for S-214.
+- `docs/stories/README.md`: the note above the P1 table, the rows P1-12, P1-17 and P1-20, the totals note, S-213 as done and the row for S-214.
 - `CHANGELOG.md`: one line.
 
 ## Interfaces touched
@@ -47,4 +47,4 @@ The P1 rows not named above (P1-21 to P1-23 and P1-26 among them); `AGENTS.md`; 
 None.
 
 ## PR checklist notes
-Branch `feature/S-214-status-refresh`. Title `docs(docs): refresh the project status to 2 Jan 2027 (S-214)`. `Closes #453`. "Tests added or updated" stands for the checks in the test plan. PR #452 (S-213) changes the same three files apart from this spec: whichever merges second needs `develop` merged into it first.
+Branch `feature/S-214-status-refresh`. Title `docs(docs): refresh the project status to 2 Jan 2027 (S-214)`. `Closes #453`. "Tests added or updated" stands for the checks in the test plan. Co-author prinz-assists only.
