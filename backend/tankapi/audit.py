@@ -67,7 +67,8 @@ def noting_requests(prefix: str) -> Callable[..., None]:
         if caller.role not in AUDITED_ROLES:
             return
         query = request.query_params
-        selection = {name: _cut(query[name]) for name in SELECTING_PARAMETERS if name in query}
+        asked = (name for name in SELECTING_PARAMETERS if name in query)
+        selection = {name: _cut(",".join(query.getlist(name))) for name in asked}
         path = request.path_params
         chosen = (name for name in SELECTING_PATH_PARAMETERS if name in path)
         selection |= {name: _cut(str(path[name])) for name in chosen}

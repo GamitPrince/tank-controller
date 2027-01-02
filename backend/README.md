@@ -89,6 +89,10 @@ Migration 0009 adds `reading_samples`, one row per reading of a time-known scan 
 
 `GET /v1/tanks/{tank_id}/level/history?from=&to=&resolution=second|minute` computes level % and volume from the stored radar readings (`tankapi/level_history.py`), each with its quality and the configuration of its time. The minutes come from the TimescaleDB aggregate, so SQLite has none.
 
+### Readings as CSV (S-220)
+
+`GET /v1/tanks/{tank_id}/readings.csv?from=&to=&resolution=second|minute` (and `signal=<id>`, repeatable) gives the stored readings as a file, at most 6 hours per second or 31 days per minute (`tankapi/readings_export.py`). The columns are listed in `docs/stories/S-220-readings-csv-export.md`. A new signal in the signal list needs its name there too.
+
 ### The count for the daily limits (S-190)
 
 `daily_scan_counts` (migration 0018) holds the number of scans per device and UTC day. `store_message` adds to it in the transaction that stores the scans, and `tankapi.limits` adds up the rows of a tank's or plant's devices instead of counting scans. Anything else that writes to `scan_records` must keep it up to date. Stop the ingest while the migration runs, and run `sql/backend-role-grants.sql` after it.

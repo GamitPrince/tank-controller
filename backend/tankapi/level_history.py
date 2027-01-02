@@ -19,7 +19,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import Row, inspect, select
+from sqlalchemy import ColumnElement, Row, and_, inspect, select
 from sqlalchemy.orm import Session
 
 from tankapi.alarm_history import tank_visible
@@ -116,14 +116,7 @@ def get_level_history(
     limit = MAX_RANGE_S if resolution is Resolution.SECOND else MAX_MINUTE_RANGE_S
     if not start < end <= start + limit:
         raise HTTPException(HTTP_UNPROCESSABLE, f"need from < to <= from + {limit}")
-    if not tank_visible(session, caller, tank_id):
-        raise HTTPException(HTTP_NOT_FOUND, NOT_FOUND)
-    try:
-        stretches = _stretches(session, tank_id, start, end)
-        configs = level_configs_between(session, tank_id, start, end)
-    except (OverlappingAssignmentsError, LevelConfigError) as error:
-        log.error("level history refused for tank %s: %s", tank_id, error)
-        raise HTTPException(HTTP_SERVER_ERROR, "server error") from None
+    stretches, configs = history_inputs(session, caller, tank_id, start, end)
     next_from = None
     if resolution is Resolution.SECOND:
         points = _second_points(session, stretches, configs, rules)
@@ -139,7 +132,28 @@ def get_level_history(
     )
 
 
-def _stretches(session: Session, tank_id: int, start: int, end: int) -> list[Stretch]:
+def history_inputs(
+    session: Session, caller: Caller, tank_id: int, start: int, end: int
+) -> tuple[list[Stretch], Configs]:
+    """Who was on the tank when, and its level configurations; 404 for a tank not theirs."""
+    if not tank_visible(session, caller, tank_id):
+        raise HTTPException(HTTP_NOT_FOUND, NOT_FOUND)
+    try:
+        stretches = tank_stretches(session, tank_id, start, end)
+        configs = level_configs_between(session, tank_id, start, end)
+    except (OverlappingAssignmentsError, LevelConfigError) as error:
+        log.error("history refused for tank %s: %s", tank_id, error)
+        raise HTTPException(HTTP_SERVER_ERROR, "server error") from None
+    return stretches, configs
+
+
+def minutes_within(since: int, until: int) -> ColumnElement[bool]:
+    """A minute that lies wholly in ``[since, until)``."""
+    minute = MINUTES_TABLE.c.minute
+    return and_(minute >= range_bound(since), minute <= range_bound(max(0, until - MINUTE_S)))
+
+
+def tank_stretches(session: Session, tank_id: int, start: int, end: int) -> list[Stretch]:
     ends = AssignmentRow.valid_to_unix_s
     query = select(AssignmentRow.device_id, AssignmentRow.valid_from_unix_s, ends).where(
         AssignmentRow.tank_id == tank_id,
@@ -183,13 +197,13 @@ def _second_points(
             .limit(MAX_POINTS + 1)
         )
         for row in session.scalars(query):
-            points.append(_second_point(row, configs, stale_after_ms))
+            points.append(second_point(row, configs, stale_after_ms))
     if len(points) > MAX_POINTS:
         raise HTTPException(HTTP_UNPROCESSABLE, f"more than {MAX_POINTS} points; narrow the range")
     return sorted(points, key=lambda p: (p.t, p.device_id))
 
 
-def _second_point(row: SampleRow, configs: Configs, stale_after_ms: float) -> Point:
+def second_point(row: SampleRow, configs: Configs, stale_after_ms: float) -> Point:
     t, reading = to_unix_s(row.t), row.to_reading()
     point = Point(
         t=t,
@@ -234,8 +248,7 @@ def _minute_points(
             .where(
                 MINUTES_TABLE.c.device_id == device_id,
                 MINUTES_TABLE.c.signal_id == RADAR_LEVEL_SIGNAL_ID,
-                minute >= range_bound(since),
-                minute <= range_bound(max(0, until - MINUTE_S)),
+                minutes_within(since, until),
             )
             .order_by(minute)
             .limit(MAX_MINUTE_POINTS + 1)
@@ -247,10 +260,10 @@ def _minute_points(
         # A page ends between two minutes, so no device's minute is lost.
         next_from = to_unix_s(rows[MAX_MINUTE_POINTS].minute)
         rows = [r for r in rows[:MAX_MINUTE_POINTS] if to_unix_s(r.minute) < next_from]
-    return [_minute_point(row, configs) for row in rows], next_from
+    return [minute_point(row, configs) for row in rows], next_from
 
 
-def _minute_point(row: Row, configs: Configs) -> Point:
+def minute_point(row: Row, configs: Configs) -> Point:
     t = to_unix_s(row.minute)
     worst = Quality(row.worst_quality)
     point = Point(

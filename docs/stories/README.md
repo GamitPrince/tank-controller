@@ -217,6 +217,7 @@ Not on the story card. Repo infrastructure identified while working through Phas
 | S-214 | Refresh the project status to 2 Jan 2027 | 1 | **In progress** (S-214, #453) | Spec: [`S-214-status-refresh.md`](S-214-status-refresh.md). `PROJECT-STATUS.md` and this table brought up to what GitHub showed that day. Docs only |
 | S-215 | Complete the daily write-once audit copy | 2 | **Done** (S-215, #456, PR #458) | Spec: [`S-215-complete-audit-copy.md`](S-215-complete-audit-copy.md). Changes of settings, claims and limits and alarm acknowledgements are copied too, and each copy is compared with the database. |
 | S-216 | The API returns a tank's alarm thresholds and level configuration | 1 | **In progress** (S-216, #455) | Spec: [`S-216-read-settings.md`](S-216-read-settings.md). `GET` for both, for every role of the tank's customer |
+| S-220 | CSV export of a tank's readings over a period | 2 | **In progress** (S-220, #464) | Spec: [`S-220-readings-csv-export.md`](S-220-readings-csv-export.md). `GET /v1/tanks/{tank_id}/readings.csv`, per second or per minute, with quality and the computed level. Backend only, no migration. Part of card P1-23. |
 
 Decided 26 Nov 2026 and done as their own stories: removing `gateway/` (S-055), moving the link library to `shared/link-protocol/` (S-056), blocking cppcheck and caching the Zephyr tree (S-057).
 
