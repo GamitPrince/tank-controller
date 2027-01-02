@@ -22,11 +22,12 @@ Facts read with `gh` and `git` on 2 Jan 2027, at `develop` commit `9b12b5a` (aft
 - `develop` is 212 commits ahead of `main`; there are no tags.
 - #255 and #257 say that the tech lead discarded that dashboard work on 5 Dec 2026 and that nothing reached `develop`.
 - Eight remote branches are left over from merged or closed pull requests.
+- The P1 statuses follow the merged code, set against each card's acceptance criteria. Seen in the code that day: the chart draws the six temperatures only, there is no CSV or PDF export and no alarm banner, and no runbook or onboarding document.
 
 ## Files to create or change
 - `docs/stories/S-214-status-refresh.md`: this spec.
 - `PROJECT-STATUS.md`: the date line, section 2 and the row about the leftover branches.
-- `docs/stories/README.md`: the note above the P1 table, the rows P1-12, P1-17 and P1-20, the totals note, S-213 as done and the row for S-214.
+- `docs/stories/README.md`: the note above the P1 table, the rows P1-04, P1-10, P1-12, P1-17 to P1-23 and P1-26, the totals, S-213 as done and the row for S-214.
 - `CHANGELOG.md`: one line.
 
 ## Interfaces touched
@@ -41,7 +42,7 @@ None.
 Docs only, no simulator or bench. At review time: `gh issue list --state all`, `gh pr list --state all`, `git rev-list --count origin/main..origin/develop`, `git ls-remote --tags origin`, `git ls-remote --heads origin`. `pr-policy` and `ci-gate` must pass.
 
 ## Out of scope
-The P1 rows not named above (P1-21 to P1-23 and P1-26 among them); `AGENTS.md`; deleting branches; releases and tags; the RSD and story cards.
+Accepting stories; the P1 rows not named above; code changes, the dashboard's gaps included; `AGENTS.md`; deleting branches; releases and tags; the RSD and story cards.
 
 ## Open questions
 None.
