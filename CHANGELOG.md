@@ -94,6 +94,8 @@ All notable changes to this project are recorded here. Format follows Keep a Cha
 
 ### Changed
 
+- `PROJECT-STATUS.md` and the story table brought up to 2 Jan 2027 (S-214, docs only): the counts read from GitHub, the P1 rows that had fallen behind the merged work, S-213 as done, the leftover branches, and the two dashboard stories that were dropped.
+
 - cbor2 goes from 5.9.0 to 6.3.0 in the simulator and the backend together (S-178), which closes security holes that cbor2's own advisories name for 5.9.0. The tech lead decided this on 29 Dec 2026, in place of the deferral to Phase 2 (S-142). The backend's decoder also accepts only text and bytes as map keys. The record format and the firmware do not change.
 
 - `AGENTS.md` and `PROJECT-STATUS.md` brought up to date after S-162 (S-165, docs only). `AGENTS.md` still described the ESP32 as the active uplink and its state section stopped at S-140; it now carries the 23 Dec 2026 ADR amendments (ESP32, Wi-Fi and 4G dropped from Phase 1, the FRDM holding the device key and publishing over its own Ethernet), marks the ESP32 code dormant, and lists what is and is not done. `PROJECT-STATUS.md` opens with a table of where the FRDM's uplink stands. No rule, decision or code changes.
