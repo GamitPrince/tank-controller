@@ -101,11 +101,13 @@ On 1 Jan 2027, on a Windows PC with PostgreSQL 18 and TimescaleDB.
 - The dashboard. To use the list, it asks `GET /v1/plants` after the sign-in, turns the numbers into text for its `Plant` type, and takes the tank's device from `device_ids`. Its type allows one device for each tank and needs a case for none.
 - Creating or renaming plants and tanks; Terraform; the limit to some plants.
 
-## Open questions `[Confirm]`
+## Questions, answered
 
-1. **`device_ids` is a list** (recommended, taken). A tank may hold several devices unless an admin sets its device limit to one, which a claim respects since S-209. One field would have to hide one of them. If a tank may only ever have one device, the claim must always refuse the second; that is a story of its own.
-2. **Each plant carries `customer_id`** (recommended, taken). Our staff see every customer's plants, and two customers may use the same plant name.
-3. **No second page** (recommended, taken). 1000 tanks are far more than one customer has. When all customers together pass that, our staff need pages or a choice of customer.
+The tech lead confirmed all three on 2 Jan 2027.
+
+1. **`device_ids` is a list.** A tank may hold several devices unless an admin sets its device limit to one, which a claim respects since S-209. One field would have to hide one of them. If a tank may only ever have one device, the claim must always refuse the second; that is a story of its own.
+2. **Each plant carries `customer_id`.** Our staff see every customer's plants, and two customers may use the same plant name.
+3. **No second page.** 1000 tanks are far more than one customer has. When all customers together pass that, our staff need pages or a choice of customer.
 
 ## PR checklist notes
 
