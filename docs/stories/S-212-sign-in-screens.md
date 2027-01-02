@@ -9,7 +9,7 @@
 
 In the mode `login`, nobody sees plant data without signing in. A person signs in with email and password, and then sees the page whose address was opened. Code only, tested against a simulated Cognito. Nobody uses `login` until step 5 of S-204 is merged.
 
-**Why two stories:** with its tests, step 3 came to about 1,200 lines instead of the planned 300. S-212 is the gate around all pages with the first screen. [S-215](S-215-sign-in-steps.md) adds the steps after the password and the demo login. Until it is merged, an account that needs one of those steps reads "This account needs a step that is not available here", with a way back.
+**Why two stories:** with its tests, step 3 came to about 1,200 lines instead of the planned 300. S-212 is the gate around all pages with the first screen. S-215 adds the steps after the password and the demo login. Until it is merged, an account that needs one of those steps reads "This account needs a step that is not available here", with a way back.
 
 ## Phase check
 

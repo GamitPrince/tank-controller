@@ -10,7 +10,8 @@ A change never rewrites the past (S-101 [Confirm] 2): it closes the row in force
 at the server's second and opens the next from that second, so a scan is still
 judged by the setting of its own time. A second change to one row in the same
 second is refused with 409. Each change adds one ``config_changes`` row (S-101)
-in the same transaction, so no change is ever stored unrecorded.
+in the same transaction, so no change is ever stored unrecorded. Device claims and limits
+use the same log (S-209).
 """
 
 from __future__ import annotations
@@ -63,18 +64,23 @@ def record_change(
     session: Session,
     caller: Caller,
     at_ms: int,
-    tank_id: int,
+    tank_id: int | None,
     kind: str,
     before: tuple[int, dict[str, Any]] | None,
     after: tuple[int, dict[str, Any]],
+    plant_id: int | None = None,
 ) -> None:
-    """Adds the change's log row; ``before`` and ``after`` are a row ID and its values."""
+    """Adds the change's log row; ``before`` and ``after`` are a row ID and its values.
+
+    A plant's limits come with ``plant_id`` and no tank, everything else with its tank.
+    """
     session.add(
         ConfigChangeRow(
             at_unix_ms=at_ms,
             subject=caller.subject,
             role=caller.role.value,
             tank_id=tank_id,
+            plant_id=plant_id,
             kind=kind,
             before_row_id=None if before is None else before[0],
             before=None if before is None else _json(before[1]),
